@@ -46,13 +46,18 @@ if (!window.quizStage?.isScreen) {
     rounds = nextRounds;
     cards = [];
     let id = 0;
-    for (const round of rounds) {
-      round.topics = round.topics.map(topic => ({
+    for (const [roundIndex, round] of rounds.entries()) {
+      const hasAuction = round.topics.some(topic => topic.questions.some(question => question.special?.type === 'auction'));
+      const auctionTopic = hasAuction ? -1 : roundIndex % round.topics.length;
+      round.topics = round.topics.map((topic, topicIndex) => ({
         ...topic,
         title: topic.name,
         cover: { src: topic.illustration, alt: topic.name },
         cards: topic.questions.map(question => {
           const card = { ...question, id: id++, questionId: question.id, title: topic.name, price: question.value };
+          if (topicIndex === auctionTopic && card.price === 500 && !card.special) {
+            card.special = { type: 'auction' };
+          }
           cards.push(card);
           return card;
         })
@@ -222,9 +227,11 @@ if (!window.quizStage?.isScreen) {
     el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
       '<div class="column"><div class="category">' +
       (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="' + escapeText(cover.alt || '') + '">' : '') +
-      escapeText(title) + '</div>' + columnCards.map(({ id, price }) => {
+      escapeText(title) + '</div>' + columnCards.map(({ id, price, special }) => {
         const used = current.played.includes(id);
-        return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>'+(used?'✓':price)+'</button>';
+        const auction = special?.type === 'auction' ? ' · аукцион' : '';
+        return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+auction+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>' +
+          (used ? '✓' : price+(auction ? '<span class="tile-kind">Аукцион</span>' : ''))+'</button>';
       }).join('')+'</div>'
     ).join('') + '</div><div class="footer"><p class="turn" id="turn"></p>' +
       (current.final || canOpenFinal() ? '<button class="primary" id="final">' +

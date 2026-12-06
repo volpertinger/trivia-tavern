@@ -266,3 +266,5 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 
 #final-answer-form textarea { width: 100%; font: inherit; resize: vertical; }
 .final-judgments span { overflow-wrap: anywhere; min-width: 0; }
+
+.tile-kind { display: block; margin-top: .1rem; font: 700 .62rem/1 system-ui, sans-serif; }

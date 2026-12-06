@@ -32,3 +32,18 @@ test('the board keeps topic titles and opens the final only when every round is 
   quiz.final = true;
   assert.equal(app.canOpenFinal(), false);
 });
+
+test('a bank round gets an auction without replacing a card already marked special', () => {
+  const start = source.indexOf('  function activateRounds(');
+  const end = source.indexOf('  if (bankMode)', start);
+  const build = compileFunction('let rounds, cards, board;' + source.slice(start, end) +
+    'return input => { activateRounds(input); return rounds; };', ['state'])({ games: { quiz: {} } });
+  const round = type => ({ topics: [{ name: 'Тема', questions: [
+    { id: 'auction', value: 100, ...(type ? { special: { type } } : {}) },
+    { id: 'regular', value: 500 }
+  ] }] });
+  const result = build([round(), round('auction')]);
+  assert.equal(result[0].topics[0].cards[1].special.type, 'auction');
+  assert.equal(result[1].topics[0].cards[0].special.type, 'auction');
+  assert.equal(result[1].topics[0].cards[1].special, undefined);
+});
