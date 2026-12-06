@@ -57,6 +57,63 @@
         "question": "В честь какого римского бога назван январь? На изображениях у него обычно два лица, смотрящие в разные стороны.",
         "answer": "Янус."
       }
+    },
+    {
+      "id": "tavern-world-tour",
+      "name": "Таверна: кругосветное путешествие",
+      "description": "Пять раундов о планете, искусстве, технологиях, истории и повседневной жизни.",
+      "rounds": [
+        {
+          "themeIds": [
+            "geography",
+            "oceans",
+            "nature",
+            "animals",
+            "transport"
+          ]
+        },
+        {
+          "themeIds": [
+            "literature",
+            "cinema",
+            "theater",
+            "music",
+            "art"
+          ]
+        },
+        {
+          "themeIds": [
+            "science",
+            "space",
+            "inventions",
+            "technology",
+            "numbers"
+          ]
+        },
+        {
+          "themeIds": [
+            "history",
+            "mythology",
+            "architecture",
+            "traditions",
+            "facts"
+          ]
+        },
+        {
+          "themeIds": [
+            "food",
+            "world",
+            "logic",
+            "sports",
+            "languages"
+          ]
+        }
+      ],
+      "final": {
+        "category": "Герои мифов",
+        "question": "Какой древнегреческий герой победил Медузу Горгону, глядя на её отражение в отполированном щите?",
+        "answer": "Персей."
+      }
     }
   ]
 }

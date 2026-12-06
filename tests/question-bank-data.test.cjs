@@ -19,7 +19,8 @@ test('every topic image exists and every prepared round references five valid to
   assert.ok(fs.existsSync(path.join(root,'games','polnoch',topic.illustration)),topic.id);
   assert.ok(topic.description.length<=256,topic.id);
  }
- assert.ok(sets.sets.length>0);
+ assert.equal(sets.sets.length,2);
+ assert.equal(new Set(sets.sets.map(set=>set.name)).size,2);
  for(const set of sets.sets)for(const round of set.rounds){
   assert.equal(round.themeIds.length,5);
   assert.equal(new Set(round.themeIds).size,5);
