@@ -45,12 +45,28 @@
       return;
     }
     const question = view.question;
+    const auction = question?.auction;
+    const bidForm = el('bid-form');
+    const bidInput = el('bid');
+    const bidding = Boolean(auction?.bidding);
+    bidForm.hidden = !bidding;
+    el('buzz').hidden = !view.started || bidding;
+    if (bidding) {
+      const submitted = auction.submitted[identity.id];
+      const maxStake = auction.maxStakes[identity.id] ?? 0;
+      bidInput.max = String(maxStake);
+      bidInput.disabled = submitted || !connected || busy;
+      bidForm.querySelector('button').disabled = submitted || !connected || busy;
+    }
     const now = Date.now() + offset;
-    const canBuzz = question && !question.closed && question.active === null &&
+    const canBuzz = question && !bidding && !question.closed && question.active === null &&
       question.eligible.includes(player.id) && !question.tried.includes(player.id);
     el('buzz').disabled = !canBuzz || !connected || busy;
     let status = 'Ждём вопрос';
-    if (question) {
+    if (bidding) {
+      status = auction.submitted[identity.id] ? 'Ставка введена. Ждём остальных игроков.' :
+        'Введите ставку от 0 до ' + auction.maxStakes[identity.id] + ' или укажите 0, чтобы пропустить.';
+    } else if (question) {
       if (question.active === player.id) {
         const remaining = Math.ceil((question.answerDeadline - now) / 1000);
         status = remaining > 0 ? 'Вы отвечаете · ' + remaining + ' с' : 'Время ответа вышло. Ждём решения ведущего.';
@@ -108,4 +124,10 @@
   };
   el('ready').onclick = () => send('ready', { ready: !view.players[identity.id].ready });
   el('buzz').onclick = () => send('buzz', { id: view.question?.id });
+  el('bid-form').onsubmit = event => {
+    event.preventDefault();
+    const stake = Number(el('bid').value);
+    if (!Number.isSafeInteger(stake) || stake < 0) return;
+    send('bid', { id: view.question?.id, stake }, 'Ставка не принята. Проверьте её значение.');
+  };
 }
