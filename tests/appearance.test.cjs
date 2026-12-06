@@ -12,16 +12,24 @@ const contentFile = 'games/polnoch/content.js';
 const compile = (file, parameters = [], suffix = '') =>
   compileFunction(read(file) + suffix, parameters, { filename: path.join(root, file) });
 for(const file of ['core/stage.js','core/app.js','games/polnoch/content.js']) test('syntax '+file,()=>assert.doesNotThrow(()=>new Function(read(file))));
-function boot(saved){
+function boot(saved, roundBackground){
  let layer, published;
  const window={quizRoom:{publish:v=>published=v}};
  const document={getElementById:id=>id==='tavern-background'?layer:null,createElement:()=>({style:{},setAttribute(){}}),body:{classList:{contains:()=>false},style:{},toggleAttribute(){},prepend:v=>layer=v}};
  compile(stage, ['window', 'document', 'location', 'localStorage', 'gameContent'])(window,document,{protocol:'http:',origin:'http://localhost'},{getItem:()=>saved},{});
- window.quizStage.publish({mode:'quiz'});
+ window.quizStage.publish({mode:'quiz', roundBackground});
  return {appearance:published.appearance,style:layer.style};
 }
 const defaults={background:'winter',backgroundDim:.45,backgroundBlur:0,showTopicCovers:true,showAnswerImages:true};
 test('default appearance',()=>assert.deepEqual(boot(null).appearance,defaults));
+test('previously saved background remains an explicit round override',()=>{
+ const view=boot(JSON.stringify({background:'magic'}),'royal');
+ assert.equal(view.appearance.background,'magic');
+});
+test('round default applies when the host has no explicit override',()=>{
+ const view=boot(null,'royal');
+ assert.equal(view.appearance.background,'royal');
+});
 test('saved settings and clamping',()=>assert.deepEqual(boot(JSON.stringify({background:'magic',backgroundDim:2,backgroundBlur:-4,showTopicCovers:false})).appearance,{...defaults,background:'magic',backgroundDim:.9,showTopicCovers:false}));
 test('corrupt storage',()=>assert.deepEqual(boot('{bad').appearance,defaults));
 test('invalid background',()=>assert.equal(boot(JSON.stringify({background:'../../bad'})).appearance.background,'winter'));

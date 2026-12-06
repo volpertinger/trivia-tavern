@@ -127,7 +127,9 @@ if (!window.quizStage?.isScreen) {
     if (!round || !bankMode) return round;
     try {
       const appearance = JSON.parse(localStorage.getItem('trivia-tavern:appearance'));
-      if (appearance?._explicitBackground) return {
+      const explicit = appearance && (Object.hasOwn(appearance, '_explicitBackground')
+        ? Boolean(appearance._explicitBackground) : Object.hasOwn(appearance, 'background'));
+      if (explicit) return {
         ...round, background: appearance.background,
         title: window.TriviaQuestionBank.roundTitle(appearance.background, round.number)
       };

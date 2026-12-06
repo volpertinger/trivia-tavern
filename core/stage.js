@@ -268,7 +268,8 @@ window.quizStage = (() => {
   let explicitBackground = false;
   try {
     const storedAppearance = JSON.parse(localStorage.getItem(appearanceKey));
-    explicitBackground = Boolean(storedAppearance?._explicitBackground);
+    explicitBackground = storedAppearance && (Object.hasOwn(storedAppearance, '_explicitBackground')
+      ? Boolean(storedAppearance._explicitBackground) : Object.hasOwn(storedAppearance, 'background'));
     appearance = normalize({ ...appearance, ...storedAppearance });
   } catch {}
   applyAppearance(appearance);
