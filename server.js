@@ -195,6 +195,14 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, '0.0.0.0', () => {
-  console.log('Ведущий: http://127.0.0.1:' + server.address().port + '/host?key=' + hostKey);
-  console.log('Игроки: ' + joinUrl());
+  const hostUrl = 'http://127.0.0.1:' + server.address().port + '/host?key=' + hostKey;
+  if (process.env.TRIVIA_LAUNCHER === '1') {
+    // The Windows launcher owns this process through the stdin pipe.
+    process.stdin.on('end', () => process.exit(0));
+    process.stdin.resume();
+    console.log(['TRIVIA_READY', hostUrl, joinUrl()].join('\t'));
+  } else {
+    console.log('Ведущий: ' + hostUrl);
+    console.log('Игроки: ' + joinUrl());
+  }
 });
