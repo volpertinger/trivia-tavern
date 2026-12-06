@@ -287,11 +287,12 @@ async function start() {
 
 function announce() {
   const hostUrl = 'http://127.0.0.1:' + server.address().port + '/host?key=' + hostKey;
+  const screenUrl = 'http://' + (joinInterfaces[0]?.ip ?? '127.0.0.1') + ':' + server.address().port + pack + 'screen.html?room=1';
   if (process.env.TRIVIA_LAUNCHER === '1') {
     // The Windows launcher owns this process through the stdin pipe.
     process.stdin.on('end', () => process.exit(0));
     process.stdin.resume();
-    console.log(['TRIVIA_READY', hostUrl, joinUrl()].join('\t'));
+    console.log(['TRIVIA_READY', hostUrl, joinUrl(), screenUrl].join('\t'));
   } else {
     console.log('Ведущий: ' + hostUrl);
     console.log('Игроки: ' + joinUrl());
