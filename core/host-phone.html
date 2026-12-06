@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trivia Tavern · ответы ведущего</title>
+<link rel="stylesheet" href="/core/styles.css">
+</head>
+<body>
+<main class="controller-main">
+  <h1>Ответы ведущего</h1>
+  <section class="panel" aria-live="polite">
+    <p id="question">Ожидаем вопрос</p>
+    <p id="answer" class="answer" hidden></p>
+  </section>
+</main>
+<script>
+'use strict';
+
+const question = document.getElementById('question');
+const answer = document.getElementById('answer');
+
+async function updateAnswer() {
+  let prompt = 'Ожидаем вопрос';
+  let solution = null;
+  try {
+    const response = await fetch('/api/host-answer', { signal: AbortSignal.timeout(3000) });
+    if (response.status === 403) {
+      question.textContent = 'Откройте ссылку ведущего из окна запуска ещё раз.';
+      answer.hidden = true;
+      return;
+    }
+    if (!response.ok) throw new Error();
+    const current = await response.json();
+    prompt = current.question ?? prompt;
+    solution = current.answer;
+  } catch {
+    prompt = 'Восстанавливаем связь с игрой…';
+  }
+  if (question.textContent !== prompt) question.textContent = prompt;
+  if (answer.textContent !== (solution ?? '')) answer.textContent = solution ?? '';
+  answer.hidden = solution === null;
+  setTimeout(updateAnswer, 700);
+}
+
+updateAnswer();
+</script>
+</body>
+</html>

@@ -8,11 +8,12 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using System.Web.Script.Serialization;
 
 internal static class Program
 {
     [STAThread]
-    private static void Main(string[] args)
+    private static void Main()
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -25,7 +26,7 @@ internal static class Program
                     "Trivia Tavern", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            Application.Run(new Launcher(Array.IndexOf(args, "--no-browser") < 0));
+            Application.Run(new Launcher());
         }
     }
 }
@@ -53,22 +54,28 @@ internal sealed class Launcher : Form
     private readonly ComboBox adapter = new ComboBox();
     private readonly TextBox address = new TextBox();
     private readonly TextBox phoneHostAddress = new TextBox();
-    private readonly WebBrowser hostQr = new WebBrowser();
+    private readonly PictureBox hostQr = new PictureBox();
     private readonly Button hostButton = new Button();
     private readonly Button screenButton = new Button();
     private readonly Button serverButton = new Button();
-    private readonly bool openAutomatically;
+    private readonly ComboBox scenario = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 245 };
+    private readonly NumericUpDown rounds = new NumericUpDown { Minimum = 1, Maximum = 5, Value = 5, Width = 48 };
+    private readonly CheckBox prefer = new CheckBox { AutoSize = true, Text = "Сначала новые вопросы и темы" };
+    private readonly ComboBox background = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 138 };
+    private readonly FlowLayoutPanel setup = new FlowLayoutPanel { Dock = DockStyle.Fill };
+    private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
+    private readonly List<string> scenarioIds = new List<string>();
+    private readonly List<int> scenarioRounds = new List<int>();
+    private static readonly string[] BackgroundIds = { null, "classic", "winter", "travelers", "royal", "magic" };
     private readonly System.Windows.Forms.Timer startup = new System.Windows.Forms.Timer { Interval = 15000 };
     private Process server;
     private Uri hostUrl;
     private Uri screenUrl;
-    private Uri phoneHostUrl;
 
-    internal Launcher(bool openAutomatically)
+    internal Launcher()
     {
-        this.openAutomatically = openAutomatically;
         Text = "Trivia Tavern";
-        ClientSize = new Size(600, 500);
+        ClientSize = new Size(640, 580);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -78,17 +85,18 @@ internal sealed class Launcher : Form
         ForeColor = Color.FromArgb(255, 245, 221);
 
         var panel = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22),
-            ColumnCount = 1, RowCount = 7 };
+            ColumnCount = 1, RowCount = 11 };
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 65));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 130));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 163));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var heading = new Label { AutoSize = true, Text = "Trivia Tavern",
             Font = new Font("Segoe UI", 25, FontStyle.Bold), ForeColor = Color.FromArgb(255, 200, 117) };
         status.Dock = DockStyle.Fill;
@@ -102,7 +110,8 @@ internal sealed class Launcher : Form
         phoneHostAddress.Dock = DockStyle.Top;
         phoneHostAddress.ReadOnly = true;
         hostQr.Dock = DockStyle.Fill;
-        hostQr.ScriptErrorsSuppressed = true;
+        hostQr.SizeMode = PictureBoxSizeMode.CenterImage;
+        LoadScenarios();
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         ConfigureButton(serverButton, "Запустить игру", 145);
@@ -125,6 +134,7 @@ internal sealed class Launcher : Form
         panel.Controls.Add(status);
         panel.Controls.Add(new Label { AutoSize = true, Text = "Сеть для подключения игроков" });
         panel.Controls.Add(adapter);
+        panel.Controls.Add(setup);
         panel.Controls.Add(new Label { AutoSize = true, Text = "Адрес для телефонов" });
         panel.Controls.Add(address);
         panel.Controls.Add(new Label { AutoSize = true, Text = "Ведущий с телефона · сканируйте QR" });
@@ -135,6 +145,68 @@ internal sealed class Launcher : Form
         startup.Tick += delegate { StopServer("Сервер долго запускается. Проверьте порт и запустите игру ещё раз."); };
         Shown += delegate { status.Text = "Выберите сеть и нажмите «Запустить игру»."; };
         FormClosed += delegate { StopServer(null); startup.Dispose(); };
+    }
+
+    private void LoadScenarios()
+    {
+        string pack = Environment.GetEnvironmentVariable("TRIVIA_PACK") ?? "polnoch";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(pack, "^[a-z0-9]+(?:-[a-z0-9]+)*$")) return;
+        string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "games", pack, "questions", "sets.json");
+        if (!File.Exists(path)) return;
+        try
+        {
+            var data = (Dictionary<string, object>)serializer.DeserializeObject(File.ReadAllText(path));
+            foreach (var item in (object[])data["sets"])
+            {
+                var set = (Dictionary<string, object>)item;
+                int max = Math.Min(5, ((object[])set["rounds"]).Length);
+                if (max == 0) continue;
+                scenarioIds.Add((string)set["id"]);
+                scenarioRounds.Add(max);
+                scenario.Items.Add((string)set["name"]);
+            }
+        }
+        catch (Exception error)
+        {
+            if (!(error is IOException || error is ArgumentException || error is InvalidOperationException ||
+                error is InvalidCastException || error is KeyNotFoundException)) throw;
+            scenario.Items.Clear();
+            return;
+        }
+        scenarioIds.Add("random");
+        scenarioRounds.Add(5);
+        scenario.Items.Add("Случайная генерация");
+        scenario.SelectedIndexChanged += delegate { rounds.Maximum = scenarioRounds[scenario.SelectedIndex]; };
+        scenario.SelectedIndex = 0;
+        background.Items.AddRange(new object[] { "Фон по раундам", "Классическая", "Зимняя", "Путников", "Королевская", "Магическая" });
+        background.SelectedIndex = 0;
+        setup.Controls.Add(scenario);
+        setup.Controls.Add(new Label { AutoSize = true, Text = "Раунды", Margin = new Padding(4, 7, 0, 0) });
+        setup.Controls.Add(rounds);
+        setup.Controls.Add(background);
+        setup.Controls.Add(prefer);
+    }
+
+    private static Bitmap DrawQr(string matrix)
+    {
+        string[] rows = matrix.Split('/');
+        int size = rows.Length;
+        if (size < 21 || size > 45) return null;
+        foreach (string row in rows)
+            if (row.Length != size || row.Trim('0', '1').Length != 0) return null;
+
+        const int scale = 3;
+        const int border = 4;
+        var bitmap = new Bitmap((size + border * 2) * scale, (size + border * 2) * scale);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.Clear(Color.White);
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                    if (rows[y][x] == '1')
+                        graphics.FillRectangle(Brushes.Black, (x + border) * scale, (y + border) * scale, scale, scale);
+        }
+        return bitmap;
     }
 
     private void LoadNetworks()
@@ -218,6 +290,17 @@ internal sealed class Launcher : Form
         info.EnvironmentVariables["TRIVIA_LAUNCHER"] = "1";
         info.EnvironmentVariables["TRIVIA_IP"] = choice.Ip;
         info.EnvironmentVariables.Remove("NODE_OPTIONS");
+        info.EnvironmentVariables.Remove("TRIVIA_SETUP");
+        if (scenario.SelectedIndex >= 0)
+        {
+            info.EnvironmentVariables["TRIVIA_SETUP"] = serializer.Serialize(new {
+                setId = scenarioIds[scenario.SelectedIndex],
+                count = (int)rounds.Value,
+                prefer = prefer.Checked,
+                background = BackgroundIds[background.SelectedIndex]
+            });
+        }
+        setup.Enabled = false;
         var process = new Process { StartInfo = info, EnableRaisingEvents = true };
         server = process;
         process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs args)
@@ -272,7 +355,7 @@ internal sealed class Launcher : Form
         Uri join;
         Uri screen;
         Uri phoneHost;
-        if (data.Length != 5 || data[0] != "TRIVIA_READY" ||
+        if (data.Length != 6 || data[0] != "TRIVIA_READY" ||
             !Uri.TryCreate(data[1], UriKind.Absolute, out host) ||
             host.Scheme != "http" || host.Host != "127.0.0.1" || host.AbsolutePath != "/host" ||
             !Uri.TryCreate(data[2], UriKind.Absolute, out join) || join.Scheme != "http" ||
@@ -281,19 +364,19 @@ internal sealed class Launcher : Form
             !screen.AbsolutePath.EndsWith("/screen.html", StringComparison.Ordinal) ||
             !screen.Query.Contains("room=1") ||
             !Uri.TryCreate(data[4], UriKind.Absolute, out phoneHost) || phoneHost.Scheme != "http" ||
-            !String.Equals(join.Host, phoneHost.Host, StringComparison.OrdinalIgnoreCase) || phoneHost.AbsolutePath != "/host") return;
-        phoneHostUrl = phoneHost;
+            !String.Equals(join.Host, phoneHost.Host, StringComparison.OrdinalIgnoreCase) || phoneHost.AbsolutePath != "/host-phone") return;
+        Bitmap qr = DrawQr(data[5]);
+        if (qr == null) return;
+        hostQr.Image = qr;
         phoneHostAddress.Text = phoneHost.AbsoluteUri;
-        string qrScript = new Uri(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "core", "qrcode.js")).AbsoluteUri;
-        hostQr.DocumentText = "<!doctype html><meta charset='utf-8'><body style='margin:0;background:#fff;display:grid;place-items:center'><div id='qr'></div><script src='" + qrScript + "'></script><script>new QRCode(document.getElementById('qr'),{text:'" + phoneHost.AbsoluteUri + "',width:120,height:120});</script></body>";
         startup.Stop();
         hostUrl = host;
         screenUrl = screen;
         address.Text = join.AbsoluteUri;
-        status.Text = "Игра запущена через " + adapter.SelectedItem + ".";
+        status.Text = "Сервер готов. Откройте панель ведущего или экран игроков.";
+        phoneHostAddress.SelectionStart = 0;
         hostButton.Enabled = true;
         screenButton.Enabled = true;
-        if (openAutomatically) OpenUrl(hostUrl);
     }
 
     private void OpenUrl(Uri url)
@@ -312,9 +395,10 @@ internal sealed class Launcher : Form
         var process = server;
         server = null;
         hostUrl = null;
-        phoneHostUrl = null;
         phoneHostAddress.Clear();
-        hostQr.DocumentText = "about:blank";
+        var oldQr = hostQr.Image;
+        hostQr.Image = null;
+        if (oldQr != null) oldQr.Dispose();
         screenUrl = null;
         if (process != null)
         {
@@ -334,6 +418,7 @@ internal sealed class Launcher : Form
         hostButton.Enabled = false;
         screenButton.Enabled = false;
         adapter.Enabled = true;
+        setup.Enabled = true;
         serverButton.Text = "Запустить игру";
         status.Text = message;
     }

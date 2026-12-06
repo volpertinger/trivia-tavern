@@ -102,6 +102,7 @@ if (!window.quizStage?.isScreen) {
   let timerId;
   let countdown;
   let scene;
+  let hostAnswer;
   let intro;
   let stopWatchingQuestion;
   const stage = window.quizStage;
@@ -154,10 +155,11 @@ if (!window.quizStage?.isScreen) {
         prices: column.cards.map(card => current.played.includes(card.id) ? null : card.price)
       })),
       progress: el('progress').textContent
-    });
+    }, hostAnswer ?? null);
   }
 
-  function present(label, question, image, notice = '') {
+  function present(label, question, image, notice = '', answer = null) {
+    hostAnswer = answer;
     scene = { label, question, image, notice };
     publish();
   }
@@ -251,31 +253,36 @@ if (!window.quizStage?.isScreen) {
       const count = Number(el('round-count').value);
       const prefer = el('prefer-unasked').checked;
       const backgroundOverride = el('round-background').value || null;
-      let nextRounds;
-      if (setId === 'random') {
-        const backgrounds = backgroundOverride ? Array(count).fill(backgroundOverride) : undefined;
-        nextRounds = window.TriviaQuestionBank.generate(questionBank, count, {
-          history: questionHistory.read(), preferUnasked: prefer, backgrounds
-        });
-        finalForGame = finalClue;
-      } else {
-        const set = preparedById.get(setId);
-        if (!set || set.rounds.length < count) { alert('В наборе недостаточно раундов.'); return; }
-        nextRounds = buildPreparedRounds(set, count, prefer, backgroundOverride);
-        finalForGame = [set.final.category, set.final.question, set.final.answer];
-      }
-      questionSetup = { setId, roundCount: count, preferUnasked: prefer, backgroundOverride, rounds: nextRounds, final: finalForGame };
-      try { localStorage.setItem(setupKey, JSON.stringify(questionSetup)); } catch {}
-      state.games.quiz = fresh(state.names.length);
-      activateRounds(nextRounds);
-      save();
+      applyQuestionSetup(setId, count, prefer, backgroundOverride);
       close();
       render();
     };
   }
 
+  function applyQuestionSetup(setId, count, prefer, backgroundOverride, roomId) {
+    let nextRounds;
+    if (setId === 'random') {
+      const backgrounds = backgroundOverride ? Array(count).fill(backgroundOverride) : undefined;
+      nextRounds = window.TriviaQuestionBank.generate(questionBank, count, {
+        history: questionHistory.read(), preferUnasked: prefer, backgrounds
+      });
+      finalForGame = finalClue;
+    } else {
+      const set = preparedById.get(setId);
+      if (!set || set.rounds.length < count) { alert('В наборе недостаточно раундов.'); return; }
+      nextRounds = buildPreparedRounds(set, count, prefer, backgroundOverride);
+      finalForGame = [set.final.category, set.final.question, set.final.answer];
+    }
+    questionSetup = { setId, roundCount: count, preferUnasked: prefer, backgroundOverride, roomId, rounds: nextRounds, final: finalForGame };
+    try { localStorage.setItem(setupKey, JSON.stringify(questionSetup)); } catch {}
+    state.games.quiz = fresh(state.names.length);
+    activateRounds(nextRounds);
+    save();
+  }
+
   function open(content) {
     stopTimer();
+    hostAnswer = null;
     dialog.oncancel = null;
     body.innerHTML = content;
     if (!dialog.open) dialog.showModal();
@@ -286,6 +293,7 @@ if (!window.quizStage?.isScreen) {
     clearRoomQuestion();
     stopTimer();
     scene = undefined;
+    hostAnswer = null;
     dialog.close();
     publish();
   }
@@ -294,6 +302,7 @@ if (!window.quizStage?.isScreen) {
     clearRoomQuestion();
     stopTimer();
     scene = undefined;
+    hostAnswer = null;
     publish();
   });
 
@@ -466,7 +475,7 @@ if (!window.quizStage?.isScreen) {
       '<button id="incorrect">Неверно</button></div></div>' +
       '<div class="row"><button id="no-answer" hidden>На вопрос не ответили</button><button id="leave-question">Назад</button></div>' +
       '<button id="commit" class="primary" hidden>К игровому полю</button>');
-    present(label, card.question, image);
+    present(label, card.question, image, '', card.answer);
     const activeScene = scene;
     const noAnswer = el('no-answer');
     const questionId = room ? (sharedQuestionId ?? Date.now().toString(36) + Math.random().toString(36).slice(2)) : undefined;
@@ -631,6 +640,7 @@ if (!window.quizStage?.isScreen) {
   }
 
   function answerMarkup(answer, questionImage) {
+    if (stage && !stage.showAnswersToHost) return '';
     const image = stage?.showAnswerImages && questionImage && media.answers?.[questionImage.src];
     return '<section class="host-answer"><h3>Правильный ответ</h3><div class="answer">' + escapeText(answer) + '</div>' +
       (image ? '<img class="host-answer-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') +
@@ -729,6 +739,7 @@ if (!window.quizStage?.isScreen) {
         open(heading(escapeText(label)) + questionMarkup(card.question, image) + answerMarkup(card.answer, image) +
           '<p>Никто не сделал положительную ставку. Право ответа не назначено.</p>' +
           '<button id="commit" class="primary">К игровому полю</button>');
+        hostAnswer = card.answer;
         publish();
         el('commit').onclick = () => commit(deltas, card.id, false, undefined);
         return;
@@ -757,7 +768,7 @@ if (!window.quizStage?.isScreen) {
         '<label><input type="radio" name="final-' + index + '" value="wrong"> Неверно / пас</label></div>').join('') +
       '</fieldset><button class="primary" id="commit" disabled>Подвести итоги</button></div>');
     dialog.oncancel = event => event.preventDefault();
-    present('Финал · ' + finalClue[0], question, media.final, 'Запишите ответ');
+    present('Финал · ' + finalClue[0], question, media.final, 'Запишите ответ', answer);
     startTimer(settings.finalSeconds);
     el('reveal').onclick = openJudgments;
     el('answer').onchange = () => {
@@ -884,6 +895,11 @@ if (!window.quizStage?.isScreen) {
     };
     room.subscribe(view => {
       settings = view.settings;
+      if (bankMode && view.launchSetup && questionSetup?.roomId !== view.roomId) {
+        const { setId, count, prefer, background } = view.launchSetup;
+        applyQuestionSetup(setId, count, prefer, background, view.roomId);
+        render();
+      }
       el('configure-settings').hidden = Boolean(view.started);
       if (!view.started) {
         const ready = view.players.filter(player => player.ready).length;
@@ -938,6 +954,8 @@ if (!window.quizStage?.isScreen) {
   if (bankMode) activateRounds(rounds);
   window.addEventListener('trivia-appearance-change', render);
   render();
-  if (bankMode && !questionSetup) openQuestionSetup();
+  const configuredInLauncher = room && new URLSearchParams(location.search).has('launcher');
+  if (configuredInLauncher && el('configure-game')) el('configure-game').hidden = true;
+  if (bankMode && !questionSetup && !configuredInLauncher) openQuestionSetup();
 }
 

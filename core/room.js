@@ -31,14 +31,14 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
     events.onopen = () => { note.textContent = ''; };
     events.onerror = () => { note.textContent = 'Восстанавливаем связь с сервером…'; };
 
-    async function publish(view) {
-      pendingView = view;
+    async function publish(view, hostAnswer) {
+      pendingView = { view, hostAnswer };
       if (publishing) return;
       publishing = true;
       while (pendingView) {
         const next = pendingView;
         pendingView = null;
-        await command('publish', { view: next }, true);
+        await command('publish', next, true);
       }
       publishing = false;
     }

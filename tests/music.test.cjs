@@ -216,7 +216,8 @@ test('current track is shown in the top-right music label on host and audience s
   for (const page of hostPages) {
     const html = readFileSync(path.join(__dirname, '..', page), 'utf8');
     assert.match(html, /id="track-name" class="music-now-playing"/);
-    assert.doesNotMatch(html, /<span id="track-name"[^>]*><\/span>/);
+    assert.equal([...html.matchAll(/id="track-name"/g)].length, 1);
+    assert.ok(html.indexOf('id="track-name"') < html.indexOf('id="sound"'));
   }
   for (const page of audiencePages) {
     const html = readFileSync(path.join(__dirname, '..', page), 'utf8');

@@ -35,10 +35,8 @@ async function loadSettings() {
 
   let configured;
   try {
-    const json = source.replace(/^\uFEFF/, '').replace(/"(?:\\.|[^"\\])*"|\/\/[^\r
-]*|\/\*[\s\S]*?\*\//g, token =>
-      token.startsWith('"') ? token : token.replace(/[^\r
-]/g, ' '));
+    const json = source.replace(/^\uFEFF/, '').replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, token =>
+      token.startsWith('"') ? token : token.replace(/[^\r\n]/g, ' '));
     configured = JSON.parse(json);
   } catch {
     throw new Error('проверьте синтаксис JSON');
@@ -63,6 +61,9 @@ async function loadSettings() {
 
 const port = Number(process.env.PORT || 3000);
 const hostKey = randomUUID();
+const phoneHostKey = randomUUID();
+let hostAnswer = null;
+let launchSetup = null;
 const roomId = randomUUID();
 const players = [];
 const streams = new Set();
@@ -136,7 +137,7 @@ const participant = token => players.find(player => player.token === token);
 
 function snapshot() {
   return {
-    roomId, started, settings, joinUrl: joinUrl(), display, lastMiss, now: Date.now(),
+    roomId, started, settings, launchSetup, joinUrl: joinUrl(), display, lastMiss, now: Date.now(),
     joinAddresses: joinInterfaces.map(({ name, ip }) => ({ name, url: playerUrl(ip) })),
     players: players.map(({ id, name, ready, avatarId, color }) => ({ id, name, ready, avatarId, color })),
     question: question && {
@@ -154,9 +155,7 @@ function snapshot() {
 }
 
 function broadcast() {
-  const data = 'data: ' + JSON.stringify(snapshot()) + '
-
-';
+  const data = 'data: ' + JSON.stringify(snapshot()) + '\n\n';
   for (const stream of streams) stream.write(data);
 }
 
@@ -190,6 +189,7 @@ function endAttempt(correct) {
 function command(action, payload) {
   if (action === 'publish') {
     display = payload.view;
+    hostAnswer = display?.scene && typeof payload.hostAnswer === 'string' ? payload.hostAnswer : null;
     if (display?.scene) {
       const { answer, answerImage, ...scene } = display.scene;
       display = { ...display, scene };
@@ -333,22 +333,36 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     const route = url.pathname;
+    if (req.method === 'GET' && route === '/host-phone' && url.searchParams.has('key')) {
+      if (url.searchParams.get('key') !== phoneHostKey) return json(res, 403, {});
+      res.writeHead(303, { Location: '/host-phone', 'Referrer-Policy': 'no-referrer',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': 'triviaPhoneHost=' + phoneHostKey + '; Path=/; HttpOnly; SameSite=Strict' });
+      return res.end();
+    }
+    if (req.method === 'GET' && (route === '/host-phone' || route === '/api/host-answer')) {
+      const cookies = String(req.headers.cookie || '').split(/;\s*/);
+      if (!cookies.includes('triviaPhoneHost=' + phoneHostKey)) return json(res, 403, {});
+      if (route === '/api/host-answer') {
+        res.setHeader('Cache-Control', 'no-store');
+        return json(res, 200, { question: hostAnswer === null ? null : display.scene.question, answer: hostAnswer });
+      }
+      const page = await fs.readFile(diskPath('/core/host-phone.html'));
+      res.writeHead(200, { 'Content-Type': types['.html'], 'Cache-Control': 'no-store' });
+      return res.end(page);
+    }
     if (req.method === 'GET' && route === '/host') {
       if (url.searchParams.get('key') !== hostKey) return json(res, 403, {});
-      res.writeHead(303, { Location: pack + 'index.html?room=1',
+      res.writeHead(303, { Location: pack + 'index.html?room=1' + (launchSetup ? '&launcher=1' : ''),
         'Set-Cookie': 'triviaHost=' + hostKey + '; Path=/; HttpOnly; SameSite=Strict' });
       return res.end();
     }
     if (req.method === 'GET' && route === '/api/events') {
       if (streams.size >= 64) return json(res, 503, {});
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-      res.write('data: ' + JSON.stringify(snapshot()) + '
-
-');
+      res.write('data: ' + JSON.stringify(snapshot()) + '\n\n');
       streams.add(res);
-      const heartbeat = setInterval(() => res.write(': heartbeat
-
-'), 15_000);
+      const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 15_000);
       res.on('close', () => { clearInterval(heartbeat); streams.delete(res); });
       return;
     }
@@ -394,18 +408,29 @@ async function start() {
     });
     if (!entry?.isFile()) throw new Error('Набор «' + packId + '»: отсутствует файл ' + name);
   }
+  if (process.env.TRIVIA_LAUNCHER === '1' && process.env.TRIVIA_SETUP) {
+    const choice = JSON.parse(process.env.TRIVIA_SETUP);
+    const sets = JSON.parse(await fs.readFile(diskPath(pack + 'questions/sets.json'), 'utf8')).sets;
+    const max = choice.setId === 'random' ? 5 : sets.find(set => set.id === choice.setId)?.rounds.length;
+    const backgrounds = [null, 'classic', 'winter', 'travelers', 'royal', 'magic'];
+    if (!Number.isInteger(choice.count) || choice.count < 1 || choice.count > Math.min(max ?? 0, 5) ||
+        !backgrounds.includes(choice.background) || typeof choice.prefer !== 'boolean') {
+      throw new Error('Проверьте сценарий и настройки раундов.');
+    }
+    launchSetup = { setId: choice.setId, count: choice.count, background: choice.background, prefer: choice.prefer };
+  }
   server.listen(port, '0.0.0.0', announce);
 }
 
 function announce() {
   const hostUrl = 'http://127.0.0.1:' + server.address().port + '/host?key=' + hostKey;
-  const phoneHostUrl = 'http://' + (joinInterfaces[0]?.ip ?? '127.0.0.1') + ':' + server.address().port + '/host?key=' + hostKey;
+  const phoneHostUrl = new URL('/host-phone?key=' + phoneHostKey, joinUrl()).href;
   const screenUrl = 'http://' + (joinInterfaces[0]?.ip ?? '127.0.0.1') + ':' + server.address().port + pack + 'screen.html?room=1';
   if (process.env.TRIVIA_LAUNCHER === '1') {
     // The Windows launcher owns this process through the stdin pipe.
     process.stdin.on('end', () => process.exit(0));
     process.stdin.resume();
-    console.log(['TRIVIA_READY', hostUrl, joinUrl(), screenUrl, phoneHostUrl].join('\t'));
+    console.log(['TRIVIA_READY', hostUrl, joinUrl(), screenUrl, phoneHostUrl, require('./core/launcher-qr.cjs')(phoneHostUrl)].join('\t'));
   } else {
     console.log('Ведущий: ' + hostUrl);
     console.log('Ведущий с телефона: ' + phoneHostUrl);

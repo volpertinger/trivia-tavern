@@ -20,7 +20,7 @@ function boot(saved, roundBackground){
  window.quizStage.publish({mode:'quiz', roundBackground});
  return {appearance:published.appearance,style:layer.style};
 }
-const defaults={background:'winter',backgroundDim:.45,backgroundBlur:0,showTopicCovers:true,showAnswerImages:true};
+const defaults={background:'winter',backgroundDim:.45,backgroundBlur:0,showTopicCovers:true,showAnswerImages:true,showAnswersToHost:true};
 test('default appearance',()=>assert.deepEqual(boot(null).appearance,defaults));
 test('previously saved background remains an explicit round override',()=>{
  const view=boot(JSON.stringify({background:'magic'}),'royal');
@@ -213,25 +213,14 @@ test('text on photos has opaque surfaces and palette contrast meets 4.5:1', () =
   check(intro.match(/color:\s*(#[\da-f]{6})/i)[1], intro.match(/background:\s*(#[\da-f]{6})/i)[1]);
 });
 
-test('host answer visibility defaults on and can be disabled independently of answer art', () => {
-  const stage = read('core/stage.js');
-  assert.match(stage, /showAnswersToHost: true/);
-  assert.match(stage, /name="showAnswersToHost"/);
-  assert.match(stage, /showAnswersToHost: form\.elements\.showAnswersToHost\.checked/);
-  const app = read('core/app.js');
-  assert.match(app, /function answerMarkup\(answer, questionImage\) \{\s*if \(stage && !stage\.showAnswersToHost\) return '';/);
-});
-
-test('host phone access has a separate QR URL and answer display is configurable', () => {
-  const server = read('server.js');
-  assert.match(server, /const phoneHostUrl = .*\/host\?key=/);
-  assert.match(server, /screenUrl, phoneHostUrl/);
-  const launcher = read('windows/Launcher.cs');
-  assert.match(launcher, /TRIVIA_READY/);
-  assert.match(launcher, /phoneHostAddress\.Text = phoneHost\.AbsoluteUri/);
-  assert.match(launcher, /new QRCode\(document\.getElementById\('qr'\)/);
-  assert.match(launcher, /Uri phoneHost/);
-  const stage = read('core/stage.js');
-  assert.match(stage, /showAnswersToHost: true/);
-  assert.match(stage, /get showAnswersToHost\(\)/);
+test('answer rendering follows the saved host visibility preference', () => {
+  const source = read('core/app.js');
+  const start = source.indexOf('  function answerMarkup(');
+  const end = source.indexOf('  function collectStakes(', start);
+  const markup = compileFunction(source.slice(start, end) + '\nreturn answerMarkup;', ['stage', 'media', 'escapeText']);
+  assert.equal(boot(null).appearance.showAnswersToHost, true);
+  const hidden = boot(JSON.stringify({ showAnswersToHost: false })).appearance;
+  assert.equal(hidden.showAnswerImages, true);
+  assert.equal(markup(hidden, {}, String)('Секрет'), '');
+  assert.match(markup(boot(null).appearance, {}, String)('Секрет'), /Секрет/);
 });

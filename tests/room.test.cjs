@@ -13,9 +13,11 @@ const { compileFunction } = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 
-async function launch(t, pack, interfaces, directory = root) {
+async function launch(t, pack, interfaces, directory = root, setup) {
   const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' };
   delete env.TRIVIA_PACK;
+  delete env.TRIVIA_SETUP;
+  if (setup) env.TRIVIA_SETUP = JSON.stringify(setup);
   if (pack) env.TRIVIA_PACK = pack;
   const args = interfaces ? ['-e', `require('node:os').networkInterfaces = () => (${JSON.stringify(interfaces)}); require('./server.js')`] :
     [path.join(directory, 'server.js')];
@@ -33,7 +35,7 @@ async function launch(t, pack, interfaces, directory = root) {
       once(lines, 'line'),
       closed.then(([code]) => { throw new Error('Server exited before startup: ' + code); }),
     ]);
-    const [status, host, player] = line.split('\t');
+    const [status, host, player, screen, phone, qr] = line.split('\t');
     assert.equal(status, 'TRIVIA_READY');
 
     const request = (route, options) => fetch(new URL(route, host), {
@@ -75,7 +77,7 @@ async function launch(t, pack, interfaces, directory = root) {
       }
     }
 
-    return { request, post, snapshot, panel, hostHeaders, player };
+    return { request, post, snapshot, panel, hostHeaders, player, phone, qr };
   } finally {
     lines.close();
   }
@@ -374,6 +376,9 @@ async function settingsFixture(t, source) {
   const directory = await mkdtemp(path.join(tmpdir(), 'trivia-settings-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await cp(path.join(root, 'server.js'), path.join(directory, 'server.js'));
+  for (const file of ['launcher-qr.cjs', 'qrcode.js']) {
+    await cp(path.join(root, 'core', file), path.join(directory, 'core', file));
+  }
   await cp(path.join(root, 'games', 'demo'), path.join(directory, 'games', 'demo'), { recursive: true });
   await writeFile(path.join(directory, 'settings.json'), source);
   return directory;
@@ -484,4 +489,26 @@ test('all player avatars use crisp pixel art and distinct image files', () => {
     return source;
   });
   assert.equal(new Set(images).size, ids.length);
+});
+
+test('launcher setup reaches the panel and phone access reveals only the current answer', { timeout: 10_000 }, async t => {
+  const setup = { setId: 'random', count: 2, prefer: true, background: 'winter' };
+  const { request, post, snapshot, panel, phone, qr } = await launch(t, 'polnoch', undefined, root, setup);
+  assert.match(panel, /[?&]launcher=1/);
+  assert.deepEqual((await snapshot()).launchSetup, setup);
+  assert.equal(new URL(phone).pathname, '/host-phone');
+  const rows = qr.split('/');
+  assert.ok(rows.length >= 21 && rows.every(row => row.length === rows.length && /^[01]+$/.test(row)));
+  assert.equal((await request('/api/host-answer')).status, 403);
+  const admission = await request(phone, { redirect: 'manual' });
+  assert.equal(admission.status, 303);
+  const headers = { cookie: admission.headers.get('set-cookie').split(';')[0] };
+  assert.equal((await request('/host-phone', { headers })).status, 200);
+  assert.equal((await request(panel, { headers })).status, 404);
+  assert.equal((await request('/api/host', { method: 'POST', headers })).status, 403);
+  await post('host', { action: 'publish', view: { scene: { question: 'Какой ответ?' } }, hostAnswer: 'Секрет' });
+  assert.deepEqual(await (await request('/api/host-answer', { headers })).json(), { question: 'Какой ответ?', answer: 'Секрет' });
+  assert.doesNotMatch(JSON.stringify(await snapshot()), /Секрет/);
+  await post('host', { action: 'publish', view: {} });
+  assert.deepEqual(await (await request('/api/host-answer', { headers })).json(), { question: null, answer: null });
 });

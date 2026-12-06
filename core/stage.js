@@ -173,7 +173,7 @@ window.quizStage = (() => {
           grid.style.setProperty('--columns', board.length);
           grid.style.setProperty('--rows', Math.max(...board.map(column => column.prices.length)));
         } else {
-          main.innerHTML = '<div class="stage-idle"><h2>' + (finished ? 'Викторина завершена' : rounds[mode]) +
+          main.innerHTML = '<div class="stage-idle"><h2>' + (finished ? 'Викторина завершена' : 'Викторина') +
             '</h2><p>' + escape(progress) + '</p></div>';
         }
       }
@@ -291,7 +291,9 @@ window.quizStage = (() => {
     appearance = normalize({ ...appearance, ...storedAppearance });
   } catch {}
   applyAppearance(appearance);
-  function publish(view) {
+  let latestHostAnswer;
+  function publish(view, hostAnswer = latestHostAnswer) {
+    latestHostAnswer = hostAnswer;
     const roundAppearance = explicitBackground || !view.roundBackground ? appearance :
       normalize({ ...appearance, background: view.roundBackground });
     if (explicitBackground && view.roundNumber) {
@@ -302,7 +304,7 @@ window.quizStage = (() => {
     view = { ...view, appearance: roundAppearance, musicTitle: currentMusicTitle };
     latest = view;
     if (room) {
-      room.publish(view);
+      room.publish(view, hostAnswer);
       return;
     }
     if (screen && !screen.closed) send(screen, 'view', latest);

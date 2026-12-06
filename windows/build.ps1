@@ -50,7 +50,7 @@ using System.Reflection;
 [assembly: AssemblyInformationalVersion("$Version")]
 "@ | Set-Content -LiteralPath $assemblyInfo -Encoding UTF8
     & $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 `
-        /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/out:$launcher" `
+        /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/out:$launcher" `
         (Join-Path $PSScriptRoot 'Launcher.cs') $assemblyInfo
     if ($LASTEXITCODE -ne 0) { throw "Launcher compilation failed (exit $LASTEXITCODE)." }
     foreach ($item in @('core', 'games', 'question-bank', 'server.js', 'settings.json', 'README.md')) {
