@@ -298,7 +298,7 @@ if (!window.quizStage?.isScreen) {
       eligible.map(index => '<button data-respond="' + index + '">' + player(index) + '</button>').join('') +
       '</div><div class="row" id="judgment" hidden><button id="correct" class="primary">Верно</button>' +
       '<button id="incorrect">Неверно</button></div></div>' +
-      '<div class="row"><button id="reveal">Завершить без верного ответа</button><button id="leave-question">Назад</button></div>' +
+      '<div class="row"><button id="reveal">Показать ответ</button><button id="leave-question">Назад</button></div>' +
       '<div id="answer" hidden>' + answerMarkup(card.answer) +
       '<button id="commit" class="primary">К игровому полю</button></div>');
     present(label, card.question, image);
@@ -348,7 +348,7 @@ if (!window.quizStage?.isScreen) {
       status(name(winner) + ' · верно. Следующую тему выбирает ' + name(winner));
       finish();
     }
-    function incorrectAnswer(timedOut = false) {
+    function incorrectAnswer() {
       if (selected === null || done) return;
       const previous = selected;
       attempted.add(previous);
@@ -356,11 +356,11 @@ if (!window.quizStage?.isScreen) {
       el('reveal').disabled = false;
       if (attempted.size === eligible.length) {
         deltas[previous] = -miss;
-        status(name(previous) + (timedOut ? ' · время ответа вышло' : ' · неверно'));
+        status(name(previous) + ' · неверно');
         finish();
         return;
       }
-      status(name(previous) + (timedOut ? ' · время ответа вышло. ' : ' · неверно. ') + 'Кто отвечает дальше?');
+      status(name(previous) + ' · неверно. Кто отвечает дальше?');
       countdown?.resume();
       refresh();
       responders.find(button => !button.disabled)?.focus();
@@ -414,7 +414,12 @@ if (!window.quizStage?.isScreen) {
       paint(mainClock, left, 20);
       if (!takingTurn && !shared.closed && !left && el('who-answers').textContent !== 'Время вышло') status('Время вышло');
       responseClock.hidden = !takingTurn;
-      if (takingTurn) paint(responseClock, Math.max(0, Math.ceil((shared.answerDeadline - now) / 1000)), 10);
+      if (takingTurn) {
+        const answerLeft = Math.max(0, Math.ceil((shared.answerDeadline - now) / 1000));
+        paint(responseClock, answerLeft, 10);
+        const message = 'Время ответа вышло. Оцените ответ игрока ' + name(shared.active);
+        if (!answerLeft && el('who-answers').textContent !== message) status(message);
+      }
     }
     const unsubscribe = room.subscribe(view => {
       if (view.question?.id !== questionId || done) return;
@@ -422,7 +427,7 @@ if (!window.quizStage?.isScreen) {
       offset = view.now - Date.now();
       if (view.lastMiss && view.lastMiss.id !== lastProcessedMiss && selected === view.lastMiss.id) {
         lastProcessedMiss = view.lastMiss.id;
-        incorrectAnswer(view.lastMiss.timeout);
+        incorrectAnswer();
       }
       if (shared.active !== null && shared.active !== selected) giveTurn(shared.active);
       paintClocks();
@@ -566,7 +571,7 @@ if (!window.quizStage?.isScreen) {
   el('rules').onclick = () => {
     open(heading('Как играть')+'<ul class="rules">'+
       '<li>' + (room ? 'Игроки подключаются по QR-коду и подтверждают готовность.' : 'Задайте число игроков и впишите имена на табло.') + ' Каждый играет за себя.</li>'+
-      '<li><b>Викторина.</b> ' + (room ? 'Первый нажавший на телефоне получает 10 секунд на ответ.' : 'Ведущий выбирает игрока, который первым подал сигнал.') + ' Ведущий отмечает «Верно» или «Неверно». Пока игрок отвечает, основной таймер стоит. После ошибки или пропуска остальные могут ответить в оставшееся время. Верный ответ приносит стоимость плитки и право выбрать следующую тему.</li>'+
+      '<li><b>Викторина.</b> ' + (room ? 'Первый нажавший на телефоне получает 10 секунд на ответ.' : 'Ведущий выбирает игрока, который первым подал сигнал.') + ' Ведущий отмечает «Верно» или «Неверно».' + (room ? ' Кнопки доступны и после истечения 10 секунд.' : '') + ' Пока игрок отвечает, основной таймер стоит. После «Неверно» остальные могут ответить в оставшееся время. Когда время на вопрос истечёт, нажмите «Показать ответ», затем «К игровому полю». Верный ответ приносит стоимость плитки и право выбрать следующую тему.</li>'+
       '<li><b>Кот в мешке.</b> Открывший плитку передаёт вопрос любому другому игроку. Только выбранный игрок может ответить и заработать цену плитки.</li>'+
       '<li><b>Аукцион.</b> Игроки делают тайные ставки до открытия вопроса. Отвечает игрок с наибольшей ставкой. При равенстве наибольших ставок повторите торги. Если все пасуют, разыграйте плитку как обычный вопрос.</li>'+
       '<li><b>Финал.</b> Откройте его в любой момент. Все игроки тайно записывают свои ставки, затем письменно отвечают на вопрос.</li>'+

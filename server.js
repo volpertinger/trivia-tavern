@@ -40,7 +40,6 @@ let started = false;
 let display = null;
 let question = null;
 let lastMiss = null;
-let answerTimer;
 
 function interfacePriority({ name, ip }) {
   if (/^169\.254\./.test(ip)) return 4;
@@ -84,8 +83,7 @@ function broadcast() {
   for (const stream of streams) stream.write(data);
 }
 
-function endAttempt(correct, timeout = false) {
-  clearTimeout(answerTimer);
+function endAttempt(correct) {
   const id = question.active;
   question.active = null;
   question.answerDeadline = null;
@@ -95,7 +93,7 @@ function endAttempt(correct, timeout = false) {
     return;
   }
   question.tried.push(id);
-  lastMiss = { question: question.id, id, timeout };
+  lastMiss = { question: question.id, id };
   question.closed = question.eligible.every(player => question.tried.includes(player));
   question.deadline = question.closed ? null : Date.now() + question.remaining;
 }
@@ -114,14 +112,12 @@ function command(action, payload) {
   if (action === 'question') {
     if (!Array.isArray(payload.eligible) || !payload.eligible.length ||
       payload.eligible.some(id => !players[id]) || payload.seconds !== 20) return false;
-    clearTimeout(answerTimer);
     lastMiss = null;
     question = { id: payload.id, eligible: payload.eligible, tried: [], active: null, closed: false,
       remaining: 0, deadline: Date.now() + payload.seconds * 1000, answerDeadline: null };
     return true;
   }
   if (action === 'clear') {
-    clearTimeout(answerTimer);
     question = null;
     lastMiss = null;
     return true;
@@ -132,7 +128,7 @@ function command(action, payload) {
     return true;
   }
   if (action === 'judge' && question?.id === payload.id && question.active !== null &&
-    question.active === payload.player && Date.now() < question.answerDeadline && typeof payload.correct === 'boolean') {
+    question.active === payload.player && typeof payload.correct === 'boolean') {
     endAttempt(payload.correct);
     return true;
   }
@@ -177,10 +173,6 @@ function playerAction(action, data) {
   question.deadline = null;
   question.active = player.id;
   question.answerDeadline = now + 10_000;
-  answerTimer = setTimeout(() => {
-    endAttempt(false, true);
-    broadcast();
-  }, 10_000);
   return {};
 }
 
