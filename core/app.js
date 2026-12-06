@@ -1,8 +1,8 @@
 'use strict';
 
-{
-  const { id: packId, revision, title: packTitle, titleHighlight, quiz, estimates, lists, finalClue, scoring = {} } = gameContent;
-  const key = `party-games:${packId}:v${revision}:individual`;
+if (!window.quizStage?.isScreen) {
+  const { id: packId, revision, title: packTitle, titleHighlight, quiz, estimates, lists, finalClue, media = {}, scoring = {} } = gameContent;
+  const key = `party-games:${packId}:v${revision}:${window.quizRoom ? 'room' : 'individual'}`;
   const stakeDefaults = { maxStake: null, deductOnMiss: true };
   const auctionRules = { ...stakeDefaults, ...scoring.auction };
   const finalRules = { ...stakeDefaults, ...scoring.final };
@@ -33,6 +33,11 @@
   const dialog = el('dialog');
   const body = el('body');
   let timerId;
+  let countdown;
+  let scene;
+  let stopWatchingQuestion;
+  const stage = window.quizStage;
+  const room = window.quizRoom;
   const game = () => state.games[state.mode];
   const escapeText = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   document.title = packTitle;
@@ -46,15 +51,36 @@
     title.textContent = packTitle;
   }
 
-  const player = index => escapeText(state.names[index].trim() || defaultName(index));
+  const name = index => state.names[index].trim() || defaultName(index);
+  const player = index => escapeText(name(index));
   const playerIndices = () => state.names.map((_, index) => index);
   const save = () => { try { localStorage.setItem(key,JSON.stringify(state)); } catch {} };
+
+  function publish() {
+    if (!stage) return;
+    const current = game();
+    stage.publish({
+      title: packTitle, mode: state.mode, scene, chooser: current.chooser, finished: current.final,
+      scores: current.scores.map((score, index) => [name(index), score]),
+      board: state.mode === 'quiz' ? board.map(column => ({
+        title: column.title,
+        prices: column.cards.map(card => current.played.includes(card.id) ? null : card.price)
+      })) : null,
+      progress: el('progress').textContent
+    });
+  }
+
+  function present(label, question, image, notice = '') {
+    scene = { label, question, image, notice };
+    publish();
+  }
 
   function render() {
     const current = game();
     document.querySelectorAll('[data-mode]').forEach(button => button.setAttribute('aria-pressed',button.dataset.mode === state.mode));
-    el('scores').innerHTML = current.scores.map((score,index) => '<div class="player"><input aria-label="Имя игрока '+(index+1)+'" maxlength="28" value="'+escapeText(state.names[index])+'"><output>'+score+'</output></div>').join('');
-    el('scores').querySelectorAll('input').forEach((input,index) => input.oninput = () => { state.names[index] = input.value; save(); });
+    el('scores').innerHTML = current.scores.map((score,index) => '<div class="player'+(state.mode === 'quiz' && index === current.chooser && !current.final ? ' choosing' : '')+'"><input aria-label="Имя игрока '+(index+1)+'" maxlength="28" value="'+escapeText(state.names[index])+'"><output>'+score+'</output></div>').join('');
+    el('scores').querySelectorAll('input').forEach((input,index) => input.oninput = () => { state.names[index] = input.value; save(); publish(); });
+    if (room) el('scores').querySelectorAll('input').forEach(input => { input.readOnly = true; });
     el('undo').disabled = !current.history.length;
 
     if (state.mode === 'quiz') {
@@ -63,13 +89,16 @@
           const used = current.played.includes(id);
           return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>'+(used?'✓':price)+'</button>';
         }).join('')+'</div>'
-      ).join('') + '</div><div class="footer"><p>Выберите тему и стоимость вопроса</p><button class="primary" id="final">'+(current.final?'Итоги':'Финал со ставками')+'</button></div>';
+      ).join('') + '</div><div class="footer"><p class="turn" id="turn"></p><button class="primary" id="final">'+(current.final?'Итоги':'Финал со ставками')+'</button></div>';
+      el('turn').textContent = current.final ? 'Викторина завершена' : Number.isInteger(current.chooser)
+        ? 'Тему выбирает ' + name(current.chooser) : 'Выберите тему и стоимость вопроса';
       const grid = el('game').querySelector('.board');
       grid.style.setProperty('--columns', board.length);
       grid.style.setProperty('--rows', Math.max(...board.map(column => column.cards.length)));
       el('game').querySelectorAll('[data-card]').forEach(button => button.onclick = () => openQuiz(Number(button.dataset.card)));
       el('final').onclick = current.final ? showResults : openFinal;
       el('progress').textContent = 'Сыграно '+current.played.length+' из '+cards.length;
+      publish();
       return;
     }
     const numeric = state.mode === 'estimate';
@@ -78,10 +107,11 @@
     el('game').innerHTML = '<div class="panel"><h2>'+(numeric?'Ближе к числу':'Всё по списку')+'</h2><p>'+(numeric?'Каждый игрок записывает свою оценку. Очко получает тот, кто ближе к правильному числу.':'Игроки самостоятельно записывают слова из списка ведущего. За каждое совпадение — очко.')+'</p><button class="primary" id="next">'+(index<total?'Открыть задание':'Итоги')+'</button></div>';
     el('next').onclick = index >= total ? showResults : numeric ? () => openEstimate(index) : () => openList(index);
     el('progress').textContent = 'Сыграно '+index+' из '+total;
+    publish();
   }
 
   function open(content) {
-    clearInterval(timerId);
+    stopTimer();
     dialog.oncancel = null;
     body.innerHTML = content;
     if (!dialog.open) dialog.showModal();
@@ -89,44 +119,95 @@
   }
 
   function close() {
-    clearInterval(timerId);
+    clearRoomQuestion();
+    stopTimer();
+    scene = undefined;
     dialog.close();
+    publish();
   }
-  dialog.addEventListener('close',() => clearInterval(timerId));
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    clearRoomQuestion();
+    stopTimer();
+    scene = undefined;
+    publish();
+  });
+
+  function clearRoomQuestion() {
+    if (!stopWatchingQuestion) return;
+    stopWatchingQuestion();
+    stopWatchingQuestion = undefined;
+    room.command('clear');
+  }
 
   function heading(text) {
     return '<h2 id="dialog-title" tabindex="-1">'+text+'</h2>';
   }
-  function timing(seconds, reference) {
-    el('start-timer').onclick = () => {
-      clearInterval(timerId);
-      const deadline = Date.now()+seconds*1000;
-      const tick = () => {
-        const left = Math.max(0,Math.ceil((deadline-Date.now())/1000));
-        el('clock').textContent = '0:'+String(left).padStart(2,'0');
-        el('clock').classList.toggle('expired',left===0);
-        if (!left) clearInterval(timerId);
-      };
-      tick();
-      timerId = setInterval(tick,150);
+  function stopTimer() {
+    clearInterval(timerId);
+    countdown = undefined;
+  }
+
+  function startTimer(seconds, onExpire = () => {}) {
+    const clock = el('clock');
+    let remaining = seconds * 1000;
+    let deadline = Date.now() + remaining;
+    let previous;
+    const left = () => Math.max(0, deadline === null ? remaining : deadline - Date.now());
+    function tick() {
+      const value = Math.ceil(left() / 1000);
+      if (value === previous) return;
+      previous = value;
+      clock.textContent = '0:' + String(value).padStart(2, '0');
+      clock.classList.toggle('expired', value === 0);
+      clock.style.setProperty('--time-left', value / seconds);
+      if (!value) {
+        clearInterval(timerId);
+        onExpire();
+      }
+      if (scene) {
+        scene.clock = clock.textContent;
+        scene.ratio = value / seconds;
+        publish();
+      }
+    }
+    countdown = {
+      left,
+      pause() {
+        remaining = left();
+        deadline = null;
+        clearInterval(timerId);
+      },
+      resume() {
+        deadline = Date.now() + remaining;
+        timerId = setInterval(tick, 100);
+        tick();
+      }
     };
-    el('reveal').onclick = () => {
-      clearInterval(timerId);
-      el(reference).hidden = false;
-      el('reveal').hidden = true;
-      el('start-timer').hidden = true;
-    };
+    timerId = setInterval(tick, 100);
+    tick();
+  }
+
+  function revealAnswer(answer) {
+    stopTimer();
+    el('reveal').hidden = true;
+    el('clock').hidden = true;
+    el('answer').hidden = false;
+    scene.answer = answer;
+    scene.clock = undefined;
+    publish();
   }
 
   function timerMarkup() {
-    return '<div class="row"><button id="start-timer">Запустить таймер</button><strong id="clock" class="timer" role="timer"></strong><button id="reveal">Показать ответ</button></div>';
+    return '<strong id="clock" class="timer" role="timer"></strong>';
   }
-  function commit(deltas,id,final=false) {
+  function commit(deltas,id,final=false,winner) {
     const current = game();
-    current.history.push({scores:[...current.scores],played:[...current.played],final:current.final});
+    current.history.push({scores:[...current.scores],played:[...current.played],final:current.final,chooser:current.chooser ?? null});
     current.scores = current.scores.map((score,index) => score+deltas[index]);
     if (final) current.final = true;
     else current.played.push(id);
+    if (winner !== undefined) current.chooser = winner;
     save();
     close();
     render();
@@ -170,13 +251,16 @@
 
   function openQuiz(id) {
     const card = cards[id];
+    stage?.play('quiz');
     if (card.special?.type === 'cat') {
       const label = 'Кот в мешке · ' + card.price;
-      choosePlayer(label, 'Кто открыл плитку?', playerIndices(), chooser => {
+      const pass = chooser => {
         const candidates = playerIndices().filter(index => index !== chooser);
         if (candidates.length === 1) openRegular(card, candidates[0]);
         else choosePlayer(label, 'Кому ' + player(chooser) + ' передаёт вопрос?', candidates, recipient => openRegular(card, recipient));
-      });
+      };
+      if (Number.isInteger(game().chooser)) pass(game().chooser);
+      else choosePlayer(label, 'Кто открыл плитку?', playerIndices(), pass);
       return;
     }
     if (card.special?.type === 'auction') {
@@ -188,30 +272,163 @@
 
   function openRegular(card, recipient = null) {
     const prefix = recipient === null ? '' : 'Кот в мешке · ';
-    const label = prefix + escapeText(card.special?.topic ?? card.title) + ' · ' + card.price;
-    const eligible = recipient === null ? playerIndices() : [recipient];
-    const recipientNotice = recipient === null ? '' : '<p>Отвечает ' + player(recipient) + '.</p>';
-    open(heading(label) + recipientNotice + questionMarkup(card.question) + '<div id="answer" hidden>' +
-      answerMarkup(card.answer) + '<fieldset class="row"><legend>Кому начислить очки</legend>' +
-      eligible.map(index => '<label><input type="radio" name="winner" value="' + index + '"> ' + player(index) + ' (+' + card.price + ')</label>').join('') +
-      '<label><input type="radio" name="winner" value="-1" checked> Никому</label></fieldset>' +
-      actions('Завершить вопрос') + '</div><button id="leave-question">Назад</button>');
-    timing(20, 'answer');
-    el('commit').onclick = () => {
-      const winner = Number(body.querySelector('[name="winner"]:checked').value);
-      commit(playerIndices().map(index => index === winner ? card.price : 0), card.id);
-    };
-    el('close').onclick = close;
-    el('leave-question').onclick = close;
-    const reveal = el('reveal').onclick;
-    el('reveal').onclick = () => {
-      reveal();
-      el('leave-question').hidden = true;
-    };
+    const label = prefix + (card.special?.topic ?? card.title) + ' · ' + card.price;
+    adjudicate(card, label, recipient === null ? playerIndices() : [recipient], card.price);
   }
 
-  function questionMarkup(question) {
-    return '<div class="question">' + escapeText(question) + '</div>' + timerMarkup();
+  function adjudicate(card, label, eligible, points, miss = 0) {
+    const image = media.quiz?.[card.id];
+    const attempted = new Set();
+    let selected = null;
+    let winner;
+    let done = false;
+    const deltas = state.names.map(() => 0);
+    open(heading(escapeText(label)) + questionMarkup(card.question, image) +
+      '<p id="response-clock" class="timer" hidden></p>' +
+      '<div class="attempts"><p id="who-answers" aria-live="polite"></p><div class="row" id="responders">' +
+      eligible.map(index => '<button data-respond="' + index + '">' + player(index) + '</button>').join('') +
+      '</div><div class="row" id="judgment" hidden><button id="correct" class="primary">Верно</button>' +
+      '<button id="incorrect">Неверно</button></div></div>' +
+      '<div class="row"><button id="reveal">Завершить без верного ответа</button><button id="leave-question">Назад</button></div>' +
+      '<div id="answer" hidden>' + answerMarkup(card.answer) +
+      '<button id="commit" class="primary">К игровому полю</button></div>');
+    present(label, card.question, image);
+    const questionId = room ? Date.now().toString(36) + Math.random().toString(36).slice(2) : undefined;
+    scene.questionId = questionId;
+    const responders = [...body.querySelectorAll('[data-respond]')];
+    function status(message) {
+      el('who-answers').textContent = message;
+      scene.notice = message;
+      publish();
+    }
+    function refresh() {
+      for (const button of responders) {
+        const index = Number(button.dataset.respond);
+        button.disabled = selected !== null || attempted.has(index) || !countdown?.left();
+        button.classList.toggle('missed', attempted.has(index));
+      }
+      el('judgment').hidden = selected === null;
+    }
+    function finish() {
+      done = true;
+      el('responders').hidden = true;
+      el('judgment').hidden = true;
+      el('response-clock').hidden = true;
+      el('leave-question').hidden = true;
+      revealAnswer(card.answer);
+      el('commit').focus();
+    }
+    function giveTurn(index) {
+      selected = index;
+      countdown?.pause();
+      el('reveal').disabled = true;
+      status('Отвечает ' + name(selected));
+      refresh();
+      el('correct').focus();
+    }
+    for (const button of responders) {
+      button.onclick = () => {
+        if (button.disabled || !countdown?.left()) return;
+        giveTurn(Number(button.dataset.respond));
+      };
+    }
+    function correctAnswer() {
+      if (selected === null || done) return;
+      winner = selected;
+      deltas[winner] = points;
+      status(name(winner) + ' · верно. Следующую тему выбирает ' + name(winner));
+      finish();
+    }
+    function incorrectAnswer(timedOut = false) {
+      if (selected === null || done) return;
+      const previous = selected;
+      attempted.add(previous);
+      selected = null;
+      el('reveal').disabled = false;
+      if (attempted.size === eligible.length) {
+        deltas[previous] = -miss;
+        status(name(previous) + (timedOut ? ' · время ответа вышло' : ' · неверно'));
+        finish();
+        return;
+      }
+      status(name(previous) + (timedOut ? ' · время ответа вышло. ' : ' · неверно. ') + 'Кто отвечает дальше?');
+      countdown?.resume();
+      refresh();
+      responders.find(button => !button.disabled)?.focus();
+    }
+    async function judge(correct) {
+      if (selected === null || done) return;
+      if (room) {
+        const accepted = await room.command('judge', { id: questionId, player: selected, correct });
+        if (accepted && correct && scene?.questionId === questionId) correctAnswer();
+        return;
+      }
+      if (correct) correctAnswer();
+      else incorrectAnswer();
+    }
+    el('correct').onclick = () => judge(true);
+    el('incorrect').onclick = () => judge(false);
+    el('reveal').onclick = async () => {
+      if (selected !== null || done) return;
+      if (room && !await room.command('skip', { id: questionId })) return;
+      deltas[eligible[0]] = -miss;
+      status('Без верного ответа');
+      finish();
+    };
+    el('leave-question').onclick = close;
+    el('commit').onclick = () => commit(deltas, card.id, false, winner);
+    status(eligible.length === 1 ? 'Право ответа у ' + name(eligible[0]) : 'Кто готов ответить?');
+    if (!room) {
+      startTimer(20, () => {
+        refresh();
+        status('Время вышло');
+      });
+      return;
+    }
+
+    el('responders').hidden = true;
+    let shared;
+    let offset = 0;
+    let lastProcessedMiss;
+    const responseClock = el('response-clock');
+    const mainClock = el('clock');
+    function paint(clock, seconds, limit) {
+      clock.textContent = '0:' + String(seconds).padStart(2, '0');
+      clock.classList.toggle('expired', seconds === 0);
+      clock.style.setProperty('--time-left', seconds / limit);
+    }
+    function paintClocks() {
+      if (!shared || done) return;
+      const now = Date.now() + offset;
+      const takingTurn = shared.active !== null;
+      const left = Math.max(0, Math.ceil((takingTurn ? shared.remaining : shared.deadline - now) / 1000));
+      paint(mainClock, left, 20);
+      if (!takingTurn && !shared.closed && !left && el('who-answers').textContent !== 'Время вышло') status('Время вышло');
+      responseClock.hidden = !takingTurn;
+      if (takingTurn) paint(responseClock, Math.max(0, Math.ceil((shared.answerDeadline - now) / 1000)), 10);
+    }
+    const unsubscribe = room.subscribe(view => {
+      if (view.question?.id !== questionId || done) return;
+      shared = view.question;
+      offset = view.now - Date.now();
+      if (view.lastMiss && view.lastMiss.id !== lastProcessedMiss && selected === view.lastMiss.id) {
+        lastProcessedMiss = view.lastMiss.id;
+        incorrectAnswer(view.lastMiss.timeout);
+      }
+      if (shared.active !== null && shared.active !== selected) giveTurn(shared.active);
+      paintClocks();
+    });
+    const interval = setInterval(paintClocks, 100);
+    stopWatchingQuestion = () => { unsubscribe(); clearInterval(interval); };
+    room.command('question', { id: questionId, eligible, seconds: 20 }).then(opened => {
+      if (!opened && scene?.questionId === questionId) close();
+    });
+  }
+
+  function questionMarkup(question, image) {
+    return timerMarkup() + '<div class="clue' + (image ? ' with-photo' : '') + '"><div class="question">' +
+      escapeText(question) + '</div>' +
+      (image ? '<img class="clue-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') + '</div>';
   }
 
   function answerMarkup(answer) {
@@ -239,8 +456,8 @@
   }
 
   function openAuction(card) {
-    const label = 'Аукцион · ' + escapeText(card.special.topic ?? card.title);
-    collectStakes(label, 'Игроки записывают ставки тайно. Ноль означает пас. Отвечает игрок с наибольшей ставкой.', auctionRules, stakes => {
+    const label = 'Аукцион · ' + (card.special.topic ?? card.title);
+    collectStakes(escapeText(label), 'Игроки записывают ставки тайно. Ноль означает пас. Отвечает игрок с наибольшей ставкой.', auctionRules, stakes => {
       if (stakes.every(stake => stake === 0)) {
         openRegular(card);
         return;
@@ -251,53 +468,62 @@
         el('stake-note').textContent = 'Наибольшие ставки равны. Проведите повторные торги.';
         return;
       }
-      openStakeQuestion(label, card.question, card.answer, leaders, stakes, auctionRules, card.id);
+      const stake = stakes[leaders[0]];
+      adjudicate(card, label + ' · ставка ' + stake, leaders, stake, auctionRules.deductOnMiss ? stake : 0);
     });
   }
 
   function openFinal() {
     const label = 'Финал · ' + escapeText(finalClue[0]);
     collectStakes(label, 'Игроки записывают ставки тайно. Соберите их, внесите в поля и откройте вопрос.', finalRules, stakes => {
-      openStakeQuestion(label, finalClue[1], finalClue[2], playerIndices(), stakes, finalRules, null);
+      stage?.play('final');
+      openStakeQuestion(label, finalClue[1], finalClue[2], stakes);
     });
   }
 
-  function openStakeQuestion(label, question, answer, participants, stakes, rules, cardId) {
-    const final = cardId === null;
-    const prompt = participants.length === 1
-      ? 'Отвечает ' + player(participants[0]) + '. Ставка — ' + stakes[participants[0]] + '.'
-      : 'Каждый игрок записывает свой ответ до сигнала.';
-    open(heading(label) + '<p>' + prompt + '</p>' + questionMarkup(question) +
-      '<div id="answer" hidden>' + answerMarkup(answer) + '<p>Отметьте верные ответы.</p><div class="row">' +
-      participants.map(index => '<label><input type="checkbox" id="right-' + index + '"> ' +
-        player(index) + ' (' + stakes[index] + ')</label>').join('') +
-      '</div><button class="primary" id="commit">' + (final ? 'Подвести итоги' : 'Записать результат') + '</button></div>');
+  function openStakeQuestion(label, question, answer, stakes) {
+    open(heading(label) + '<p>Каждый игрок записывает свой ответ до сигнала.</p>' + questionMarkup(question, media.final) +
+      '<button id="reveal">Показать ответ</button><div id="answer" hidden>' + answerMarkup(answer) +
+      '<fieldset class="final-judgments"><legend>Оцените ответ каждого игрока</legend>' +
+      playerIndices().map(index => '<div class="row"><strong>' + player(index) + ' (' + stakes[index] + ')</strong>' +
+        '<label><input type="radio" name="final-' + index + '" value="right"> Верно</label>' +
+        '<label><input type="radio" name="final-' + index + '" value="wrong"> Неверно / пас</label></div>').join('') +
+      '</fieldset><button class="primary" id="commit" disabled>Подвести итоги</button></div>');
     dialog.oncancel = event => event.preventDefault();
-    timing(final ? 30 : 20, 'answer');
+    present('Финал · ' + finalClue[0], question, media.final, 'Запишите ответ');
+    startTimer(30);
+    el('reveal').onclick = () => revealAnswer(answer);
+    el('answer').onchange = () => {
+      el('commit').disabled = body.querySelectorAll('input:checked').length !== stakes.length;
+    };
     el('commit').onclick = () => {
-      const deltas = stakes.map(() => 0);
-      for (const index of participants) {
-        const stake = stakes[index];
-        if (el('right-' + index).checked) deltas[index] = stake;
-        else if (rules.deductOnMiss) deltas[index] = -stake;
-      }
-      commit(deltas, cardId, final);
-      if (final) showResults();
+      if (el('commit').disabled) return;
+      const deltas = stakes.map((stake, index) =>
+        body.querySelector('[name="final-' + index + '"]:checked').value === 'right' ? stake : finalRules.deductOnMiss ? -stake : 0);
+      commit(deltas, null, true);
+      showResults();
     };
   }
 
   function openEstimate(index) {
     const [clue,answer,explanation] = estimates[index];
-    open(heading('Ближе к числу')+'<div class="question">'+escapeText(clue)+'</div><p>Введите по одному числу от каждого игрока.</p><form id="guesses" class="stake">'+
+    const image = media.estimate?.[index];
+    stage?.play('estimate');
+    open(heading('Ближе к числу')+questionMarkup(clue,image)+'<p>Введите по одному числу от каждого игрока.</p><form id="guesses" class="stake">'+
       playerIndices().map(index => '<label>'+player(index)+' <input aria-label="Ответ игрока '+(index+1)+'" name="guess'+index+'" type="number" required min="0" max="999999999" step="1"></label>').join('')+
       '<div class="row"><button class="primary">Сравнить ответы</button><button id="close" type="button">Назад</button></div></form>');
     el('close').onclick = close;
+    present('Ближе к числу', clue, image, 'Запишите число');
+    startTimer(25);
     el('guesses').onsubmit = event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       const distances = playerIndices().map(index => Math.abs(Number(data.get('guess'+index))-answer));
       const points = distances.map(distance => Number(distance===Math.min(...distances)));
       open(heading('Ближе к числу')+'<div class="question">'+answer.toLocaleString('ru-RU')+'</div><div class="answer">'+escapeText(explanation)+'</div><p>'+points.map((point,index) => player(index)+' · +'+point+' (разница '+distances[index].toLocaleString('ru-RU')+')').join(' / ')+'</p>'+actions('Записать результат'));
+      present('Ближе к числу', clue, image);
+      scene.answer = answer.toLocaleString('ru-RU') + ' · ' + explanation;
+      publish();
       el('commit').onclick = () => commit(points,index);
       el('close').onclick = close;
     };
@@ -305,9 +531,13 @@
 
   function openList(index) {
     const [clue,words] = lists[index];
-    open(heading('Всё по списку')+'<div class="question">'+escapeText(clue)+'</div><p>Запишите до шести вариантов. После сигнала сдайте листки ведущему.</p>'+timerMarkup()+
+    const image = media.list?.[index];
+    stage?.play('list');
+    open(heading('Всё по списку')+questionMarkup(clue,image)+'<p>Запишите до шести вариантов. После сигнала сдайте листки ведущему.</p><button id="reveal">Показать список</button>'+
       '<div id="answer" hidden>'+playerIndices().map(index => '<section><p class="tag">'+player(index)+'</p><div class="checklist">'+words.map(word => '<label><input type="checkbox" data-player="'+index+'"> '+escapeText(word)+'</label>').join('')+'</div></section>').join('')+actions('Записать результат')+'</div>');
-    timing(35,'answer');
+    present('Всё по списку', clue, image, 'Запишите до шести вариантов');
+    startTimer(35);
+    el('reveal').onclick = () => revealAnswer(words.join(' · '));
     el('commit').onclick = () => commit(playerIndices().map(index => body.querySelectorAll('[data-player="'+index+'"]:checked').length),index);
     el('close').onclick = close;
   }
@@ -319,28 +549,30 @@
     const result = leaders.length === 1 ? 'Победа — ' + leaders[0] : 'Ничья — ' + leaders.join(', ');
     open(heading(result) + '<div class="answer">' +
       ranking.map(index => player(index) + ' · ' + scores[index]).join('<br>') + '</div><button id="close">Закрыть</button>');
+    present('Итоги', (leaders.length === 1 ? 'Победа — ' : 'Ничья — ') +
+      ranking.filter(index => scores[index] === scores[ranking[0]]).map(name).join(', '));
     el('close').onclick = close;
   }
 
   el('players').onclick = openPlayers;
   el('rules').onclick = () => {
     open(heading('Как играть')+'<ul class="rules">'+
-      '<li>Выберите ведущего, задайте число игроков и впишите имена на табло. Каждый играет за себя.</li>'+
-      '<li><b>Викторина.</b> Игроки по очереди выбирают плитки. После чтения вопроса ведущий даёт слово тому, кто первым подал сигнал. За правильный ответ начислите стоимость вопроса, за неверный ответ или пропуск начислите 0. После ошибки ведущий может дать слово другому игроку, который ещё не отвечал. Все ответы открытые. Покажите ответ после попыток, затем завершите вопрос.</li>'+
+      '<li>' + (room ? 'Игроки подключаются по QR-коду и подтверждают готовность.' : 'Задайте число игроков и впишите имена на табло.') + ' Каждый играет за себя.</li>'+
+      '<li><b>Викторина.</b> ' + (room ? 'Первый нажавший на телефоне получает 10 секунд на ответ.' : 'Ведущий выбирает игрока, который первым подал сигнал.') + ' Ведущий отмечает «Верно» или «Неверно». Пока игрок отвечает, основной таймер стоит. После ошибки или пропуска остальные могут ответить в оставшееся время. Верный ответ приносит стоимость плитки и право выбрать следующую тему.</li>'+
       '<li><b>Кот в мешке.</b> Открывший плитку передаёт вопрос любому другому игроку. Только выбранный игрок может ответить и заработать цену плитки.</li>'+
       '<li><b>Аукцион.</b> Игроки делают тайные ставки до открытия вопроса. Отвечает игрок с наибольшей ставкой. При равенстве наибольших ставок повторите торги. Если все пасуют, разыграйте плитку как обычный вопрос.</li>'+
       '<li><b>Финал.</b> Откройте его в любой момент. Все игроки тайно записывают свои ставки, затем письменно отвечают на вопрос.</li>'+
       '<li><b>Ставки.</b> Ставка ограничена текущим счётом и лимитом режима. За верный ответ прибавляется ставка. За ошибку или пропуск ставка списывается только там, где это включено в настройках набора.</li>'+
       '<li><b>Ближе к числу.</b> Игроки пишут по одному целому неотрицательному числу. Очко получают все, чьи ответы одинаково близки к правильному числу и ближе остальных.</li>'+
       '<li><b>Всё по списку.</b> Игроки записывают до шести слов за 35 секунд. Ведущий открывает список и отмечает совпадения, включая однозначные синонимы. Повторы считаются один раз.</li>'+
-      '<li>В каждой игре свой счёт. Таймер визуальный. Ведущий запускает его после чтения и объявляет окончание времени. «Отменить ход» возвращает последний завершённый вопрос или финал.</li>'+
+      '<li>В каждой игре свой счёт. Таймер запускается при появлении вопроса. «Отменить ход» возвращает последний завершённый вопрос или финал.</li>'+
       '</ul><button id="close">К игре</button>');
     el('close').onclick = close;
   };
   el('undo').onclick = () => {
     const current = game();
     const previous = current.history.pop();
-    if (previous) Object.assign(current,previous);
+    if (previous) Object.assign(current, { chooser: null, ...previous });
     save();
     render();
   };
@@ -352,9 +584,45 @@
   };
   document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => {
     state.mode = button.dataset.mode;
+    stage?.play(state.mode);
     save();
     render();
   });
+  stage?.connect(() => state.mode);
+  if (room) {
+    el('players').hidden = true;
+    el('lobby').hidden = false;
+    el('host-game').hidden = true;
+    el('start-game').onclick = () => {
+      stage?.play('quiz');
+      room.command('start');
+    };
+    let loaded = false;
+    room.subscribe(view => {
+      if (!view.started) {
+        const ready = view.players.filter(player => player.ready).length;
+        el('lobby-status').textContent = 'Готовы ' + ready + ' из ' + view.players.length + ' · минимум 2 игрока';
+        el('lobby-players').replaceChildren(...view.players.map(player => {
+          const item = document.createElement('li');
+          item.textContent = player.name + (player.ready ? ' · готов' : ' · ждём');
+          return item;
+        }));
+        el('start-game').disabled = ready < 2 || ready !== view.players.length;
+        return;
+      }
+      if (loaded) return;
+      loaded = true;
+      const names = view.players.map(player => player.name);
+      if (state.roomId !== view.roomId) {
+        state = { roomId: view.roomId, mode: 'quiz', names, games: freshGames(names.length) };
+      }
+      room.command('clear');
+      el('lobby').hidden = true;
+      el('host-game').hidden = false;
+      save();
+      render();
+    });
+  }
   if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
     el('fullscreen').hidden = false;
     el('fullscreen').onclick = async () => {
