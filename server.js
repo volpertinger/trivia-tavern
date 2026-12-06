@@ -42,20 +42,34 @@ let question = null;
 let lastMiss = null;
 let answerTimer;
 
+function interfacePriority({ name, ip }) {
+  if (/^169\.254\./.test(ip)) return 4;
+  if (/virtual|vethernet|vpn|wintun|wireguard|tailscale|zerotier|happ|hiddify|vbox|vmware|hyper-v|^(?:tap|tun|utun|docker|br-|veth)/i.test(name)) return 3;
+  if (/wi.?fi|wireless|беспровод|^wl/i.test(name)) return 0;
+  if (/ethernet|^en|^eth/i.test(name)) return 1;
+  return 2;
+}
+
 const interfaces = Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) =>
   addresses.filter(address => address.family === 'IPv4' && !address.internal)
     .map(address => ({ name, ip: address.address })));
-const lan = process.env.TRIVIA_IP ||
-  interfaces.find(({ name }) => /wi.fi|wireless|беспровод/i.test(name))?.ip ||
-  interfaces.find(({ name }) => /ethernet|^en|^eth/i.test(name) && !/vEthernet|virtual/i.test(name))?.ip ||
-  interfaces[0]?.ip || '127.0.0.1';
-const joinUrl = () => 'http://' + lan + ':' + server.address().port + '/';
+interfaces.sort((left, right) => interfacePriority(left) - interfacePriority(right));
+const configuredIp = process.env.TRIVIA_IP;
+const seenIps = new Set();
+const joinInterfaces = configuredIp ? [{ name: 'TRIVIA_IP', ip: configuredIp }] : interfaces.filter(({ ip }) => {
+  if (seenIps.has(ip)) return false;
+  seenIps.add(ip);
+  return true;
+});
+const playerUrl = ip => 'http://' + ip + ':' + server.address().port + '/';
+const joinUrl = () => playerUrl(joinInterfaces[0]?.ip ?? '127.0.0.1');
 const authorized = req => String(req.headers.cookie || '').split(/;\s*/).includes('triviaHost=' + hostKey);
 const participant = token => players.find(player => player.token === token);
 
 function snapshot() {
   return {
     roomId, started, joinUrl: joinUrl(), display, lastMiss, now: Date.now(),
+    joinAddresses: joinInterfaces.map(({ name, ip }) => ({ name, url: playerUrl(ip) })),
     players: players.map(({ id, name, ready }) => ({ id, name, ready })),
     question: question && {
       id: question.id, eligible: question.eligible, tried: question.tried, active: question.active,

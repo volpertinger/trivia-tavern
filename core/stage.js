@@ -43,7 +43,6 @@ window.quizStage = (() => {
     let previous;
     let online;
     let offset = 0;
-    let qrUrl;
     applyAppearance();
     if (document.fullscreenEnabled) {
       fullscreen.hidden = false;
@@ -58,14 +57,34 @@ window.quizStage = (() => {
       });
     }
 
+    function showJoinQr(url) {
+      el('join-url').textContent = url;
+      const qr = el('join-qr');
+      qr.replaceChildren();
+      new QRCode(qr, { text: url, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
+    }
+
     function lobby() {
       applyAppearance(online.display?.appearance);
-      if (qrUrl !== online.joinUrl || !el('join-qr')) {
-        qrUrl = online.joinUrl;
+      if (!el('stage-ready')) {
+        const addresses = online.joinAddresses;
+        const chooser = addresses.length > 1
+          ? '<label>Сетевой адаптер <select id="join-adapter">' + addresses.map(({ name, url }) =>
+            '<option value="' + escape(url) + '">' + escape(name + ' · ' + new URL(url).hostname) +
+            '</option>').join('') + '</select></label>'
+          : '';
+        const instructions = addresses.length
+          ? '<p>Подключитесь к той же локальной сети и отсканируйте QR-код.</p>' +
+            '<p id="join-url" class="join-url"></p>' + chooser
+          : '<p>Подключите компьютер к локальной сети и запустите игру заново.</p>';
+        const qr = addresses.length ? '<div id="join-qr" aria-label="QR-код для входа"></div>' : '';
         main.innerHTML = '<div class="stage-lobby"><div><h2>Присоединяйтесь к игре</h2>' +
-          '<p>Откройте камеру телефона и отсканируйте QR-код.</p><p class="join-url">' + escape(qrUrl) +
-          '</p><p id="stage-ready"></p></div><div id="join-qr" aria-label="QR-код для входа"></div></div>';
-        new QRCode(el('join-qr'), { text: qrUrl, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
+          instructions + '<p id="stage-ready"></p></div>' + qr + '</div>';
+        if (addresses.length) {
+          const select = el('join-adapter');
+          if (select) select.onchange = () => showJoinQr(select.value);
+          showJoinQr(online.joinUrl);
+        }
       }
       el('stage-round').textContent = 'Сбор игроков';
       el('stage-ready').textContent = 'Готовы ' + online.players.filter(player => player.ready).length + ' из ' + online.players.length;
