@@ -76,10 +76,22 @@ const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', '/
 const imageTypes = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', ...imageTypes };
+const avatarIds = Object.freeze([
+  'gnome', 'winter-wizard', 'elf', 'dragon', 'owl', 'innkeeper', 'bard', 'knight', 'cat', 'fox',
+  'raven', 'alchemist', 'snowman', 'nutcracker', 'gingerbread', 'star-fairy', 'deer', 'goblin',
+  'phoenix', 'tavern-ghost'
+]);
+const profileColors = Object.freeze([
+  '#e76f51', '#f4a261', '#e9c46a', '#83b692', '#2a9d8f', '#4ea8de',
+  '#6c8ae4', '#9b72cf', '#d16ba5', '#cc5c74', '#8a9a5b', '#b7794b'
+]);
 const diskPath = route => path.join(__dirname, route.slice(1));
 
 function isPublicImage(file) {
   if (!Object.hasOwn(imageTypes, path.extname(file))) return false;
+  if (file.startsWith('/core/assets/avatars/')) {
+    return avatarIds.some(id => file === '/core/assets/avatars/' + id + '.svg');
+  }
   if (file.startsWith(pack)) {
     return /^(?:assets|media)\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file.slice(pack.length));
   }
@@ -120,7 +132,7 @@ function snapshot() {
   return {
     roomId, started, settings, joinUrl: joinUrl(), display, lastMiss, now: Date.now(),
     joinAddresses: joinInterfaces.map(({ name, ip }) => ({ name, url: playerUrl(ip) })),
-    players: players.map(({ id, name, ready }) => ({ id, name, ready })),
+    players: players.map(({ id, name, ready, avatarId, color }) => ({ id, name, ready, avatarId, color })),
     question: question && {
       id: question.id, eligible: question.eligible, tried: question.tried, active: question.active,
       deadline: question.deadline, remaining: question.remaining,
@@ -262,7 +274,7 @@ async function body(req) {
   return JSON.parse(text);
 }
 
-const playerIdentity = ({ token, id }) => ({ token, id, roomId });
+const playerIdentity = ({ token, id, avatarId, color }) => ({ token, id, roomId, avatarId, color });
 
 function playerAction(action, data) {
   if (action === 'reconnect' && typeof data.name !== 'string') {
@@ -275,7 +287,11 @@ function playerAction(action, data) {
     const existing = players.find(player => player.name.toLowerCase() === name.toLowerCase());
     if (existing) return playerIdentity(existing);
     if (action === 'reconnect' || started || players.length >= settings.maxPlayers) return null;
-    const player = { id: players.length, name, token: randomUUID(), ready: false };
+    const avatarId = avatarIds.includes(data.avatarId) ? data.avatarId : avatarIds[players.length % avatarIds.length];
+    const player = {
+      id: players.length, name, token: randomUUID(), ready: false, avatarId,
+      color: profileColors[players.length % profileColors.length]
+    };
     players.push(player);
     return playerIdentity(player);
   }

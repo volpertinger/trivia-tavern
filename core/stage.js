@@ -119,7 +119,7 @@ window.quizStage = (() => {
       applyAppearance(online.display?.appearance);
       el('stage-round').textContent = 'Сбор игроков';
       el('stage-scores').innerHTML = online.players.map(player =>
-        '<div class="stage-score' + (player.ready ? ' choosing' : '') + '"><span>' + escape(player.name) +
+        '<div class="stage-score' + (player.ready ? ' choosing' : '') + '"><span class="stage-player-name"><img class="stage-avatar" src="/core/assets/avatars/' + escape(player.avatarId) + '.svg" style="background-color:' + escape(player.color) + '" alt="">' + escape(player.name) +
         '</span><strong>' + (player.ready ? '✓' : '…') + '</strong></div>').join('');
     }
 
@@ -402,3 +402,4 @@ window.quizStage = (() => {
 
   return { connect, play, publish, renderIntro, get showAnswerImages() { return appearance.showAnswerImages; } };
 })();
+

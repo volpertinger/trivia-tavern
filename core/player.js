@@ -10,6 +10,34 @@
   let offset = 0;
   const storageKey = 'polnoch-player';
   const join = el('join');
+  const avatars = [
+    ['gnome', 'Гном'], ['winter-wizard', 'Зимний волшебник'], ['elf', 'Эльф'], ['dragon', 'Дракон'],
+    ['owl', 'Сова'], ['innkeeper', 'Хозяин таверны'], ['bard', 'Бард'], ['knight', 'Рыцарь'],
+    ['cat', 'Кот'], ['fox', 'Лиса'], ['raven', 'Ворон'], ['alchemist', 'Алхимик'],
+    ['snowman', 'Снеговик'], ['nutcracker', 'Щелкунчик'], ['gingerbread', 'Пряничный человечек'],
+    ['star-fairy', 'Звёздная фея'], ['deer', 'Олень'], ['goblin', 'Гоблин'],
+    ['phoenix', 'Феникс'], ['tavern-ghost', 'Призрак таверны']
+  ];
+  let selectedAvatar = 'gnome';
+  const avatarOptions = el('avatar-options');
+  for (const [id, name] of avatars) {
+    const label = document.createElement('label');
+    label.className = 'avatar-choice';
+    label.title = name;
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'avatar';
+    input.value = id;
+    input.setAttribute('aria-label', name);
+    input.checked = id === selectedAvatar;
+    input.onchange = () => { selectedAvatar = id; };
+    const image = document.createElement('img');
+    image.src = '/core/assets/avatars/' + id + '.svg';
+    image.alt = '';
+    image.loading = 'lazy';
+    label.append(input, image);
+    avatarOptions.append(label);
+  }
   try { identity = JSON.parse(localStorage.getItem(storageKey)); } catch {}
   if (!identity) {
     try { identity = JSON.parse(sessionStorage.getItem(storageKey)); } catch {}
@@ -35,6 +63,10 @@
         !player && full ? 'Все места заняты. Чтобы вернуться, укажите своё имя.' : '';
     if (!player) return;
     el('identity').textContent = player.name;
+    const profileAvatar = el('profile-avatar');
+    profileAvatar.src = '/core/assets/avatars/' + player.avatarId + '.svg';
+    profileAvatar.style.setProperty('--profile-color', player.color);
+    profileAvatar.alt = player.name + ' — выбранная аватарка';
     el('ready').hidden = view.started;
     el('ready').disabled = !connected || busy;
     el('ready').textContent = player.ready ? 'Отменить готовность' : 'Готов';
@@ -118,7 +150,7 @@
     const action = view?.started ? 'reconnect' : 'join';
     const failure = view?.started ? 'В этой партии нет игрока с таким именем.' :
       'Такое имя уже занято или достигнуто максимальное число игроков.';
-    const result = await send(action, { name: el('nickname').value }, failure);
+    const result = await send(action, { name: el('nickname').value, avatarId: selectedAvatar }, failure);
     if (!result) return;
     rememberIdentity(result);
     render();
@@ -132,3 +164,4 @@
     send('bid', { id: view.question?.id, stake }, 'Ставка не принята. Проверьте её значение.');
   };
 }
+

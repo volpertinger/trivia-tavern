@@ -14,10 +14,17 @@
   <form id="join" class="panel" hidden>
     <label for="nickname">Ваше имя</label>
     <input id="nickname" autocomplete="nickname" maxlength="28" required>
+    <fieldset class="avatar-picker">
+      <legend>Выберите аватарку</legend>
+      <div id="avatar-options" class="avatar-options" role="radiogroup" aria-label="Аватарка игрока"></div>
+    </fieldset>
     <button class="primary">Присоединиться</button>
   </form>
   <section id="controls" class="panel" hidden>
-    <h2 id="identity"></h2>
+    <div class="player-profile">
+      <img id="profile-avatar" class="profile-avatar" alt="">
+      <h2 id="identity"></h2>
+    </div>
     <p id="status" aria-live="polite"></p>
     <button id="ready" class="primary" hidden>Готов</button>
     <button id="buzz" class="primary" hidden>Хочу ответить</button>

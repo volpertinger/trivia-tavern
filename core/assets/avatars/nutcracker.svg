@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="nutcracker tavern avatar">
+<defs><linearGradient id="coat" x2="0" y2="1"><stop stop-color="#9d3f3d"/><stop offset="1" stop-color="#263242"/></linearGradient></defs>
+<path d="M17 128 Q19 91 48 87 L64 94 80 87 Q109 91 111 128Z" fill="url(#coat)" stroke="#253040" stroke-width="4"/>
+<path d="M47 82 L46 96 64 110 82 96 81 82Z" fill="#edc79f" stroke="#513d34" stroke-width="3"/>
+<path d="M35 51 Q35 29 64 28 Q93 29 93 51 L89 72 Q84 89 64 91 Q44 89 39 72Z" fill="#f0c59b" stroke="#513d34" stroke-width="3"/>
+<path d="M45 58 Q51 53 57 58 M71 58 Q77 53 83 58" fill="none" stroke="#be6258" stroke-width="6" stroke-linecap="round"/>
+<path d="M48 79 Q64 89 80 79 M53 91 L75 91" fill="none" stroke="#8e3031" stroke-width="4" stroke-linecap="round"/><circle cx="51" cy="64" r="3" fill="#352d31"/><circle cx="77" cy="64" r="3" fill="#352d31"/>
+<path d="M62 64 Q59 72 65 74" fill="none" stroke="#bd866c" stroke-width="3" stroke-linecap="round"/>
+<path d="M55 81 Q64 85 73 81" fill="none" stroke="#9b514e" stroke-width="3" stroke-linecap="round"/>
+<path d="M26 45 L27 26 39 26 39 15 89 15 89 26 101 26 102 45Z" fill="#edc76c" stroke="#513d34" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="64" cy="29" r="5" fill="#fff2c4"/><circle cx="64" cy="29" r="2" fill="#9d3f3d"/>
+<path d="M45 99 L64 111 83 99" fill="none" stroke="#f4d9a4" stroke-width="3"/>
+<circle cx="64" cy="112" r="4" fill="#edc76c" stroke="#f7dfab" stroke-width="2"/>
+</svg>
