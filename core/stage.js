@@ -143,7 +143,7 @@ window.quizStage = (() => {
       const key = JSON.stringify([mode, scene && clue, scores, board, finished, progress, chooser, active, question?.tried, appearance]);
       if (key !== previous) {
         previous = key;
-        el('stage-round').textContent = rounds[mode];
+        el('stage-round').textContent = view.roundTitle || rounds[mode];
         el('stage-scores').innerHTML = scores.map(([name, score], index) => {
           const state = active === index ? ' answering' : question?.tried.includes(index) ? ' missed' :
             !scene && mode === 'quiz' && !finished && chooser === index ? ' choosing' : '';
@@ -159,7 +159,7 @@ window.quizStage = (() => {
             '"><div class="question">' + escape(scene.question) + '</div>' + photo + '</div>' +
             '<p class="stage-notice" role="status"></p></div>';
         } else if (board && !finished) {
-          main.innerHTML = '<p class="stage-notice">' + (scores[chooser]
+          main.innerHTML = (view.roundTitle ? '<h2 class="round-title">' + escape(view.roundTitle) + '</h2>' : '') + '<p class="stage-notice">' + (scores[chooser]
             ? 'Тему выбирает ' + escape(scores[chooser][0])
             : 'Выберите тему и стоимость вопроса') + '</p><div class="board">' + board.map(column =>
               '<div class="column"><div class="category">' + (appearance.showTopicCovers && column.cover ? '<img class="topic-cover" src="' + escape(column.cover.src) + '" alt="">' : '') + escape(column.title) + '</div>' +
@@ -265,10 +265,23 @@ window.quizStage = (() => {
   } catch {}
   music?.setPlaylist(enabledTracks);
   let appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
-  try { appearance = normalize({ ...appearance, ...JSON.parse(localStorage.getItem(appearanceKey)) }); } catch {}
+  let explicitBackground = false;
+  try {
+    const storedAppearance = JSON.parse(localStorage.getItem(appearanceKey));
+    explicitBackground = storedAppearance && (Object.hasOwn(storedAppearance, '_explicitBackground')
+      ? Boolean(storedAppearance._explicitBackground) : Object.hasOwn(storedAppearance, 'background'));
+    appearance = normalize({ ...appearance, ...storedAppearance });
+  } catch {}
   applyAppearance(appearance);
   function publish(view) {
-    view = { ...view, appearance };
+    const roundAppearance = explicitBackground || !view.roundBackground ? appearance :
+      normalize({ ...appearance, background: view.roundBackground });
+    if (explicitBackground && view.roundNumber) {
+      const names = { classic: 'Классический', winter: 'Зимний', travelers: 'Путешественнический', royal: 'Королевский', magic: 'Магический' };
+      view.roundTitle = (names[appearance.background] || names.classic) + ' раунд · ' + view.roundNumber;
+      view.roundBackground = appearance.background;
+    }
+    view = { ...view, appearance: roundAppearance };
     latest = view;
     if (room) {
       room.publish(view);
@@ -341,15 +354,17 @@ window.quizStage = (() => {
         applyAppearance(appearance);
         updatePreview();
         try {
-          localStorage.setItem(appearanceKey, JSON.stringify(appearance));
+          localStorage.setItem(appearanceKey, JSON.stringify({ ...appearance, _explicitBackground: explicitBackground }));
           localStorage.setItem(musicKey, JSON.stringify(enabledTracks));
         } catch {}
         music?.setPlaylist(enabledTracks);
         if (activeRound && !muted && !music?.playing && enabledTracks.length) play(activeRound);
         if (latest) publish(latest);
+        window.dispatchEvent(new Event('trivia-appearance-change'));
       };
       fill();
       updatePreview();
+      form.elements.background.onchange = () => { explicitBackground = true; update(); };
       form.oninput = () => {
         appearance = normalize({ background: form.elements.background.value, backgroundDim: Number(form.elements.backgroundDim.value) / 100, backgroundBlur: Number(form.elements.backgroundBlur.value), showTopicCovers: form.elements.showTopicCovers.checked, showAnswerImages: form.elements.showAnswerImages.checked });
         enabledTracks = Array.from(form.querySelectorAll('input[name="musicTrack"]:checked'), input => input.value);
@@ -357,6 +372,7 @@ window.quizStage = (() => {
       };
       panel.querySelector('[data-reset]').onclick = () => {
         appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
+        explicitBackground = false;
         enabledTracks = catalog.map(track => track.id);
         fill();
         update();

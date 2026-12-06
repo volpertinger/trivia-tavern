@@ -1,0 +1,1080 @@
+{
+  "schemaVersion": 1,
+  "topics": [
+    {
+      "id": "world",
+      "name": "Новый год вокруг света",
+      "description": "Традиции, праздники и необычные новогодние обычаи.",
+      "illustration": "media/topics/world.svg",
+      "questions": [
+        {
+          "id": "world-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Что в Испании едят под каждый из двенадцати ударов часов в новогоднюю полночь?",
+          "answer": "Виноград. По одной виноградине за удар."
+        },
+        {
+          "id": "world-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Что прячут в греческой новогодней василопите, чтобы один из гостей нашёл это в своём куске?",
+          "answer": "Монету."
+        },
+        {
+          "id": "world-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "На какой площади Нью-Йорка опускают светящийся шар в последние секунды года?",
+          "answer": "На Таймс-сквер."
+        },
+        {
+          "id": "world-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "В каком городе проходит факельное шествие Хогманай рядом с замком на вулканической скале?",
+          "answer": "В Эдинбурге, столице Шотландии."
+        },
+        {
+          "id": "world-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется море, в котором проходит новогодний заплыв в нидерландском Схевенингене?",
+          "answer": "Северное море."
+        }
+      ]
+    },
+    {
+      "id": "cinema",
+      "name": "Кино по одной детали",
+      "description": "Фильмы, актёры и сцены, которые узнаются по одной примете.",
+      "illustration": "media/topics/cinema.svg",
+      "questions": [
+        {
+          "id": "cinema-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "В каком рождественском фильме мальчик защищает дом от грабителей самодельными ловушками?",
+          "answer": "«Один дома»."
+        },
+        {
+          "id": "cinema-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "В каком мультфильме крыса помогает повару готовить, дёргая его за волосы?",
+          "answer": "«Рататуй»."
+        },
+        {
+          "id": "cinema-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как зовут волшебника, которого сыграл Иэн Маккеллен во «Властелине колец»?",
+          "answer": "Гэндальф."
+        },
+        {
+          "id": "cinema-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "В каком фильме герой снова и снова просыпается под песню «I Got You Babe»?",
+          "answer": "«День сурка»."
+        },
+        {
+          "id": "cinema-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется фильм о путешествии Дороти по дороге из жёлтого кирпича?",
+          "answer": "«Волшебник страны Оз»."
+        }
+      ]
+    },
+    {
+      "id": "facts",
+      "name": "Странно, но правда",
+      "description": "Удивительные факты о живой природе и устройстве мира.",
+      "illustration": "media/topics/facts.svg",
+      "questions": [
+        {
+          "id": "facts-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Из какой ткани состоит скелет акулы, а также гибкая часть человеческого носа?",
+          "answer": "Из хрящевой ткани."
+        },
+        {
+          "id": "facts-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Сколько сердец у осьминога?",
+          "answer": "Три."
+        },
+        {
+          "id": "facts-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Какое австралийское сумчатое оставляет помёт в форме кубиков?",
+          "answer": "Вомбат."
+        },
+        {
+          "id": "facts-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какой частью тела бабочка пробует поверхность листа, когда садится на него?",
+          "answer": "Лапками."
+        },
+        {
+          "id": "facts-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "У какой планеты сутки длиннее года?",
+          "answer": "У Венеры."
+        }
+      ]
+    },
+    {
+      "id": "food",
+      "name": "Что на столе?",
+      "description": "Продукты, блюда и приёмы приготовления со всего мира.",
+      "illustration": "media/topics/food.svg",
+      "questions": [
+        {
+          "id": "food-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Какой овощ окрашивает верхний слой селёдки под шубой в бордовый цвет?",
+          "answer": "Свёкла."
+        },
+        {
+          "id": "food-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как называется горячий напиток из вина с корицей и гвоздикой?",
+          "answer": "Глинтвейн."
+        },
+        {
+          "id": "food-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется итальянский десерт из савоярди, кофе и крема с маскарпоне?",
+          "answer": "Тирамису."
+        },
+        {
+          "id": "food-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какой фрукт является основным ингредиентом гуакамоле?",
+          "answer": "Авокадо."
+        },
+        {
+          "id": "food-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется приготовление блюда с кратковременным поджиганием алкоголя?",
+          "answer": "Фламбирование."
+        }
+      ]
+    },
+    {
+      "id": "logic",
+      "name": "Логика с подвохом",
+      "description": "Задачи на внимательность, счёт и нестандартный взгляд.",
+      "illustration": "media/topics/logic.svg",
+      "questions": [
+        {
+          "id": "logic-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Ровно в полночь обе стрелки часов указывают на 12. Какой угол между ними?",
+          "answer": "Ноль градусов."
+        },
+        {
+          "id": "logic-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "У трёх братьев одна сестра. Сколько детей в семье?",
+          "answer": "Четверо."
+        },
+        {
+          "id": "logic-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Подарок тяжелее коробки на 1000 г, вместе они весят 1100 г. Сколько весит коробка?",
+          "answer": "50 граммов."
+        },
+        {
+          "id": "logic-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "От первого до четвёртого удара прошло 9 секунд. Сколько пройдёт от первого до двенадцатого при том же интервале?",
+          "answer": "33 секунды."
+        },
+        {
+          "id": "logic-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Сколько маленьких кубиков полностью скрыто внутри куба 4 × 4 × 4?",
+          "answer": "Восемь."
+        }
+      ]
+    },
+    {
+      "id": "geography",
+      "name": "География без границ",
+      "description": "Страны, столицы, реки и рекорды планеты.",
+      "illustration": "media/topics/geography.svg",
+      "questions": [
+        {
+          "id": "geography-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как называется столица Монголии?",
+          "answer": "Улан-Батор."
+        },
+        {
+          "id": "geography-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "В какое море впадает Дунай?",
+          "answer": "В Чёрное море."
+        },
+        {
+          "id": "geography-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Какой остров считается крупнейшим в мире, если Австралию относят к материкам?",
+          "answer": "Гренландия."
+        },
+        {
+          "id": "geography-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Как называется столица Эквадора, расположенная высоко в Андах?",
+          "answer": "Кито."
+        },
+        {
+          "id": "geography-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Какое государство полностью окружено территорией ЮАР?",
+          "answer": "Лесото."
+        }
+      ]
+    },
+    {
+      "id": "space",
+      "name": "Космос рядом",
+      "description": "Планеты, звёзды и космические исследования.",
+      "illustration": "media/topics/space.svg",
+      "questions": [
+        {
+          "id": "space-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Какая планета Солнечной системы самая большая?",
+          "answer": "Юпитер."
+        },
+        {
+          "id": "space-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как называется ближайшая к Земле звезда?",
+          "answer": "Солнце."
+        },
+        {
+          "id": "space-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Какой естественный спутник Земли первым посетили люди?",
+          "answer": "Луна."
+        },
+        {
+          "id": "space-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Как называется галактика, в которой находится Солнечная система?",
+          "answer": "Млечный Путь."
+        },
+        {
+          "id": "space-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Какая планета известна Большим красным пятном?",
+          "answer": "Юпитер."
+        }
+      ]
+    },
+    {
+      "id": "animals",
+      "name": "Животный мир",
+      "description": "Повадки и особенности животных с разных континентов.",
+      "illustration": "media/topics/animals.svg",
+      "questions": [
+        {
+          "id": "animals-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Какое животное называют кораблём пустыни?",
+          "answer": "Верблюд."
+        },
+        {
+          "id": "animals-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как называется детёныш лягушки на стадии до взросления?",
+          "answer": "Головастик."
+        },
+        {
+          "id": "animals-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Какое млекопитающее способно к активному полёту?",
+          "answer": "Летучая мышь."
+        },
+        {
+          "id": "animals-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какое животное имеет чёрно-белые полосы и живёт в Африке?",
+          "answer": "Зебра."
+        },
+        {
+          "id": "animals-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется самый быстрый наземный зверь?",
+          "answer": "Гепард."
+        }
+      ]
+    },
+    {
+      "id": "inventions",
+      "name": "Полезные изобретения",
+      "description": "Идеи и устройства, изменившие повседневную жизнь.",
+      "illustration": "media/topics/inventions.svg",
+      "questions": [
+        {
+          "id": "inventions-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Какой прибор показывает температуру?",
+          "answer": "Термометр."
+        },
+        {
+          "id": "inventions-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Кто усовершенствовал печатный станок с подвижными литерами в Европе в XV веке?",
+          "answer": "Иоганн Гутенберг."
+        },
+        {
+          "id": "inventions-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется устройство для записи и воспроизведения звука на пластинках?",
+          "answer": "Граммофон."
+        },
+        {
+          "id": "inventions-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какой шотландский изобретатель связан с созданием практического телефона?",
+          "answer": "Александр Грэм Белл."
+        },
+        {
+          "id": "inventions-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется прибор, который превращает электрическую энергию в свет с помощью полупроводника?",
+          "answer": "Светодиод."
+        }
+      ]
+    },
+    {
+      "id": "music",
+      "name": "Музыка и инструменты",
+      "description": "Музыкальные инструменты, жанры и известные произведения.",
+      "illustration": "media/topics/music.svg",
+      "questions": [
+        {
+          "id": "music-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "На каком инструменте играют клавишами и молоточками по струнам?",
+          "answer": "На фортепиано."
+        },
+        {
+          "id": "music-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как называется человек, который руководит оркестром?",
+          "answer": "Дирижёр."
+        },
+        {
+          "id": "music-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Сколько струн у стандартной классической гитары?",
+          "answer": "Шесть."
+        },
+        {
+          "id": "music-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Как называется музыкальный знак, повышающий ноту на полтона?",
+          "answer": "Диез."
+        },
+        {
+          "id": "music-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Какой композитор написал балет «Щелкунчик»?",
+          "answer": "Пётр Чайковский."
+        }
+      ]
+    },
+    {
+      "id": "literature",
+      "name": "Книжная полка",
+      "description": "Герои и сюжеты классических и современных книг.",
+      "illustration": "media/topics/literature.svg",
+      "questions": [
+        {
+          "id": "literature-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Кто написал роман «Преступление и наказание»?",
+          "answer": "Фёдор Достоевский."
+        },
+        {
+          "id": "literature-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как зовут капитана корабля из романа Жюля Верна «Двадцать тысяч лье под водой»?",
+          "answer": "Немо."
+        },
+        {
+          "id": "literature-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется школа волшебства Гарри Поттера?",
+          "answer": "Хогвартс."
+        },
+        {
+          "id": "literature-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Кто написал сказку о путешествии Алисы в Страну чудес?",
+          "answer": "Льюис Кэрролл."
+        },
+        {
+          "id": "literature-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как зовут доктора, который разговаривал с животными в книгах Корнея Чуковского?",
+          "answer": "Айболит."
+        }
+      ]
+    },
+    {
+      "id": "architecture",
+      "name": "Архитектурные детали",
+      "description": "Знаменитые здания, стили и строительные решения.",
+      "illustration": "media/topics/architecture.svg",
+      "questions": [
+        {
+          "id": "architecture-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как называется верхняя часть колонны, на которую опирается перекрытие?",
+          "answer": "Капитель."
+        },
+        {
+          "id": "architecture-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "В каком городе находится собор Саграда-Фамилия?",
+          "answer": "В Барселоне."
+        },
+        {
+          "id": "architecture-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется остроконечное арочное перекрытие в готической архитектуре?",
+          "answer": "Стрельчатая арка."
+        },
+        {
+          "id": "architecture-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Как называется традиционный японский раздвижной экран из бумаги и деревянной решётки?",
+          "answer": "Сёдзи."
+        },
+        {
+          "id": "architecture-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется купольное сооружение над православным храмом?",
+          "answer": "Купол."
+        }
+      ]
+    },
+    {
+      "id": "art",
+      "name": "В мастерской художника",
+      "description": "Живопись, цвета и знаменитые произведения искусства.",
+      "illustration": "media/topics/art.svg",
+      "questions": [
+        {
+          "id": "art-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Какой цвет получится при смешении синего и жёлтого красок?",
+          "answer": "Зелёный."
+        },
+        {
+          "id": "art-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Кто написал картину «Мона Лиза»?",
+          "answer": "Леонардо да Винчи."
+        },
+        {
+          "id": "art-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется изображение человека по плечи или по грудь?",
+          "answer": "Портрет."
+        },
+        {
+          "id": "art-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какой художник создал картину «Звёздная ночь»?",
+          "answer": "Винсент ван Гог."
+        },
+        {
+          "id": "art-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется техника росписи по сырой штукатурке?",
+          "answer": "Фреска."
+        }
+      ]
+    },
+    {
+      "id": "sports",
+      "name": "Спортивная арена",
+      "description": "Правила и традиции популярных видов спорта.",
+      "illustration": "media/topics/sports.svg",
+      "questions": [
+        {
+          "id": "sports-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Сколько игроков одной команды одновременно находится на футбольном поле?",
+          "answer": "Одиннадцать."
+        },
+        {
+          "id": "sports-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как называется нулевая отметка в теннисном счёте?",
+          "answer": "Love."
+        },
+        {
+          "id": "sports-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "В каком виде спорта используют клюшку и шайбу на льду?",
+          "answer": "В хоккее."
+        },
+        {
+          "id": "sports-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Сколько колец изображено на олимпийском символе?",
+          "answer": "Пять."
+        },
+        {
+          "id": "sports-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется гонка на велосипедах, проходящая по пересечённой местности?",
+          "answer": "Маунтинбайк."
+        }
+      ]
+    },
+    {
+      "id": "languages",
+      "name": "Слова и языки",
+      "description": "Алфавиты, выражения и происхождение слов.",
+      "illustration": "media/topics/languages.svg",
+      "questions": [
+        {
+          "id": "languages-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как называется знак, который ставят в конце вопросительного предложения?",
+          "answer": "Вопросительный знак."
+        },
+        {
+          "id": "languages-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Какой язык является основным государственным языком Бразилии?",
+          "answer": "Португальский."
+        },
+        {
+          "id": "languages-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Сколько букв в русском современном алфавите?",
+          "answer": "Тридцать три."
+        },
+        {
+          "id": "languages-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Как называется слово с противоположным значением?",
+          "answer": "Антоним."
+        },
+        {
+          "id": "languages-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Какой язык использует азбуку хангыль?",
+          "answer": "Корейский."
+        }
+      ]
+    },
+    {
+      "id": "nature",
+      "name": "Силы природы",
+      "description": "Погода, ландшафты и природные явления.",
+      "illustration": "media/topics/nature.svg",
+      "questions": [
+        {
+          "id": "nature-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как называется яркая вспышка электрического разряда во время грозы?",
+          "answer": "Молния."
+        },
+        {
+          "id": "nature-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как называется самая верхняя твёрдая оболочка Земли?",
+          "answer": "Земная кора."
+        },
+        {
+          "id": "nature-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется ветер, который сезонно меняет направление у побережий Индийского океана?",
+          "answer": "Муссон."
+        },
+        {
+          "id": "nature-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Как называется поток раскалённой породы, текущий из вулкана?",
+          "answer": "Лава."
+        },
+        {
+          "id": "nature-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется шкала, которой обычно описывают силу землетрясений по магнитуде?",
+          "answer": "Шкала магнитуд, например Рихтера."
+        }
+      ]
+    },
+    {
+      "id": "transport",
+      "name": "В пути",
+      "description": "Транспортные средства и история путешествий.",
+      "illustration": "media/topics/transport.svg",
+      "questions": [
+        {
+          "id": "transport-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Какой транспорт передвигается по рельсам и тянет вагоны?",
+          "answer": "Локомотив."
+        },
+        {
+          "id": "transport-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как называется место, где самолёт начинает разбег перед взлётом?",
+          "answer": "Взлётная полоса."
+        },
+        {
+          "id": "transport-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Какой вид транспорта приводится в движение гребным винтом и ходит по воде?",
+          "answer": "Судно или корабль."
+        },
+        {
+          "id": "transport-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Как называется подземная городская железная дорога?",
+          "answer": "Метро."
+        },
+        {
+          "id": "transport-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется поезд, который движется на магнитной подушке?",
+          "answer": "Маглев."
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "name": "Страницы истории",
+      "description": "События и личности, повлиявшие на ход истории.",
+      "illustration": "media/topics/history.svg",
+      "questions": [
+        {
+          "id": "history-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как назывался корабль, на котором Христофор Колумб отправился в первое путешествие через Атлантику?",
+          "answer": "«Санта-Мария» была флагманским кораблём."
+        },
+        {
+          "id": "history-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "В каком году закончилась Вторая мировая война?",
+          "answer": "В 1945 году."
+        },
+        {
+          "id": "history-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как назывался древнеегипетский правитель?",
+          "answer": "Фараон."
+        },
+        {
+          "id": "history-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какой город был столицей Византийской империи?",
+          "answer": "Константинополь."
+        },
+        {
+          "id": "history-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как назывался документ 1215 года, ограничивший власть английского короля?",
+          "answer": "Великая хартия вольностей."
+        }
+      ]
+    },
+    {
+      "id": "science",
+      "name": "Научная лаборатория",
+      "description": "Основы физики, химии и естественных наук.",
+      "illustration": "media/topics/science.svg",
+      "questions": [
+        {
+          "id": "science-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как называется переход воды из жидкого состояния в газообразное?",
+          "answer": "Испарение."
+        },
+        {
+          "id": "science-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Какой газ растения поглощают при фотосинтезе?",
+          "answer": "Углекислый газ."
+        },
+        {
+          "id": "science-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется центральная часть атома?",
+          "answer": "Ядро."
+        },
+        {
+          "id": "science-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какой металл при комнатной температуре находится в жидком состоянии?",
+          "answer": "Ртуть."
+        },
+        {
+          "id": "science-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется сила, притягивающая тела друг к другу?",
+          "answer": "Гравитация."
+        }
+      ]
+    },
+    {
+      "id": "numbers",
+      "name": "Числа и формы",
+      "description": "Математические закономерности и геометрия.",
+      "illustration": "media/topics/numbers.svg",
+      "questions": [
+        {
+          "id": "numbers-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Сколько сторон у треугольника?",
+          "answer": "Три."
+        },
+        {
+          "id": "numbers-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как называется результат умножения?",
+          "answer": "Произведение."
+        },
+        {
+          "id": "numbers-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Какой знак используют для обозначения числа, не имеющего величины?",
+          "answer": "Ноль."
+        },
+        {
+          "id": "numbers-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Сколько градусов в прямом угле?",
+          "answer": "Девяносто."
+        },
+        {
+          "id": "numbers-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется многоугольник с восемью сторонами?",
+          "answer": "Восьмиугольник."
+        }
+      ]
+    },
+    {
+      "id": "theater",
+      "name": "За кулисами",
+      "description": "Театр, сценические профессии и постановки.",
+      "illustration": "media/topics/theater.svg",
+      "questions": [
+        {
+          "id": "theater-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как называется текст со сценами, репликами и ремарками, по которому ставят спектакль?",
+          "answer": "Пьеса."
+        },
+        {
+          "id": "theater-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Кто отвечает за постановку спектакля?",
+          "answer": "Режиссёр."
+        },
+        {
+          "id": "theater-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется занавес, который поднимается перед началом спектакля?",
+          "answer": "Сценический занавес."
+        },
+        {
+          "id": "theater-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Как называется короткая комическая театральная сценка?",
+          "answer": "Скетч."
+        },
+        {
+          "id": "theater-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется человек, который управляет куклами в театре?",
+          "answer": "Кукловод."
+        }
+      ]
+    },
+    {
+      "id": "traditions",
+      "name": "Праздники и обычаи",
+      "description": "Символы и ритуалы торжеств в разных культурах.",
+      "illustration": "media/topics/traditions.svg",
+      "questions": [
+        {
+          "id": "traditions-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как называется украшенное дерево, которое часто ставят дома к Новому году?",
+          "answer": "Ёлка."
+        },
+        {
+          "id": "traditions-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Какой праздник отмечают с фонарями, драконьими шествиями и лунными пряниками?",
+          "answer": "Праздник середины осени."
+        },
+        {
+          "id": "traditions-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется традиционный японский праздник любования цветущей сакурой?",
+          "answer": "Ханами."
+        },
+        {
+          "id": "traditions-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какой предмет принято разбивать на празднике в Мексике, чтобы получить угощения?",
+          "answer": "Пиньяту."
+        },
+        {
+          "id": "traditions-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется еврейский праздник огней, который длится восемь дней?",
+          "answer": "Ханука."
+        }
+      ]
+    },
+    {
+      "id": "oceans",
+      "name": "Моря и океаны",
+      "description": "Морские глубины, побережья и жизнь под водой.",
+      "illustration": "media/topics/oceans.svg",
+      "questions": [
+        {
+          "id": "oceans-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как называется крупнейший океан Земли?",
+          "answer": "Тихий океан."
+        },
+        {
+          "id": "oceans-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Какое морское животное является самым крупным из ныне живущих?",
+          "answer": "Синий кит."
+        },
+        {
+          "id": "oceans-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется линия, где суша встречается с морем?",
+          "answer": "Береговая линия."
+        },
+        {
+          "id": "oceans-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какой океан расположен между Африкой, Азией и Австралией?",
+          "answer": "Индийский океан."
+        },
+        {
+          "id": "oceans-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называются коралловые сооружения, созданные колониями полипов?",
+          "answer": "Коралловые рифы."
+        }
+      ]
+    },
+    {
+      "id": "technology",
+      "name": "Цифровой мир",
+      "description": "Компьютеры, интернет и технологии вокруг нас.",
+      "illustration": "media/topics/technology.svg",
+      "questions": [
+        {
+          "id": "technology-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как называется устройство, которым перемещают курсор на компьютере?",
+          "answer": "Мышь."
+        },
+        {
+          "id": "technology-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как называется программа для просмотра веб-сайтов?",
+          "answer": "Браузер."
+        },
+        {
+          "id": "technology-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как называется беспроводная локальная сеть, к которой подключают смартфоны и ноутбуки?",
+          "answer": "Wi-Fi."
+        },
+        {
+          "id": "technology-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Как называется секретная последовательность символов для входа в аккаунт?",
+          "answer": "Пароль."
+        },
+        {
+          "id": "technology-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как называется компактный код, который камера телефона считывает для перехода по ссылке?",
+          "answer": "QR-код."
+        }
+      ]
+    },
+    {
+      "id": "mythology",
+      "name": "Мифы и легенды",
+      "description": "Боги, герои и фантастические существа древних мифов.",
+      "illustration": "media/topics/mythology.svg",
+      "questions": [
+        {
+          "id": "mythology-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Как звали верховного бога грома в древнегреческой мифологии?",
+          "answer": "Зевс."
+        },
+        {
+          "id": "mythology-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Как назывался крылатый конь из греческих мифов?",
+          "answer": "Пегас."
+        },
+        {
+          "id": "mythology-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Как звали бога моря в Древнем Риме?",
+          "answer": "Нептун."
+        },
+        {
+          "id": "mythology-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Какое существо в греческом мифе имело тело льва, голову козы и хвост змеи?",
+          "answer": "Химера."
+        },
+        {
+          "id": "mythology-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Как звали скандинавского бога грома, владевшего молотом Мьёльниром?",
+          "answer": "Тор."
+        }
+      ]
+    }
+  ]
+}

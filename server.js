@@ -59,8 +59,8 @@ const pack = '/games/' + packId + '/';
 const packFiles = ['index.html', 'content.js', 'theme.css', 'screen.html', 'player.html'];
 const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/qrcode.js',
   pack + 'theme.css', pack + 'screen.html', pack + 'player.html']);
-const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', pack + 'index.html', pack + 'content.js']);
-const imageTypes = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);
+const imageTypes = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', ...imageTypes };
 const diskPath = route => path.join(__dirname, route.slice(1));
@@ -68,7 +68,7 @@ const diskPath = route => path.join(__dirname, route.slice(1));
 function isPublicImage(file) {
   if (!Object.hasOwn(imageTypes, path.extname(file))) return false;
   if (file.startsWith(pack)) {
-    return /^(?:assets|media)\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.[a-z]+$/.test(file.slice(pack.length));
+    return /^(?:assets|media)\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file.slice(pack.length));
   }
   return /^\/core\/assets\/backgrounds\/[a-z0-9_-]+\.webp$/.test(file);
 }
