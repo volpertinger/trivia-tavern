@@ -150,7 +150,8 @@ window.quizStage = (() => {
         displayed = '0:' + String(remaining).padStart(2, '0');
         fraction = remaining / limit;
         if (answering) {
-          notice = 'Отвечает ' + online.players[active].name;
+          const name = online.players[active].name;
+          notice = remaining ? 'Отвечает ' + name : name + ' · ждём решения ведущего';
           frozen.hidden = false;
           frozen.textContent = 'Вопрос на паузе · ' + Math.ceil(question.remaining / 1000) + ' с';
         }

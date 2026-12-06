@@ -7,6 +7,7 @@ const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { test } = require('node:test');
+const { setTimeout: delay } = require('node:timers/promises');
 const { compileFunction } = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
@@ -94,7 +95,7 @@ test('lobby offers Wi-Fi and Ethernet before virtual or self-assigned addresses'
   assert.ok(lobby.joinAddresses.every(({ url }) => new URL(url).port === new URL(player).port));
 });
 
-test('two players play a QR room using the demo pack', { timeout: 10_000 }, async t => {
+test('two players play a QR room using the demo pack', { timeout: 45_000 }, async t => {
   const { request, post, snapshot, panel, hostHeaders, player } = await launch(t, 'demo');
   assert.equal(panel, '/games/demo/index.html?room=1');
   assert.match(await (await request(panel, { headers: hostHeaders })).text(), /src="content\.js"/);
@@ -125,7 +126,15 @@ test('two players play a QR room using the demo pack', { timeout: 10_000 }, asyn
   assert.equal(view.question.active, first.id);
   assert.equal(view.question.deadline, null);
   assert.ok(view.question.answerDeadline > view.now);
+  await delay(view.question.answerDeadline - view.now + 50);
+  view = await snapshot();
+  assert.ok(view.now >= view.question.answerDeadline);
+  assert.equal(view.question.active, first.id);
+  assert.deepEqual(view.question.tried, []);
+  assert.equal(view.question.closed, false);
+  assert.equal(view.lastMiss, null);
   await post('buzz', { id, token: second.token }, 409);
+  await post('host', { action: 'skip', id }, 409);
 
   await post('host', { action: 'judge', id, player: first.id, correct: false });
   view = await snapshot();
@@ -137,6 +146,19 @@ test('two players play a QR room using the demo pack', { timeout: 10_000 }, asyn
   view = await snapshot();
   assert.equal(view.question.closed, true);
   assert.equal(view.question.deadline, null);
+
+  const unanswered = 'unanswered-question';
+  await post('host', { action: 'question', id: unanswered, eligible: [first.id, second.id], seconds: 20 });
+  view = await snapshot();
+  await delay(view.question.deadline - view.now + 50);
+  view = await snapshot();
+  assert.ok(view.now >= view.question.deadline);
+  assert.equal(view.question.id, unanswered);
+  assert.equal(view.question.closed, false);
+  assert.deepEqual(view.question.tried, []);
+  await post('buzz', { id: unanswered, token: first.token }, 409);
+  await post('host', { action: 'skip', id: unanswered });
+  assert.equal((await snapshot()).question.closed, true);
 });
 
 for (const pack of ['polnoch', 'demo']) {
