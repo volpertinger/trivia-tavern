@@ -55,6 +55,7 @@ window.quizStage = (() => {
     }
 
     function lobby() {
+      applyAppearance(online.display?.appearance);
       if (qrUrl !== online.joinUrl || !el('join-qr')) {
         qrUrl = online.joinUrl;
         main.innerHTML = '<div class="stage-lobby"><div><h2>Присоединяйтесь к игре</h2>' +
@@ -73,10 +74,11 @@ window.quizStage = (() => {
       if (!view) return;
       applyAppearance(view.appearance);
       const { mode, scene, scores, board, finished, progress, chooser } = view;
+      const appearance = normalize(view.appearance);
       const { clock, ratio, ...clue } = scene || {};
       const question = scene?.questionId && online?.question?.id === scene.questionId ? online.question : null;
       const active = question?.active;
-      const key = JSON.stringify([mode, scene && clue, scores, board, finished, progress, chooser, active, question?.tried]);
+      const key = JSON.stringify([mode, scene && clue, scores, board, finished, progress, chooser, active, question?.tried, appearance]);
       if (key !== previous) {
         previous = key;
         el('stage-round').textContent = rounds[mode];
@@ -87,8 +89,9 @@ window.quizStage = (() => {
             escape(score) + '</strong></div>';
         }).join('');
         if (scene) {
-          const photo = scene.image ? '<img class="clue-photo" src="' + escape(scene.image.src) +
-            '" alt="' + escape(scene.image.alt) + '">' : '';
+          const image = scene.answer && appearance.showAnswerImages && scene.answerImage ? scene.answerImage : scene.image;
+          const photo = image ? '<img class="clue-photo" src="' + escape(image.src) +
+            '" alt="' + escape(image.alt) + '">' : '';
           main.innerHTML = '<div class="stage-clue"><div class="stage-meta"><h2>' + escape(scene.label) +
             '</h2><div class="stage-clocks"><span class="stage-frozen" hidden></span><strong class="timer" role="timer" hidden></strong></div></div><div class="clue' + (photo ? ' with-photo' : '') +
             '"><div class="question">' + escape(scene.question) + '</div>' + photo + '</div>' +
@@ -98,7 +101,7 @@ window.quizStage = (() => {
           main.innerHTML = '<p class="stage-notice">' + (scores[chooser]
             ? 'Тему выбирает ' + escape(scores[chooser][0])
             : 'Выберите тему и стоимость вопроса') + '</p><div class="board">' + board.map(column =>
-              '<div class="column"><div class="category">' + escape(column.title) + '</div>' +
+              '<div class="column"><div class="category">' + (appearance.showTopicCovers && column.cover ? '<img class="topic-cover" src="' + escape(column.cover.src) + '" alt="">' : '') + escape(column.title) + '</div>' +
               column.prices.map(price => '<div class="tile' + (price === null ? ' used' : '') + '">' +
                 (price === null ? '✓' : escape(price)) + '</div>').join('') + '</div>').join('') + '</div>';
           const grid = main.querySelector('.board');
