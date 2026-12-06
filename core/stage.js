@@ -143,7 +143,7 @@ window.quizStage = (() => {
       const key = JSON.stringify([mode, scene && clue, scores, board, finished, progress, chooser, active, question?.tried, appearance]);
       if (key !== previous) {
         previous = key;
-        el('stage-round').textContent = rounds[mode];
+        el('stage-round').textContent = view.roundTitle || rounds[mode];
         el('stage-scores').innerHTML = scores.map(([name, score], index) => {
           const state = active === index ? ' answering' : question?.tried.includes(index) ? ' missed' :
             !scene && mode === 'quiz' && !finished && chooser === index ? ' choosing' : '';
@@ -159,7 +159,7 @@ window.quizStage = (() => {
             '"><div class="question">' + escape(scene.question) + '</div>' + photo + '</div>' +
             '<p class="stage-notice" role="status"></p></div>';
         } else if (board && !finished) {
-          main.innerHTML = '<p class="stage-notice">' + (scores[chooser]
+          main.innerHTML = (view.roundTitle ? '<h2 class="round-title">' + escape(view.roundTitle) + '</h2>' : '') + '<p class="stage-notice">' + (scores[chooser]
             ? 'Тему выбирает ' + escape(scores[chooser][0])
             : 'Выберите тему и стоимость вопроса') + '</p><div class="board">' + board.map(column =>
               '<div class="column"><div class="category">' + (appearance.showTopicCovers && column.cover ? '<img class="topic-cover" src="' + escape(column.cover.src) + '" alt="">' : '') + escape(column.title) + '</div>' +
@@ -275,6 +275,11 @@ window.quizStage = (() => {
   function publish(view) {
     const roundAppearance = explicitBackground || !view.roundBackground ? appearance :
       normalize({ ...appearance, background: view.roundBackground });
+    if (explicitBackground && view.roundNumber) {
+      const names = { classic: 'Классический', winter: 'Зимний', travelers: 'Путешественнический', royal: 'Королевский', magic: 'Магический' };
+      view.roundTitle = (names[appearance.background] || names.classic) + ' раунд · ' + view.roundNumber;
+      view.roundBackground = appearance.background;
+    }
     view = { ...view, appearance: roundAppearance };
     latest = view;
     if (room) {

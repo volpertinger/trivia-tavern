@@ -2,7 +2,7 @@
 
 (function attach(root) {
   const DEFAULT_BACKGROUNDS = Object.freeze({
-    classic: 'Классический', winter: 'Зимний', travelers: 'Путешественников',
+    classic: 'Классический', winter: 'Зимний', travelers: 'Путешественнический',
     royal: 'Королевский', magic: 'Магический',
   });
   const PRICE_BY_DIFFICULTY = Object.freeze({ easy: [100, 200], medium: [300, 400], hard: [500] });

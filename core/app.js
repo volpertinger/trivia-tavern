@@ -6,12 +6,13 @@ if (!window.quizStage?.isScreen) {
   const stakeDefaults = { maxStake: null, deductOnMiss: true };
   const auctionRules = { ...stakeDefaults, ...scoring.auction };
   const finalRules = { ...stakeDefaults, ...scoring.final };
+  const bankMode = Boolean(window.gameQuestionBank && window.gameQuestionSets && window.TriviaQuestionBank);
   const questionBank = window.gameQuestionBank;
-  const questionSets = window.gameQuestionSets;
-  const questionHistory = window.TriviaQuestionBank.createHistoryStore(localStorage, 'trivia-tavern:question-history:v1');
+  const questionSets = window.gameQuestionSets || { sets: [] };
+  const questionHistory = bankMode ? window.TriviaQuestionBank.createHistoryStore(localStorage, 'trivia-tavern:question-history:v1') : { read: () => ({}), record: () => ({}) };
   const setupKey = 'trivia-tavern:question-setup:' + packId;
   const defaultBackgrounds = ['classic', 'winter', 'travelers', 'royal', 'magic'];
-  const topicById = new Map(questionBank.topics.map(topic => [topic.id, topic]));
+  const topicById = new Map((questionBank?.topics || []).map(topic => [topic.id, topic]));
   const preparedById = new Map(questionSets.sets.map(set => [set.id, set]));
   let questionSetup;
   try { questionSetup = JSON.parse(localStorage.getItem(setupKey)); } catch {}
@@ -60,14 +61,26 @@ if (!window.quizStage?.isScreen) {
     board = rounds[roundIndex]?.topics || rounds[0]?.topics || [];
   }
 
-  if (!rounds.length) {
-    const firstSet = questionSets.sets[0];
-    rounds = buildPreparedRounds(firstSet, 5, false, null);
-    finalForGame = [firstSet.final.category, firstSet.final.question, firstSet.final.answer];
+  if (bankMode) {
+    if (!rounds.length) {
+      const firstSet = questionSets.sets[0];
+      rounds = buildPreparedRounds(firstSet, 5, false, null);
+      finalForGame = [firstSet.final.category, firstSet.final.question, firstSet.final.answer];
+    } else {
+      const savedSet = preparedById.get(questionSetup?.setId);
+      if (savedSet?.final) finalForGame = [savedSet.final.category, savedSet.final.question, savedSet.final.answer];
+      if (questionSetup?.setId === 'random' && questionSetup.final) finalForGame = questionSetup.final;
+    }
   } else {
-    const savedSet = preparedById.get(questionSetup?.setId);
-    if (savedSet?.final) finalForGame = [savedSet.final.category, savedSet.final.question, savedSet.final.answer];
-    if (questionSetup?.setId === 'random' && questionSetup.final) finalForGame = questionSetup.final;
+    let nextCardId = 0;
+    board = quiz.map(([title, columnCards], index) => ({
+      cover: media.topics?.[index],
+      title,
+      cards: columnCards.map(([question, answer, special], row) => ({
+        id: nextCardId++, question, answer, special, price: (row + 1) * 100,
+      }))
+    }));
+    cards = board.flatMap(column => column.cards.map(card => ({ ...card, title: column.title })));
   }
   const minPlayers = 2;
   const maxPlayers = 12;
@@ -116,7 +129,8 @@ if (!window.quizStage?.isScreen) {
     stage.publish({
       title: packTitle, mode: state.mode, scene, intro, chooser: current.chooser, finished: current.final,
       scores: current.scores.map((score, index) => [name(index), score]),
-      roundTitle: state.mode === 'quiz' ? rounds[game().roundIndex || 0]?.title : undefined,
+      roundTitle: state.mode === 'quiz' ? (rounds[game().roundIndex || 0]?.title || undefined) : undefined,
+      roundNumber: state.mode === 'quiz' ? (game().roundIndex || 0) + 1 : undefined,
       roundBackground: state.mode === 'quiz' ? rounds[game().roundIndex || 0]?.background : undefined,
       board: state.mode === 'quiz' ? board.map(column => ({
         title: column.title,
@@ -142,10 +156,11 @@ if (!window.quizStage?.isScreen) {
 
     if (state.mode === 'quiz') {
       board = rounds[current.roundIndex || 0]?.topics || rounds[0]?.topics || [];
-      const activeRound = rounds[current.roundIndex || 0];
-      const activeCards = activeRound?.topics.flatMap(topic => topic.cards) || [];
+      if (bankMode) board = rounds[current.roundIndex || 0]?.topics || rounds[0]?.topics || board;
+      const activeRound = bankMode ? rounds[current.roundIndex || 0] : null;
+      const activeCards = bankMode ? activeRound?.topics.flatMap(topic => topic.cards) || [] : cards;
       const playedInRound = activeCards.filter(card => current.played.includes(card.id)).length;
-      el('game').innerHTML = '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2><div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
+      el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
         '<div class="column"><div class="category">' +
         (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="' + escapeText(cover.alt || '') + '">' : '') +
         escapeText(title) + '</div>' + columnCards.map(({ id, price }) => {
@@ -153,7 +168,7 @@ if (!window.quizStage?.isScreen) {
           return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>'+(used?'✓':price)+'</button>';
         }).join('')+'</div>'
       ).join('') + '</div><div class="footer"><p class="turn" id="turn"></p>' +
-        (playedInRound === 25 && (current.roundIndex || 0) < rounds.length - 1 ? '<button id="next-round">Следующий раунд</button>' : '') +
+        (bankMode && playedInRound === 25 && (current.roundIndex || 0) < rounds.length - 1 ? '<button id="next-round">Следующий раунд</button>' : '') +
         '<button class="primary" id="final">'+(current.final?'Итоги':'Финал со ставками')+'</button></div>';
       el('turn').textContent = current.final ? 'Викторина завершена' : Number.isInteger(current.chooser)
         ? 'Тему выбирает ' + name(current.chooser) : 'Выберите тему и стоимость вопроса';
@@ -162,7 +177,7 @@ if (!window.quizStage?.isScreen) {
       grid.style.setProperty('--rows', Math.max(...board.map(column => column.cards.length)));
       el('game').querySelectorAll('[data-card]').forEach(button => button.onclick = () => openQuiz(Number(button.dataset.card)));
       el('final').onclick = current.final ? showResults : openFinal;
-      if (el('next-round')) el('next-round').onclick = () => { current.roundIndex = (current.roundIndex || 0) + 1; board = rounds[current.roundIndex].topics; save(); render(); };
+      if (bankMode && el('next-round')) el('next-round').onclick = () => { current.roundIndex = (current.roundIndex || 0) + 1; board = rounds[current.roundIndex].topics; save(); render(); };
       el('progress').textContent = 'Раунд '+((current.roundIndex || 0)+1)+' из '+rounds.length+' · сыграно '+playedInRound+' из '+activeCards.length;
       publish();
       return;
@@ -793,7 +808,7 @@ if (!window.quizStage?.isScreen) {
   }
 
   el('players').onclick = openPlayers;
-  el('configure-game').onclick = () => {
+  if (el('configure-game')) el('configure-game').onclick = () => {
     if (state.games.quiz.played.length && !confirm('Начать заново с другими вопросами? Текущий счёт раунда сбросится.')) return;
     openQuestionSetup();
   };
@@ -904,7 +919,7 @@ if (!window.quizStage?.isScreen) {
       el('fullscreen').textContent = document.fullscreenElement ? 'Выйти из полного экрана' : 'На весь экран';
     });
   }
-  activateRounds(rounds);
+  if (bankMode) activateRounds(rounds);
   render();
-  if (!questionSetup) openQuestionSetup();
+  if (bankMode && !questionSetup) openQuestionSetup();
 }
