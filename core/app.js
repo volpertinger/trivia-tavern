@@ -394,13 +394,20 @@ if (!window.quizStage?.isScreen) {
     stage?.play('quiz');
     if (card.special?.type === 'cat') {
       const label = 'Кот в мешке · ' + card.price;
-      const pass = chooser => {
-        const candidates = playerIndices().filter(index => index !== chooser);
-        if (candidates.length === 1) openRegular(card, candidates[0]);
-        else choosePlayer(label, 'Кому ' + player(chooser) + ' передаёт вопрос?', candidates, recipient => openRegular(card, recipient));
+      const pass = opener => {
+        const flow = window.TriviaTurnRules.catInBagChoices(playerIndices(), opener);
+        if (flow.stage === 'unavailable') return;
+        if (flow.candidates.length === 1) openRegular(card, flow.candidates[0]);
+        else choosePlayer(label, 'Кому ' + player(opener) + ' передаёт вопрос?', flow.candidates, recipient => openRegular(card, recipient));
       };
-      if (Number.isInteger(game().chooser)) pass(game().chooser);
-      else choosePlayer(label, 'Кто открыл плитку?', playerIndices(), pass);
+      const flow = window.TriviaTurnRules.catInBagChoices(playerIndices(), game().chooser);
+      if (flow.stage === 'unavailable') return;
+      if (flow.stage === 'recipient') {
+        if (flow.candidates.length === 1) openRegular(card, flow.candidates[0]);
+        else choosePlayer(label, 'Кому ' + player(game().chooser) + ' передаёт вопрос?', flow.candidates, recipient => openRegular(card, recipient));
+      } else {
+        choosePlayer(label, 'Кто открыл плитку?', flow.candidates, pass);
+      }
       return;
     }
     if (card.special?.type === 'auction') {
