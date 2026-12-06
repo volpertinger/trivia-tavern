@@ -94,11 +94,11 @@ test('the opening bumper continues into the topic presentation track', async () 
 });
 
 
-test('topic presentation uses its cue and returns to the base playlist when it ends', () => {
-  assert.match(appSource, /function showIntro\(roundIndex\)[\s\S]*?stage\.play\('topics'\)/);
+test('topic presentation uses only the transition cue and returns to the base playlist', () => {
+  assert.match(appSource, /function showIntro\(roundIndex, music = 'round-transition'\)[\s\S]*?stage\.play\(music\)/);
   assert.match(appSource, /function finishIntro\(\)\s*\{\s*intro = undefined;\s*stage\.play\('quiz'\);\s*\}/);
-  assert.match(appSource, /await showRoundIntro\(\);/);
-  assert.doesNotMatch(appSource, /showRoundIntro\('round-transition'\)/);
+  assert.match(appSource, /await showRoundIntro\(roundIndex, music\);/);
+  assert.match(appSource, /showRoundIntro\('round-transition'\)/);
 });
 
 test('event cues use local relative paths when the game is opened from disk', async () => {
