@@ -7,6 +7,7 @@ const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { test } = require('node:test');
+const { compileFunction } = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 
@@ -123,8 +124,9 @@ for (const pack of ['polnoch', 'demo']) {
   test('all ' + pack + ' images load over HTTP', { timeout: 15_000 }, async t => {
     const { panel, request } = await launch(t, pack === 'polnoch' ? undefined : pack);
     assert.equal(panel, '/games/' + pack + '/index.html?room=1');
-    const source = await readFile(path.join(root, 'games', pack, 'content.js'), 'utf8');
-    const { media } = new Function(source + '\nreturn gameContent;')();
+    const filename = path.join(root, 'games', pack, 'content.js');
+    const source = await readFile(filename, 'utf8');
+    const { media } = compileFunction(source + '\nreturn gameContent;', [], { filename })();
     const images = [
       ...media.quiz, ...media.estimate, ...media.list, media.final,
       ...(media.topics ?? []), ...Object.values(media.answers ?? {}),

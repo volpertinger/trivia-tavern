@@ -1,5 +1,10 @@
 # Trivia Tavern
 
+[![CI/CD в main](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml/badge.svg?branch=main&event=push)](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml?query=branch%3Amain+event%3Apush)
+[![Тесты последнего выпуска](https://github.com/volpertinger/trivia-tavern/releases/latest/download/badge-tests.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
+[![Покрытие строк JavaScript](https://github.com/volpertinger/trivia-tavern/releases/latest/download/badge-coverage.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json)
+[![Последний выпуск](https://github.com/volpertinger/trivia-tavern/releases/latest/download/badge-version.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
+
 > **Дисклеймер.** Этот проект сделан через ИИ-агента. Местами код, вопросы и формулировки могут выглядеть как нейрослоп.
 
 Локальная викторина с личным зачётом для 2–12 игроков и ведущего. Вопросы и оформление собраны в тематические наборы. Первый набор, «До полуночи», включает новогоднюю викторину, «Ближе к числу» и «Всё по списку».
@@ -47,9 +52,11 @@
 
 ## Проверки и выпуск
 
-`node --test` запускает тесты локально. [GitHub Actions](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml) проверяет pull request и push в `main` на Node.js 22 и 24, собирает шесть вариантов по системе и архитектуре и запускает сервер из каждого переносимого архива.
+`node --test` запускает тесты локально. [GitHub Actions](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml) проверяет pull request и push в `main` на Node.js 22, 24 и 26, собирает шесть вариантов по системе и архитектуре и запускает сервер из каждого переносимого архива.
 
 После успешного push в `main` все сборки и контрольные суммы SHA-256 публикуются одним релизом с тегом `v0.1.N`, где `N` — номер запуска GitHub Actions. Пропуски могут появляться после pull request, ручных запусков или неуспешных проверок. Результат ручного запуска и pull request можно скачать в разделе **Artifacts** соответствующего запуска. Установщики Windows публикуются без цифровой подписи, а macOS и Linux используют переносимые архивы с запуском из терминала.
+
+Плашка CI/CD показывает состояние последнего push в `main`. Число пройденных тестов, покрытие и версия берутся из последнего опубликованного релиза. Покрытие включает строки JavaScript сервера, браузерного кода и игровых наборов. Заимствованная библиотека QRCode.js исключена. Выполнявшиеся тестами файлы учитываются по фактическому покрытию, остальные входят в расчёт с нулём. Отчёт по каждому файлу доступен в [coverage-summary.json](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json). Метрики каждого успешного прогона доступны в артефакте **CI-metrics**.
 
 ## Структура
 

@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        node: [22, 24]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,7 +28,26 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
-      - run: node --test
+      - name: Run tests
+        if: matrix.node != 26
+        run: node --test
+      - name: Run tests and measure JavaScript coverage
+        if: matrix.node == 26
+        shell: bash
+        run: |
+          mkdir ci-metrics
+          node --test --experimental-test-coverage --test-coverage-include-all \
+            --test-coverage-include='server.js' --test-coverage-include='core/**/*.js' \
+            --test-coverage-include='games/**/*.js' --test-coverage-exclude='core/qrcode.js' \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./.github/scripts/ci-metrics.cjs --test-reporter-destination=stdout
+      - uses: actions/upload-artifact@v6
+        if: matrix.node == 26
+        with:
+          name: CI-metrics
+          path: ci-metrics/
+          if-no-files-found: error
+          overwrite: true
 
   windows:
     name: Windows ${{ matrix.arch }}
@@ -119,6 +138,10 @@ jobs:
           pattern: TriviaTavern-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v6
+        with:
+          name: CI-metrics
+          path: dist
       - name: Verify assets and publish
         shell: bash
         env:
@@ -129,6 +152,7 @@ jobs:
           tag="v$APP_VERSION"
           cd dist
           assets=(TriviaTavern-{Windows-{x64,arm64}{.zip,-Setup.exe},{Linux,macOS}-{x64,arm64}.tar.gz})
+          assets+=(badge-tests.svg badge-coverage.svg badge-version.svg coverage-summary.json)
           for asset in "${assets[@]}"; do test -s "$asset"; done
           sha256sum "${assets[@]}" > SHA256SUMS.txt
 
