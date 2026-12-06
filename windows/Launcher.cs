@@ -51,7 +51,7 @@ internal sealed class Launcher : Form
 {
     private readonly Label status = new Label();
     private readonly ComboBox adapter = new ComboBox();
-    private readonly TextBox address = new TextBox();
+    private readonly TextBox address = new TextBox();\n    private readonly TextBox phoneHostAddress = new TextBox();\n    private readonly WebBrowser hostQr = new WebBrowser();
     private readonly Button hostButton = new Button();
     private readonly Button screenButton = new Button();
     private readonly Button serverButton = new Button();
@@ -59,13 +59,13 @@ internal sealed class Launcher : Form
     private readonly System.Windows.Forms.Timer startup = new System.Windows.Forms.Timer { Interval = 15000 };
     private Process server;
     private Uri hostUrl;
-    private Uri screenUrl;
+    private Uri screenUrl;\n    private Uri phoneHostUrl;
 
     internal Launcher(bool openAutomatically)
     {
         this.openAutomatically = openAutomatically;
         Text = "Trivia Tavern";
-        ClientSize = new Size(600, 330);
+        ClientSize = new Size(600, 500);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -82,7 +82,8 @@ internal sealed class Launcher : Form
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));\n        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 130));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));\n        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var heading = new Label { AutoSize = true, Text = "Trivia Tavern",
             Font = new Font("Segoe UI", 25, FontStyle.Bold), ForeColor = Color.FromArgb(255, 200, 117) };
         status.Dock = DockStyle.Fill;
@@ -92,7 +93,7 @@ internal sealed class Launcher : Form
         adapter.DropDownStyle = ComboBoxStyle.DropDownList;
         LoadNetworks();
         address.Dock = DockStyle.Top;
-        address.ReadOnly = true;
+        address.ReadOnly = true;\n        phoneHostAddress.Dock = DockStyle.Top;\n        phoneHostAddress.ReadOnly = true;\n        hostQr.Dock = DockStyle.Fill;\n        hostQr.ScriptErrorsSuppressed = true;
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         ConfigureButton(serverButton, "Запустить игру", 145);
@@ -117,7 +118,7 @@ internal sealed class Launcher : Form
         panel.Controls.Add(adapter);
         panel.Controls.Add(new Label { AutoSize = true, Text = "Адрес для телефонов" });
         panel.Controls.Add(address);
-        panel.Controls.Add(buttons);
+        panel.Controls.Add(new Label { AutoSize = true, Text = "Ведущий с телефона · сканируйте QR" });\n        panel.Controls.Add(phoneHostAddress);\n        panel.Controls.Add(hostQr);\n        panel.Controls.Add(buttons);
         Controls.Add(panel);
         startup.Tick += delegate { StopServer("Сервер долго запускается. Проверьте порт и запустите игру ещё раз."); };
         Shown += delegate { status.Text = "Выберите сеть и нажмите «Запустить игру»."; };
@@ -258,14 +259,19 @@ internal sealed class Launcher : Form
         Uri host;
         Uri join;
         Uri screen;
-        if (data.Length != 4 || data[0] != "TRIVIA_READY" ||
+        Uri phoneHost;
+        if (data.Length != 5 || data[0] != "TRIVIA_READY" ||
             !Uri.TryCreate(data[1], UriKind.Absolute, out host) ||
             host.Scheme != "http" || host.Host != "127.0.0.1" || host.AbsolutePath != "/host" ||
             !Uri.TryCreate(data[2], UriKind.Absolute, out join) || join.Scheme != "http" ||
             !Uri.TryCreate(data[3], UriKind.Absolute, out screen) || screen.Scheme != "http" ||
             !String.Equals(join.Host, screen.Host, StringComparison.OrdinalIgnoreCase) ||
             !screen.AbsolutePath.EndsWith("/screen.html", StringComparison.Ordinal) ||
-            !screen.Query.Contains("room=1")) return;
+            !screen.Query.Contains("room=1") ||\n            !Uri.TryCreate(data[4], UriKind.Absolute, out phoneHost) || phoneHost.Scheme != "http" ||\n            !String.Equals(join.Host, phoneHost.Host, StringComparison.OrdinalIgnoreCase) || phoneHost.AbsolutePath != "/host") return;
+        phoneHostUrl = phoneHost;
+        phoneHostAddress.Text = phoneHost.AbsoluteUri;
+        string qrScript = new Uri(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "core", "qrcode.js")).AbsoluteUri;
+        hostQr.DocumentText = "<!doctype html><meta charset='utf-8'><body style='margin:0;background:#fff;display:grid;place-items:center'><div id='qr'></div><script src='" + qrScript + "'></script><script>new QRCode(document.getElementById('qr'),{text:'" + phoneHost.AbsoluteUri + "',width:120,height:120});</script></body>";
         startup.Stop();
         hostUrl = host;
         screenUrl = screen;
@@ -291,7 +297,7 @@ internal sealed class Launcher : Form
         startup.Stop();
         var process = server;
         server = null;
-        hostUrl = null;
+        hostUrl = null;\n        phoneHostUrl = null;\n        phoneHostAddress.Clear();\n        hostQr.DocumentText = "about:blank";
         screenUrl = null;
         if (process != null)
         {

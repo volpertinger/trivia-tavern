@@ -9,7 +9,7 @@ window.quizStage = (() => {
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[char]);
-  const appearanceDefaults = { background: 'winter', backgroundDim: .45, backgroundBlur: 0, showTopicCovers: true, showAnswerImages: true };
+  const appearanceDefaults = { background: 'winter', backgroundDim: .45, backgroundBlur: 0, showTopicCovers: true, showAnswerImages: true, showAnswersToHost: true };
   const backgrounds = { classic: 'Классическая', winter: 'Зимняя', travelers: 'Путников', royal: 'Королевская', magic: 'Магическая' };
   const backgroundUrl = id => '../../core/assets/backgrounds/' + id + '.webp';
   function normalize(value) {
@@ -17,7 +17,7 @@ window.quizStage = (() => {
     return { background: Object.hasOwn(backgrounds, a.background) ? a.background : 'winter',
       backgroundDim: Math.max(0, Math.min(.9, Number(a.backgroundDim) || 0)),
       backgroundBlur: Math.max(0, Math.min(20, Number(a.backgroundBlur) || 0)),
-      showTopicCovers: a.showTopicCovers !== false, showAnswerImages: a.showAnswerImages !== false };
+      showTopicCovers: a.showTopicCovers !== false, showAnswerImages: a.showAnswerImages !== false, showAnswersToHost: a.showAnswersToHost !== false };
   }
   function applyAppearance(value) {
     const a = normalize(value);
@@ -348,7 +348,7 @@ window.quizStage = (() => {
         '<label>Затемнение <output for="background-dim"></output><input id="background-dim" name="backgroundDim" type="range" min="0" max="90" step="5"></label>' +
         '<label>Размытие <output for="background-blur"></output><input id="background-blur" name="backgroundBlur" type="range" min="0" max="20"></label>' +
         '<label><input name="showTopicCovers" type="checkbox"> Обложки на игровом поле</label>' +
-        '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов у ведущего</label>' +
+        '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов у ведущего</label>' +\n        '<label><input name="showAnswersToHost" type="checkbox"> Показывать правильный ответ ведущему</label>' +
         (catalog.length ? '<fieldset class="appearance-music"><legend>Музыка в игре</legend>' +
           '<label>Громкость <output for="music-volume"></output><input id="music-volume" name="musicVolume" type="range" min="0" max="100"></label><p>Включённые композиции будут звучать по очереди.</p><div class="music-track-list">' +
           catalog.map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') +
@@ -383,7 +383,7 @@ window.quizStage = (() => {
         form.elements.backgroundDim.value = appearance.backgroundDim * 100;
         form.elements.backgroundBlur.value = appearance.backgroundBlur;
         form.elements.showTopicCovers.checked = appearance.showTopicCovers;
-        form.elements.showAnswerImages.checked = appearance.showAnswerImages;
+        form.elements.showAnswerImages.checked = appearance.showAnswerImages;\n        form.elements.showAnswersToHost.checked = appearance.showAnswersToHost;
         form.querySelectorAll('input[name="musicTrack"]').forEach(input => { input.checked = enabledTracks.includes(input.value); });
       };
       const update = () => {
@@ -407,7 +407,7 @@ window.quizStage = (() => {
           updateVolume();
           return;
         }
-        appearance = normalize({ background: form.elements.background.value, backgroundDim: Number(form.elements.backgroundDim.value) / 100, backgroundBlur: Number(form.elements.backgroundBlur.value), showTopicCovers: form.elements.showTopicCovers.checked, showAnswerImages: form.elements.showAnswerImages.checked });
+        appearance = normalize({ background: form.elements.background.value, backgroundDim: Number(form.elements.backgroundDim.value) / 100, backgroundBlur: Number(form.elements.backgroundBlur.value), showTopicCovers: form.elements.showTopicCovers.checked, showAnswerImages: form.elements.showAnswerImages.checked, showAnswersToHost: form.elements.showAnswersToHost.checked });
         enabledTracks = Array.from(form.querySelectorAll('input[name="musicTrack"]:checked'), input => input.value);
         update();
       };
@@ -445,6 +445,6 @@ window.quizStage = (() => {
     }
   }
 
-  return { connect, play, publish, renderIntro, get showAnswerImages() { return appearance.showAnswerImages; } };
+  return { connect, play, publish, renderIntro, get showAnswerImages() { return appearance.showAnswerImages; }, get showAnswersToHost() { return appearance.showAnswersToHost; } };
 })();
 

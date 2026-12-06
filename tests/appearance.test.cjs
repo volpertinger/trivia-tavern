@@ -212,3 +212,26 @@ test('text on photos has opaque surfaces and palette contrast meets 4.5:1', () =
   const [, intro] = css.match(/\.intro-title\s*\{([^}]+)}/);
   check(intro.match(/color:\s*(#[\da-f]{6})/i)[1], intro.match(/background:\s*(#[\da-f]{6})/i)[1]);
 });
+
+test('host answer visibility defaults on and can be disabled independently of answer art', () => {
+  const stage = read('core/stage.js');
+  assert.match(stage, /showAnswersToHost: true/);
+  assert.match(stage, /name="showAnswersToHost"/);
+  assert.match(stage, /showAnswersToHost: form\.elements\.showAnswersToHost\.checked/);
+  const app = read('core/app.js');
+  assert.match(app, /function answerMarkup\(answer, questionImage\) \{\s*if \(stage && !stage\.showAnswersToHost\) return '';/);
+});
+
+test('host phone access has a separate QR URL and answer display is configurable', () => {
+  const server = read('server.js');
+  assert.match(server, /const phoneHostUrl = .*\/host\?key=/);
+  assert.match(server, /screenUrl, phoneHostUrl/);
+  const launcher = read('windows/Launcher.cs');
+  assert.match(launcher, /TRIVIA_READY/);
+  assert.match(launcher, /phoneHostAddress\.Text = phoneHost\.AbsoluteUri/);
+  assert.match(launcher, /new QRCode\(document\.getElementById\('qr'\)/);
+  assert.match(launcher, /Uri phoneHost/);
+  const stage = read('core/stage.js');
+  assert.match(stage, /showAnswersToHost: true/);
+  assert.match(stage, /get showAnswersToHost\(\)/);
+});

@@ -35,8 +35,10 @@ async function loadSettings() {
 
   let configured;
   try {
-    const json = source.replace(/^\uFEFF/, '').replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, token =>
-      token.startsWith('"') ? token : token.replace(/[^\r\n]/g, ' '));
+    const json = source.replace(/^\uFEFF/, '').replace(/"(?:\\.|[^"\\])*"|\/\/[^\r
+]*|\/\*[\s\S]*?\*\//g, token =>
+      token.startsWith('"') ? token : token.replace(/[^\r
+]/g, ' '));
     configured = JSON.parse(json);
   } catch {
     throw new Error('проверьте синтаксис JSON');
@@ -152,7 +154,9 @@ function snapshot() {
 }
 
 function broadcast() {
-  const data = 'data: ' + JSON.stringify(snapshot()) + '\n\n';
+  const data = 'data: ' + JSON.stringify(snapshot()) + '
+
+';
   for (const stream of streams) stream.write(data);
 }
 
@@ -338,9 +342,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && route === '/api/events') {
       if (streams.size >= 64) return json(res, 503, {});
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-      res.write('data: ' + JSON.stringify(snapshot()) + '\n\n');
+      res.write('data: ' + JSON.stringify(snapshot()) + '
+
+');
       streams.add(res);
-      const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 15_000);
+      const heartbeat = setInterval(() => res.write(': heartbeat
+
+'), 15_000);
       res.on('close', () => { clearInterval(heartbeat); streams.delete(res); });
       return;
     }
@@ -391,14 +399,16 @@ async function start() {
 
 function announce() {
   const hostUrl = 'http://127.0.0.1:' + server.address().port + '/host?key=' + hostKey;
+  const phoneHostUrl = 'http://' + (joinInterfaces[0]?.ip ?? '127.0.0.1') + ':' + server.address().port + '/host?key=' + hostKey;
   const screenUrl = 'http://' + (joinInterfaces[0]?.ip ?? '127.0.0.1') + ':' + server.address().port + pack + 'screen.html?room=1';
   if (process.env.TRIVIA_LAUNCHER === '1') {
     // The Windows launcher owns this process through the stdin pipe.
     process.stdin.on('end', () => process.exit(0));
     process.stdin.resume();
-    console.log(['TRIVIA_READY', hostUrl, joinUrl(), screenUrl].join('\t'));
+    console.log(['TRIVIA_READY', hostUrl, joinUrl(), screenUrl, phoneHostUrl].join('\t'));
   } else {
     console.log('Ведущий: ' + hostUrl);
+    console.log('Ведущий с телефона: ' + phoneHostUrl);
     console.log('Игроки: ' + joinUrl());
   }
 }
