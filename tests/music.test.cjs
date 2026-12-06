@@ -63,32 +63,57 @@ function player({ resume = async () => {} } = {}) {
   return { music, titles, notes, timers, advance };
 }
 
-test('music advances at the end of each track and wraps the playlist', async () => {
-  const { music, titles, notes, advance } = player();
-  assert.equal(await music.play('quiz'), true);
-  const boundary = 0.05 + 16 * 4 * 60 / 112;
-  advance(boundary - 0.5);
-  assert.deepEqual(titles, ['Огонь в камине']);
-  advance(1);
-  assert.equal(titles.at(-1), 'Вечер путников');
-  assert.ok(notes.some(time => Math.abs(time - boundary) < 0.001));
-  advance(140);
-  assert.deepEqual(titles.slice(0, 5), [
-    'Огонь в камине', 'Вечер путников', 'Снег за окном', 'Последняя свеча', 'Огонь в камине'
-  ]);
+test('offers ten distinct compositions and defaults to all enabled', () => {
+  const { music } = player();
+  assert.equal(music.catalog.length, 10);
+  assert.equal(new Set(music.catalog.map(track => track.id)).size, 10);
+  assert.equal(new Set(music.catalog.map(track => track.title)).size, 10);
 });
 
-test('opening another question in the same mode preserves the current track', async () => {
-  const { music, titles, notes, timers } = player();
+test('only enabled tracks play in sequence and wrap in the enabled list', async () => {
+  const { music, titles, notes, advance } = player();
+  music.setPlaylist(['travelers', 'quiz']);
+  assert.equal(await music.play('quiz'), true);
+  const boundary = 0.05 + 16 * 4 * 60 / 112;
+  advance(boundary + 1);
+  assert.deepEqual(titles.slice(0, 2), ['Огонь в камине', 'Вечер путников']);
+  assert.ok(notes.some(time => Math.abs(time - boundary) < 0.001));
+  advance(110);
+  assert.deepEqual(titles.slice(0, 3), ['Огонь в камине', 'Вечер путников', 'Огонь в камине']);
+  assert.ok(!titles.includes('Снег за окном'));
+});
+
+test('changing game modes keeps the current composition and playlist position', async () => {
+  const { music, titles, notes } = player();
+  music.setPlaylist(['quiz', 'travelers']);
+  await music.play('quiz');
+  const title = titles.at(-1);
+  const scheduled = notes.length;
+  assert.equal(await music.play('final'), true);
+  assert.equal(notes.length, scheduled);
+  assert.equal(titles.at(-1), title);
+});
+
+test('skipping and removing a playing track respect the enabled list', async () => {
+  const { music, titles } = player();
+  music.setPlaylist(['quiz', 'candles']);
   await music.play('quiz');
   music.skip();
+  assert.equal(titles.at(-1), 'Последняя свеча');
+  music.setPlaylist(['quiz']);
+  assert.equal(titles.at(-1), 'Огонь в камине');
+});
+
+test('an empty playlist stops playback and blocks future starts', async () => {
+  const { music, titles, notes, timers } = player();
+  await music.play('quiz');
+  music.setPlaylist([]);
+  assert.equal(music.playing, false);
+  assert.equal(titles.at(-1), '');
   const scheduled = notes.length;
-  assert.equal(await music.play('quiz'), true);
+  assert.equal(await music.play('quiz'), false);
   assert.equal(notes.length, scheduled);
-  assert.deepEqual(titles, ['Огонь в камине', 'Вечер путников']);
-  await music.play('final');
-  assert.equal(titles.at(-1), 'До полуночи');
-  assert.equal(timers.size, 1);
+  assert.equal(timers.size, 0);
 });
 
 test('stopping cancels the queue and a pending start', async () => {
@@ -108,6 +133,6 @@ test('stopping cancels the queue and a pending start', async () => {
   const scheduled = notes.length;
   advance(60);
   assert.equal(notes.length, scheduled);
-  assert.deepEqual(titles, ['Танец у очага', '']);
+  assert.deepEqual(titles, ['Праздник начинается', '']);
   assert.equal(timers.size, 0);
 });

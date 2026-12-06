@@ -256,6 +256,14 @@ window.quizStage = (() => {
   const trackName = el('track-name');
 
   const appearanceKey = 'trivia-tavern:appearance';
+  const musicKey = 'trivia-tavern:music-playlist';
+  const catalog = music?.catalog ?? [];
+  let enabledTracks = catalog.map(track => track.id);
+  try {
+    const savedTracks = JSON.parse(localStorage.getItem(musicKey));
+    if (Array.isArray(savedTracks)) enabledTracks = catalog.filter(track => savedTracks.includes(track.id)).map(track => track.id);
+  } catch {}
+  music?.setPlaylist(enabledTracks);
   let appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
   try { appearance = normalize({ ...appearance, ...JSON.parse(localStorage.getItem(appearanceKey)) }); } catch {}
   applyAppearance(appearance);
@@ -305,6 +313,9 @@ window.quizStage = (() => {
         '<label>Размытие <output for="background-blur"></output><input id="background-blur" name="backgroundBlur" type="range" min="0" max="20"></label>' +
         '<label><input name="showTopicCovers" type="checkbox"> Обложки на игровом поле</label>' +
         '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов у ведущего</label>' +
+        (catalog.length ? '<fieldset class="appearance-music"><legend>Музыка в игре</legend><p>Включённые композиции будут звучать по очереди.</p><div class="music-track-list">' +
+          catalog.map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') +
+          '</div></fieldset>' : '') +
         '<div class="row"><button type="button" data-reset>Сбросить</button><button class="primary">Готово</button></div></form>';
       document.body.append(panel);
       const form = panel.querySelector('form');
@@ -324,20 +335,32 @@ window.quizStage = (() => {
         form.elements.backgroundBlur.value = appearance.backgroundBlur;
         form.elements.showTopicCovers.checked = appearance.showTopicCovers;
         form.elements.showAnswerImages.checked = appearance.showAnswerImages;
+        form.querySelectorAll('input[name="musicTrack"]').forEach(input => { input.checked = enabledTracks.includes(input.value); });
       };
       const update = () => {
         applyAppearance(appearance);
         updatePreview();
-        try { localStorage.setItem(appearanceKey, JSON.stringify(appearance)); } catch {}
+        try {
+          localStorage.setItem(appearanceKey, JSON.stringify(appearance));
+          localStorage.setItem(musicKey, JSON.stringify(enabledTracks));
+        } catch {}
+        music?.setPlaylist(enabledTracks);
+        if (activeRound && !muted && !music?.playing && enabledTracks.length) play(activeRound);
         if (latest) publish(latest);
       };
       fill();
       updatePreview();
       form.oninput = () => {
         appearance = normalize({ background: form.elements.background.value, backgroundDim: Number(form.elements.backgroundDim.value) / 100, backgroundBlur: Number(form.elements.backgroundBlur.value), showTopicCovers: form.elements.showTopicCovers.checked, showAnswerImages: form.elements.showAnswerImages.checked });
+        enabledTracks = Array.from(form.querySelectorAll('input[name="musicTrack"]:checked'), input => input.value);
         update();
       };
-      panel.querySelector('[data-reset]').onclick = () => { appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined); fill(); update(); };
+      panel.querySelector('[data-reset]').onclick = () => {
+        appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
+        enabledTracks = catalog.map(track => track.id);
+        fill();
+        update();
+      };
       panel.onclose = () => panel.remove();
       panel.showModal();
     };

@@ -22,8 +22,14 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 
 .topic-cover { display: block; width: 100%; height: clamp(1.8rem, 7vh, 4.5rem); object-fit: cover; border-radius: .35rem; margin-bottom: .25rem; }
 [data-hide-topic-covers] .topic-cover { display: none; }
-.appearance-dialog { width: min(28rem, calc(100% - 1.6rem)); }
+.appearance-dialog { width: min(28rem, calc(100% - 1.6rem)); max-height: calc(100dvh - 2rem); overflow: auto; }
 .appearance-dialog form { display: grid; gap: .9rem; margin-top: 1rem; }
+.appearance-music { display: grid; gap: .45rem; min-width: 0; margin: 0; padding: .7rem; border: 1px solid var(--line); border-radius: .6rem; }
+.appearance-music legend { color: var(--gold); font-weight: 750; }
+.appearance-music p { margin: 0; color: var(--muted); font-size: .88rem; }
+.music-track-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem .7rem; }
+.music-track-list label { display: flex; align-items: center; gap: .4rem; min-width: 0; font-size: .9rem; }
+.music-track-list input { accent-color: var(--gold); }
 .appearance-dialog select { font: inherit; margin-inline-start: .6rem; }
 .appearance-dialog output { float: right; color: var(--gold); font-variant-numeric: tabular-nums; }
 .appearance-dialog input[type="range"] { display: block; width: 100%; accent-color: var(--gold); }

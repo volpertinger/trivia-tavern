@@ -20,15 +20,14 @@ window.quizMusic = (() => {
        [74, 77, 81, 77], [77, 74, 70, null], [76, 72, 67, 72], [69, 65, 62, null]]],
     candles: ['Последняя свеча', 72, 'sine', [0, 1.25, 2.5, 3.25], [45, 48, 41, 43, 45, 41, 50, 40],
       [[72, 76, null, 71], [72, 79, 76, null], [69, 72, 77, null], [74, 71, 67, null],
-       [69, 72, 76, 79], [77, 72, 69, null], [74, 77, 72, 69], [68, 71, 76, null]]]
+       [69, 72, 76, 79], [77, 72, 69, null], [74, 77, 72, 69], [68, 71, 76, null]]],
+    toast: ['Праздничный тост', 118, 'triangle', [0, 1, 2, 3], [48, 43, 45, 41],
+      [[72, 76, 79, 76], [74, 77, 81, 77], [76, 79, 84, 79], [74, 77, 81, 84]]],
+    starlight: ['Ночь в таверне', 96, 'sine', [0, 1.5, 2, 3], [43, 41, 48, 45],
+      [[67, 71, 74, null], [69, 72, 76, 72], [72, 76, 79, null], [69, 74, 77, 74]]]
   };
-  const playlists = {
-    intro: ['intro', 'list'],
-    quiz: ['quiz', 'travelers', 'snowfall', 'candles'],
-    estimate: ['estimate', 'snowfall', 'candles', 'travelers'],
-    list: ['list', 'travelers', 'quiz', 'snowfall'],
-    final: ['final', 'candles', 'snowfall']
-  };
+  const trackIds = Object.keys(tracks);
+  const catalog = trackIds.map(id => ({ id, title: tracks[id][0] }));
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) return null;
   let audio;
@@ -36,7 +35,8 @@ window.quizMusic = (() => {
   let interval;
   let current;
   let generation = 0;
-  let queue;
+  let queue = [...trackIds];
+  let selectedTracks = [...trackIds];
   let index = 0;
   let bar = 0;
   let next = 0;
@@ -123,8 +123,9 @@ window.quizMusic = (() => {
   }
 
   async function play(round) {
-    const mode = Object.hasOwn(playlists, round) ? round : 'quiz';
-    if (mode === current && audio.state === 'running') return true;
+    const mode = ['intro', 'quiz', 'estimate', 'list', 'final'].includes(round) ? round : 'quiz';
+    if (!selectedTracks.length) return false;
+    if (mode === current && audio?.state === 'running') return true;
     const request = ++generation;
     try {
       audio ??= new Audio();
@@ -133,22 +134,48 @@ window.quizMusic = (() => {
       return false;
     }
     if (request !== generation || audio.state !== 'running') return false;
-    if (mode === current) return true;
+    if (current && interval) {
+      current = mode;
+      return true;
+    }
 
     clearInterval(interval);
     current = mode;
-    queue = playlists[mode];
+    queue = [...selectedTracks];
     index = 0;
     startTrack();
     interval = setInterval(schedule, 100);
     return true;
   }
 
+  function setPlaylist(ids) {
+    const nextQueue = trackIds.filter(id => Array.isArray(ids) && ids.includes(id));
+    selectedTracks = nextQueue;
+    if (!nextQueue.length) {
+      stop();
+      queue = [];
+      return;
+    }
+    if (!current) {
+      queue = [...nextQueue];
+      return;
+    }
+    const currentTrack = queue[index];
+    queue = [...nextQueue];
+    const nextIndex = queue.indexOf(currentTrack);
+    if (nextIndex === -1) {
+      index = 0;
+      startTrack();
+    } else {
+      index = nextIndex;
+    }
+  }
+
   function skip() {
-    if (!current) return;
+    if (!current || !queue.length) return;
     index = (index + 1) % queue.length;
     startTrack();
   }
 
-  return { play, stop, skip, set onChange(listener) { onChange = listener; }, get playing() { return Boolean(current); } };
+  return { play, stop, skip, setPlaylist, catalog, set onChange(listener) { onChange = listener; }, get playing() { return Boolean(current); } };
 })();
