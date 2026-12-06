@@ -73,8 +73,7 @@ if (!window.quizStage?.isScreen) {
   }
 
   function present(label, question, image, notice = '') {
-    const answerImage = image && media.answers?.[image.src];
-    scene = { label, question, image, answerImage, notice };
+    scene = { label, question, image, notice };
     publish();
   }
 
@@ -87,8 +86,10 @@ if (!window.quizStage?.isScreen) {
     el('undo').disabled = !current.history.length;
 
     if (state.mode === 'quiz') {
-      el('game').innerHTML = '<div class="board">' + board.map(({ title, cards: columnCards }) =>
-        '<div class="column"><div class="category">'+escapeText(title)+'</div>' + columnCards.map(({ id, price }) => {
+      el('game').innerHTML = '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
+        '<div class="column"><div class="category">' +
+        (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="">' : '') +
+        escapeText(title) + '</div>' + columnCards.map(({ id, price }) => {
           const used = current.played.includes(id);
           return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>'+(used?'✓':price)+'</button>';
         }).join('')+'</div>'
@@ -196,7 +197,12 @@ if (!window.quizStage?.isScreen) {
     el('reveal').hidden = true;
     el('clock').hidden = true;
     el('answer').hidden = false;
+    presentAnswer(answer);
+  }
+
+  function presentAnswer(answer) {
     scene.answer = answer;
+    scene.answerImage = scene.image && media.answers?.[scene.image.src];
     scene.clock = undefined;
     publish();
   }
@@ -525,8 +531,7 @@ if (!window.quizStage?.isScreen) {
       const points = distances.map(distance => Number(distance===Math.min(...distances)));
       open(heading('Ближе к числу')+'<div class="question">'+answer.toLocaleString('ru-RU')+'</div><div class="answer">'+escapeText(explanation)+'</div><p>'+points.map((point,index) => player(index)+' · +'+point+' (разница '+distances[index].toLocaleString('ru-RU')+')').join(' / ')+'</p>'+actions('Записать результат'));
       present('Ближе к числу', clue, image);
-      scene.answer = answer.toLocaleString('ru-RU') + ' · ' + explanation;
-      publish();
+      presentAnswer(answer.toLocaleString('ru-RU') + ' · ' + explanation);
       el('commit').onclick = () => commit(points,index);
       el('close').onclick = close;
     };

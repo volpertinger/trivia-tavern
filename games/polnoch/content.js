@@ -58,6 +58,11 @@ const photo = (number, alt) => ({ src: 'assets/' + number + '.jpg', alt });
 const gallery = (first, captions) => captions.map((alt, index) => photo(first + index, alt));
 const cover = (name, alt) => ({ src: 'media/topics/' + name + '.webp', alt });
 const media = {
+  answers: {
+    'assets/21.jpg': { src: 'media/answers/clock.webp', alt: 'Обе стрелки показывают на 12 и совпадают. Угол между ними 0°.' },
+    'assets/24.jpg': { src: 'media/answers/bell.webp', alt: 'От первого до четвёртого удара три промежутка по 3 секунды. От первого до двенадцатого — 11 промежутков.' },
+    'assets/25.jpg': { src: 'media/answers/cube.webp', alt: 'Внутри куба остаётся 2 слоя по 4 кубика, всего 8.' }
+  },
   topics: [
     cover('world', 'Праздничное путешествие вокруг света'),
     cover('cinema', 'Винтажный кинопроектор в праздничном свете'),

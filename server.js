@@ -183,11 +183,16 @@ const server = http.createServer(async (req, res) => {
     const file = route === '/' ? pack + 'player.html' : route;
     const asset = /^\/games\/polnoch\/assets\/\d{1,2}\.jpg$/.test(file) ||
       /^\/core\/assets\/backgrounds\/(?:classic|winter|travelers|royal|magic)\.webp$/.test(file) ||
-      /^\/games\/polnoch\/media\/topics\/(?:world|cinema|facts|food|logic)\.webp$/.test(file);
+      /^\/games\/polnoch\/media\/topics\/(?:world|cinema|facts|food|logic)\.webp$/.test(file) ||
+      /^\/games\/polnoch\/media\/answers\/(?:clock|bell|cube)\.webp$/.test(file);
     if (req.method !== 'GET' || !(asset || publicFiles.has(file) || (hostFiles.has(file) && authorized(req)))) {
       return json(res, 404, {});
     }
-    const contents = await fs.readFile(path.join(__dirname, file.slice(1)));
+    const contents = await fs.readFile(path.join(__dirname, file.slice(1))).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (!contents) return json(res, 404, {});
     res.writeHead(200, { 'Content-Type': types[path.extname(file)], 'Cache-Control': asset ? 'public, max-age=3600' : 'no-store' });
     res.end(contents);
   } catch {

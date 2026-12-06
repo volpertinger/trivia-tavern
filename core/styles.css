@@ -18,4 +18,12 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 #answer fieldset label { padding: .4rem; }
 #stake-note:empty { display: none; }
 
-.topic-cover{display:block;width:100%;height:clamp(2rem,8vh,5rem);object-fit:cover;border-radius:.35rem;margin-bottom:.25rem}
+.topic-cover { display: block; width: 100%; height: clamp(1.8rem, 7vh, 4.5rem); object-fit: cover; border-radius: .35rem; margin-bottom: .25rem; }
+[data-hide-topic-covers] .topic-cover { display: none; }
+.appearance-dialog { width: min(28rem, calc(100% - 1.6rem)); }
+.appearance-dialog form { display: grid; gap: .9rem; margin-top: 1rem; }
+.appearance-dialog select { font: inherit; margin-inline-start: .6rem; }
+.appearance-dialog output { float: right; color: var(--gold); font-variant-numeric: tabular-nums; }
+.appearance-dialog input[type="range"] { display: block; width: 100%; accent-color: var(--gold); }
+.appearance-preview { height: min(20vh, 9rem); border-radius: .6rem; background-color: var(--bg); background-position: center; background-size: cover; }
+.appearance-dialog .row { justify-content: space-between; }

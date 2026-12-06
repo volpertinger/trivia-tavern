@@ -11,6 +11,7 @@ window.quizStage = (() => {
   })[char]);
   const appearanceDefaults = { background: 'winter', backgroundDim: .45, backgroundBlur: 0, showTopicCovers: true, showAnswerImages: true };
   const backgrounds = { classic: 'Классическая', winter: 'Зимняя', travelers: 'Путников', royal: 'Королевская', magic: 'Магическая' };
+  const backgroundUrl = id => '../../core/assets/backgrounds/' + id + '.webp';
   function normalize(value) {
     const a = { ...appearanceDefaults, ...value };
     return { background: Object.hasOwn(backgrounds, a.background) ? a.background : 'winter',
@@ -29,7 +30,9 @@ window.quizStage = (() => {
       document.body.style.isolation = 'isolate';
       document.body.prepend(layer);
     }
-    layer.style.backgroundImage = 'linear-gradient(rgba(0,0,0,' + a.backgroundDim + '),rgba(0,0,0,' + a.backgroundDim + ')),url("../../core/assets/backgrounds/' + a.background + '.webp")';
+    document.body.toggleAttribute('data-hide-topic-covers', !a.showTopicCovers);
+    const shade = 'rgba(0,0,0,' + a.backgroundDim + ')';
+    layer.style.backgroundImage = 'linear-gradient(' + shade + ',' + shade + '), url("' + backgroundUrl(a.background) + '")';
     layer.style.filter = 'blur(' + a.backgroundBlur + 'px)';
   }
   const rounds = { quiz: 'Викторина', estimate: 'Ближе к числу', list: 'Всё по списку' };
@@ -41,6 +44,7 @@ window.quizStage = (() => {
     let online;
     let offset = 0;
     let qrUrl;
+    applyAppearance();
     if (document.fullscreenEnabled) {
       fullscreen.hidden = false;
       fullscreen.onclick = async () => {
@@ -181,7 +185,6 @@ window.quizStage = (() => {
       room.publish(view);
       return;
     }
-    latest = view;
     if (screen && !screen.closed) send(screen, 'view', latest);
   }
 
@@ -211,14 +214,32 @@ window.quizStage = (() => {
     };
     const settings = document.createElement('button');
     settings.textContent = 'Оформление';
+    settings.setAttribute('aria-haspopup', 'dialog');
     el('audience-window').after(settings);
     settings.onclick = () => {
       const panel = document.createElement('dialog');
-      panel.innerHTML = '<h2>Оформление</h2><form method="dialog"><p><label>Фон <select name="background">' +
+      panel.className = 'appearance-dialog';
+      panel.setAttribute('aria-labelledby', 'appearance-title');
+      panel.innerHTML = '<h2 id="appearance-title">Оформление</h2><form method="dialog"><label>Фон <select name="background">' +
         Object.entries(backgrounds).map(([id, label]) => '<option value="' + id + '">' + label + '</option>').join('') +
-        '</select></label></p><p><label>Затемнение <input name="backgroundDim" type="range" min="0" max="90" step="5"></label></p><p><label>Размытие <input name="backgroundBlur" type="range" min="0" max="20"></label></p><p><label><input name="showTopicCovers" type="checkbox"> Обложки тем</label></p><p><label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов</label></p><button type="button" data-reset>Сбросить</button> <button>Готово</button></form>';
+        '</select></label><div class="appearance-preview" aria-hidden="true"></div>' +
+        '<label>Затемнение <output for="background-dim"></output><input id="background-dim" name="backgroundDim" type="range" min="0" max="90" step="5"></label>' +
+        '<label>Размытие <output for="background-blur"></output><input id="background-blur" name="backgroundBlur" type="range" min="0" max="20"></label>' +
+        '<label><input name="showTopicCovers" type="checkbox"> Обложки тем</label>' +
+        '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов</label>' +
+        '<div class="row"><button type="button" data-reset>Сбросить</button><button class="primary">Готово</button></div></form>';
       document.body.append(panel);
       const form = panel.querySelector('form');
+      const preview = panel.querySelector('.appearance-preview');
+      const dimValue = form.querySelector('output[for="background-dim"]');
+      const blurValue = form.querySelector('output[for="background-blur"]');
+      const updatePreview = () => {
+        const shade = 'rgba(0,0,0,' + appearance.backgroundDim + ')';
+        preview.style.backgroundImage = 'linear-gradient(' + shade + ',' + shade + '), url("' + backgroundUrl(appearance.background) + '")';
+        preview.style.filter = 'blur(' + appearance.backgroundBlur / 3 + 'px)';
+        dimValue.value = Math.round(appearance.backgroundDim * 100) + '%';
+        blurValue.value = appearance.backgroundBlur + ' px';
+      };
       const fill = () => {
         form.elements.background.value = appearance.background;
         form.elements.backgroundDim.value = appearance.backgroundDim * 100;
@@ -228,10 +249,12 @@ window.quizStage = (() => {
       };
       const update = () => {
         applyAppearance(appearance);
+        updatePreview();
         try { localStorage.setItem(appearanceKey, JSON.stringify(appearance)); } catch {}
         if (latest) publish(latest);
       };
       fill();
+      updatePreview();
       form.oninput = () => {
         appearance = normalize({ background: form.elements.background.value, backgroundDim: Number(form.elements.backgroundDim.value) / 100, backgroundBlur: Number(form.elements.backgroundBlur.value), showTopicCovers: form.elements.showTopicCovers.checked, showAnswerImages: form.elements.showAnswerImages.checked });
         update();

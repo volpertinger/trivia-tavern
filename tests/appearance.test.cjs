@@ -10,7 +10,7 @@ for(const file of ['core/stage.js','core/app.js','games/polnoch/content.js']) te
 function boot(saved){
  let layer, published;
  const window={quizRoom:{publish:v=>published=v}};
- const document={getElementById:id=>id==='tavern-background'?layer:null,createElement:()=>({style:{},setAttribute(){}}),body:{classList:{contains:()=>false},style:{},prepend:v=>layer=v}};
+ const document={getElementById:id=>id==='tavern-background'?layer:null,createElement:()=>({style:{},setAttribute(){}}),body:{classList:{contains:()=>false},style:{},toggleAttribute(){},prepend:v=>layer=v}};
  new Function('window','document','location','localStorage','gameContent',stage)(window,document,{protocol:'http:',origin:'http://localhost'},{getItem:()=>saved},{});
  window.quizStage.publish({mode:'quiz'});
  return {appearance:published.appearance,style:layer.style};
@@ -23,3 +23,93 @@ test('invalid background',()=>assert.equal(boot(JSON.stringify({background:'../.
 test('background style',()=>{const s=boot(null).style;assert.match(s.backgroundImage,/winter\.webp/);assert.match(s.backgroundImage,/0\.45/);assert.equal(s.filter,'blur(0px)');});
 test('all background files exist',()=>{for(const name of ['classic','winter','travelers','royal','magic'])assert.ok(fs.existsSync(path.join(root,'core/assets/backgrounds',name+'.webp')), 'Missing '+name+'.webp');});
 test('all topic covers declared and present',()=>{const c=new Function(read('games/polnoch/content.js')+'\nreturn gameContent;')();assert.equal(c.media.topics?.length,c.quiz.length);for(const cover of c.media.topics)assert.ok(fs.existsSync(path.join(root,'games/polnoch',cover.src)),cover.src);});
+
+const { spawn } = require('node:child_process');
+
+test('every question declares a photo and answer art points to separate files', () => {
+  const content = new Function(read('games/polnoch/content.js') + '\nreturn gameContent;')();
+  const { quiz, estimates, lists, media } = content;
+  assert.equal(media.quiz.length, quiz.flatMap(([, cards]) => cards).length);
+  assert.equal(media.estimate.length, estimates.length);
+  assert.equal(media.list.length, lists.length);
+  const photos = [...media.quiz, ...media.estimate, ...media.list, media.final];
+  for (const photo of photos) {
+    assert.match(photo.src, /^assets\/\d{1,2}\.jpg$/);
+    assert.ok(photo.alt);
+  }
+  assert.ok(Object.keys(media.answers).length);
+  for (const [question, image] of Object.entries(media.answers)) {
+    assert.ok(photos.some(photo => photo.src === question), question);
+    assert.ok(image.alt);
+    assert.ok(fs.existsSync(path.join(root, 'games/polnoch', image.src)), image.src);
+  }
+});
+
+test('audience hides answer art before reveal and honors appearance changes', () => {
+  const elements = new Map();
+  const element = () => ({ textContent: '', style: { setProperty() {} }, classList: { toggle() {} } });
+  const main = element();
+  Object.assign(main, { innerHTML: '', querySelector: selector =>
+    selector === '.timer' && !main.innerHTML.includes('stage-clue') ? null : element() });
+  elements.set('stage-main', main);
+  let listener;
+  const opener = { postMessage() {} };
+  const document = {
+    getElementById(id) {
+      if (id === 'tavern-background') return elements.get(id);
+      if (!elements.has(id)) elements.set(id, element());
+      return elements.get(id);
+    },
+    createElement: () => ({ ...element(), setAttribute() {} }),
+    body: { classList: { contains: () => true }, style: {}, toggleAttribute() {},
+      prepend: layer => elements.set(layer.id, layer) }
+  };
+  new Function('window', 'document', 'location', 'opener', 'addEventListener', stage)(
+    {}, document, { protocol: 'file:', search: '' }, opener, (_, callback) => listener = callback);
+  const image = { src: 'assets/21.jpg', alt: 'Часы' };
+  const answerImage = { src: 'media/answers/clock.webp', alt: 'Угол 0°' };
+  const scene = { image, answerImage, label: 'Логика', question: 'Какой угол?', notice: '' };
+  const view = { mode: 'quiz', scores: [], scene, appearance: defaults };
+  function display() {
+    listener({ source: opener, data: { channel: 'polnoch-screen', type: 'view', payload: view } });
+    return main.innerHTML;
+  }
+  assert.match(display(), /assets\/21\.jpg/);
+  assert.doesNotMatch(display(), /media\/answers/);
+  scene.answer = '0°';
+  assert.match(display(), /media\/answers\/clock\.webp/);
+  view.appearance = { ...defaults, showAnswerImages: false };
+  assert.match(display(), /assets\/21\.jpg/);
+  view.scene = undefined;
+  view.board = [{ title: 'Логика', cover: { src: 'media/topics/logic.webp' }, prices: [100] }];
+  assert.match(display(), /media\/topics\/logic\.webp/);
+  view.appearance = { ...view.appearance, showTopicCovers: false };
+  assert.doesNotMatch(display(), /media\/topics/);
+});
+
+test('local server serves real media with the correct type', { timeout: 5000 }, async t => {
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: root,
+    env: { ...process.env, PORT: '0', TRIVIA_LAUNCHER: '1', TRIVIA_IP: '127.0.0.1' }
+  });
+  t.after(() => child.kill());
+  let banner = '';
+  for await (const chunk of child.stdout) {
+    banner += chunk;
+    if (banner.includes('\n')) break;
+  }
+  const origin = new URL(banner.split('\t')[1]).origin;
+  for (const asset of [
+    '/core/assets/backgrounds/winter.webp',
+    '/games/polnoch/media/topics/world.webp',
+    '/games/polnoch/media/answers/clock.webp'
+  ]) {
+    const response = await fetch(origin + asset);
+    assert.equal(response.status, 200, asset);
+    assert.equal(response.headers.get('content-type'), 'image/webp');
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  }
+  const missing = await fetch(origin + '/games/polnoch/media/topics/absent.webp');
+  assert.equal(missing.status, 404);
+});
