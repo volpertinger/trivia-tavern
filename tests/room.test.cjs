@@ -100,6 +100,8 @@ test('two players play a QR room using the demo pack', { timeout: 20_000 }, asyn
   const { request, post, snapshot, panel, hostHeaders, player } = await launch(t, 'demo');
   assert.equal(panel, '/games/demo/index.html?room=1');
   assert.match(await (await request(panel, { headers: hostHeaders })).text(), /src="content\.js"/);
+  assert.match(await (await request('/core/turns.js', { headers: hostHeaders })).text(), /catInBagChoices/);
+  assert.equal((await request('/core/turns.js')).status, 404);
   assert.match(await (await request('/games/demo/content.js', { headers: hostHeaders })).text(), /Эверест/);
   assert.equal((await request('/games/demo/content.js')).status, 404);
   assert.equal((await request('/games/polnoch/assets/8.jpg')).status, 404);
@@ -205,6 +207,95 @@ test('auction bids are private until reveal and choose bidders by descending sta
   view = await snapshot();
   assert.equal(view.question.closed, true);
   assert.equal(view.question.active, null);
+});
+
+
+test('button assignment rejects stale, ineligible, duplicate, and out-of-turn actions', { timeout: 10_000 }, async t => {
+  const { post, snapshot } = await launch(t, 'demo');
+  const players = await Promise.all(['Анна', 'Борис', 'Вера'].map(name => post('join', { name })));
+  for (const { token } of players) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' });
+
+  const [first, second, third] = players;
+  const id = 'button-corners';
+  await post('host', { action: 'question', id, eligible: [first.id, third.id] });
+  await post('buzz', { id: 'stale-question', token: first.token }, 409);
+  await post('buzz', { id, token: second.token }, 409);
+  await post('buzz', { id, token: 'unknown-token' }, 409);
+  await post('host', { action: 'judge', id, player: first.id, correct: true }, 409);
+
+  await post('buzz', { id, token: first.token });
+  await post('buzz', { id, token: first.token }, 409);
+  await post('buzz', { id, token: third.token }, 409);
+  await post('host', { action: 'judge', id, player: third.id, correct: false }, 409);
+  await post('host', { action: 'judge', id, player: first.id, correct: 'false' }, 409);
+  await post('host', { action: 'judge', id, player: first.id, correct: false });
+
+  let view = await snapshot();
+  assert.deepEqual(view.question.tried, [first.id]);
+  assert.equal(view.question.active, null);
+  await post('buzz', { id, token: first.token }, 409);
+  await post('buzz', { id, token: third.token });
+  await post('host', { action: 'judge', id, player: third.id, correct: false });
+  view = await snapshot();
+  assert.equal(view.question.closed, true);
+  assert.deepEqual(view.question.tried, [first.id, third.id]);
+  assert.equal(view.question.deadline, null);
+  await post('buzz', { id, token: third.token }, 409);
+});
+
+test('auction ties are stable, passes are excluded, and non-eligible players cannot bid', { timeout: 10_000 }, async t => {
+  const { post, snapshot } = await launch(t, 'demo');
+  const players = await Promise.all(['Анна', 'Борис', 'Вера', 'Глеб'].map(name => post('join', { name })));
+  for (const { token } of players) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' });
+
+  const [first, second, pass, excluded] = players;
+  const id = 'auction-corners';
+  await post('host', { action: 'question', id, auction: true,
+    eligible: [first.id, second.id, pass.id], maxStakes: [250, 250, 250, 250] });
+  await post('bid', { id, token: excluded.token, stake: 250 }, 409);
+  await post('bid', { id, token: first.token, stake: 250 });
+  await post('bid', { id, token: second.token, stake: 250 });
+  await post('bid', { id, token: pass.token, stake: 0 });
+  await post('bid', { id, token: pass.token, stake: 1 }, 409);
+  await post('host', { action: 'auction-close', id });
+
+  let view = await snapshot();
+  assert.deepEqual(view.question.eligible, [first.id, second.id]);
+  assert.equal(view.question.active, first.id);
+  assert.deepEqual(view.question.auction.stakes, [250, 250, 0, 0]);
+  await post('bid', { id, token: excluded.token, stake: 0 }, 409);
+  await post('host', { action: 'auction-close', id }, 409);
+  await post('host', { action: 'judge', id, player: first.id, correct: false });
+  view = await snapshot();
+  assert.equal(view.question.active, second.id);
+  await post('host', { action: 'judge', id, player: second.id, correct: false });
+  view = await snapshot();
+  assert.equal(view.question.closed, true);
+  assert.equal(view.question.active, null);
+});
+
+test('auction with only zero stakes closes without assigning a player', { timeout: 10_000 }, async t => {
+  const { post, snapshot } = await launch(t, 'demo');
+  const first = await post('join', { name: 'Анна' });
+  const second = await post('join', { name: 'Борис' });
+  for (const { token } of [first, second]) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' });
+
+  const id = 'all-pass-auction';
+  await post('host', { action: 'question', id, auction: true,
+    eligible: [first.id, second.id], maxStakes: [100, 100] });
+  await post('bid', { id, token: first.token, stake: 0 });
+  await post('bid', { id, token: second.token, stake: 0 });
+  await post('host', { action: 'auction-close', id });
+  const view = await snapshot();
+  assert.deepEqual(view.question.eligible, []);
+  assert.equal(view.question.active, null);
+  assert.equal(view.question.closed, true);
+  assert.equal(view.question.deadline, null);
+  await post('host', { action: 'judge', id, player: first.id, correct: true }, 409);
+  await post('buzz', { id, token: first.token }, 409);
 });
 
 test('expired questions accept late answers until judged or skipped with custom timers', { timeout: 10_000 }, async t => {
