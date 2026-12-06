@@ -9,6 +9,29 @@ window.quizStage = (() => {
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[char]);
+  const appearanceDefaults = { background: 'winter', backgroundDim: .45, backgroundBlur: 0, showTopicCovers: true, showAnswerImages: true };
+  const backgrounds = { classic: 'Классическая', winter: 'Зимняя', travelers: 'Путников', royal: 'Королевская', magic: 'Магическая' };
+  function normalize(value) {
+    const a = { ...appearanceDefaults, ...value };
+    return { background: Object.hasOwn(backgrounds, a.background) ? a.background : 'winter',
+      backgroundDim: Math.max(0, Math.min(.9, Number(a.backgroundDim) || 0)),
+      backgroundBlur: Math.max(0, Math.min(20, Number(a.backgroundBlur) || 0)),
+      showTopicCovers: a.showTopicCovers !== false, showAnswerImages: a.showAnswerImages !== false };
+  }
+  function applyAppearance(value) {
+    const a = normalize(value);
+    let layer = document.getElementById('tavern-background');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'tavern-background';
+      layer.setAttribute('aria-hidden', 'true');
+      Object.assign(layer.style, { position: 'fixed', inset: '0', zIndex: '-1', pointerEvents: 'none', backgroundSize: 'cover', backgroundPosition: 'center' });
+      document.body.style.isolation = 'isolate';
+      document.body.prepend(layer);
+    }
+    layer.style.backgroundImage = 'linear-gradient(rgba(0,0,0,' + a.backgroundDim + '),rgba(0,0,0,' + a.backgroundDim + ')),url("../../core/assets/backgrounds/' + a.background + '.webp")';
+    layer.style.filter = 'blur(' + a.backgroundBlur + 'px)';
+  }
   const rounds = { quiz: 'Викторина', estimate: 'Ближе к числу', list: 'Всё по списку' };
 
   if (document.body.classList.contains('audience')) {
@@ -48,6 +71,7 @@ window.quizStage = (() => {
 
     function render(view) {
       if (!view) return;
+      applyAppearance(view.appearance);
       const { mode, scene, scores, board, finished, progress, chooser } = view;
       const { clock, ratio, ...clue } = scene || {};
       const question = scene?.questionId && online?.question?.id === scene.questionId ? online.question : null;
@@ -143,7 +167,13 @@ window.quizStage = (() => {
   const music = window.quizMusic;
   const sound = el('sound');
 
+  const appearanceKey = 'trivia-tavern:appearance';
+  let appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
+  try { appearance = normalize({ ...appearance, ...JSON.parse(localStorage.getItem(appearanceKey)) }); } catch {}
+  applyAppearance(appearance);
   function publish(view) {
+    view = { ...view, appearance };
+    latest = view;
     if (room) {
       room.publish(view);
       return;
@@ -175,6 +205,37 @@ window.quizStage = (() => {
       if (room) url.searchParams.set('room', '1');
       screen = window.open(url.href, '_blank', 'popup,width=1280,height=800');
       el('audience-note').textContent = screen ? '' : 'Разрешите всплывающие окна и нажмите ещё раз.';
+    };
+    const settings = document.createElement('button');
+    settings.textContent = 'Оформление';
+    el('audience-window').after(settings);
+    settings.onclick = () => {
+      const panel = document.createElement('dialog');
+      panel.innerHTML = '<h2>Оформление</h2><form method="dialog"><p><label>Фон <select name="background">' +
+        Object.entries(backgrounds).map(([id, label]) => '<option value="' + id + '">' + label + '</option>').join('') +
+        '</select></label></p><p><label>Затемнение <input name="backgroundDim" type="range" min="0" max="90" step="5"></label></p><p><label>Размытие <input name="backgroundBlur" type="range" min="0" max="20"></label></p><p><label><input name="showTopicCovers" type="checkbox"> Обложки тем</label></p><p><label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов</label></p><button type="button" data-reset>Сбросить</button> <button>Готово</button></form>';
+      document.body.append(panel);
+      const form = panel.querySelector('form');
+      const fill = () => {
+        form.elements.background.value = appearance.background;
+        form.elements.backgroundDim.value = appearance.backgroundDim * 100;
+        form.elements.backgroundBlur.value = appearance.backgroundBlur;
+        form.elements.showTopicCovers.checked = appearance.showTopicCovers;
+        form.elements.showAnswerImages.checked = appearance.showAnswerImages;
+      };
+      const update = () => {
+        applyAppearance(appearance);
+        try { localStorage.setItem(appearanceKey, JSON.stringify(appearance)); } catch {}
+        if (latest) publish(latest);
+      };
+      fill();
+      form.oninput = () => {
+        appearance = normalize({ background: form.elements.background.value, backgroundDim: Number(form.elements.backgroundDim.value) / 100, backgroundBlur: Number(form.elements.backgroundBlur.value), showTopicCovers: form.elements.showTopicCovers.checked, showAnswerImages: form.elements.showAnswerImages.checked });
+        update();
+      };
+      panel.querySelector('[data-reset]').onclick = () => { appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined); fill(); update(); };
+      panel.onclose = () => panel.remove();
+      panel.showModal();
     };
     sound.hidden = !music;
     sound.onclick = () => {
