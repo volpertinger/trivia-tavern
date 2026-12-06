@@ -50,7 +50,7 @@
     const bidInput = el('bid');
     const bidding = Boolean(auction?.bidding);
     bidForm.hidden = !bidding;
-    el('buzz').hidden = !view.started || bidding;
+    el('buzz').hidden = !view.started || bidding || Boolean(auction);
     if (bidding) {
       const submitted = auction.submitted[identity.id];
       const maxStake = auction.maxStakes[identity.id] ?? 0;
@@ -59,7 +59,7 @@
       bidForm.querySelector('button').disabled = submitted || !connected || busy;
     }
     const now = Date.now() + offset;
-    const canBuzz = question && !bidding && !question.closed && question.active === null &&
+    const canBuzz = question && !auction && !bidding && !question.closed && question.active === null &&
       question.eligible.includes(player.id) && !question.tried.includes(player.id);
     el('buzz').disabled = !canBuzz || !connected || busy;
     let status = 'Ждём вопрос';
@@ -71,6 +71,7 @@
         const remaining = Math.ceil((question.answerDeadline - now) / 1000);
         status = remaining > 0 ? 'Вы отвечаете · ' + remaining + ' с' : 'Время ответа вышло. Ждём решения ведущего.';
       } else if (question.tried.includes(player.id)) status = 'Вы уже ответили на этот вопрос';
+      else if (auction && question.eligible.includes(player.id)) status = 'Ожидайте своей очереди';
       else if (question.active !== null) status = 'Отвечает ' + view.players[question.active].name;
       else if (canBuzz) status = question.deadline > now ? 'Вопрос открыт' : 'Время вышло. Ещё можно ответить.';
       else if (question.closed) status = 'Вопрос завершён';
