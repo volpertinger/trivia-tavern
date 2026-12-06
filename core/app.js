@@ -36,6 +36,7 @@ if (!window.quizStage?.isScreen) {
   let timerId;
   let countdown;
   let scene;
+  let intro;
   let stopWatchingQuestion;
   const stage = window.quizStage;
   const room = window.quizRoom;
@@ -61,7 +62,7 @@ if (!window.quizStage?.isScreen) {
     if (!stage) return;
     const current = game();
     stage.publish({
-      title: packTitle, mode: state.mode, scene, chooser: current.chooser, finished: current.final,
+      title: packTitle, mode: state.mode, scene, intro, chooser: current.chooser, finished: current.final,
       scores: current.scores.map((score, index) => [name(index), score]),
       board: state.mode === 'quiz' ? board.map(column => ({
         title: column.title,
@@ -567,6 +568,42 @@ if (!window.quizStage?.isScreen) {
     el('close').onclick = close;
   }
 
+  function showIntro() {
+    const slideMs = 3500;
+    const topics = board.map(({ title, cover }) => ({ title, cover }));
+    intro = { startedAt: Date.now(), slideMs, topics };
+
+    stage.play('intro');
+    publish();
+    open(heading('Темы викторины') + '<div id="intro-preview"></div>' +
+      '<button id="skip-intro" class="primary">Перейти к игре</button>');
+    const preview = el('intro-preview');
+    const showSlide = () => stage.renderIntro(preview, intro);
+    showSlide();
+
+    return new Promise(resolve => {
+      const slides = setInterval(showSlide, 150);
+      const end = setTimeout(finish, slideMs * topics.length);
+      function finish() {
+        clearInterval(slides);
+        clearTimeout(end);
+        dialog.oncancel = null;
+        dialog.close();
+        resolve();
+      }
+      dialog.oncancel = event => {
+        event.preventDefault();
+        finish();
+      };
+      el('skip-intro').onclick = finish;
+    });
+  }
+
+  function finishIntro() {
+    intro = undefined;
+    stage.play(state.mode);
+  }
+
   el('players').onclick = openPlayers;
   el('rules').onclick = () => {
     open(heading('Как играть')+'<ul class="rules">'+
@@ -589,10 +626,14 @@ if (!window.quizStage?.isScreen) {
     save();
     render();
   };
-  el('reset').onclick = () => {
+  el('reset').onclick = async () => {
     if (!confirm('Сбросить счёт и задания выбранной игры?')) return;
     state.games[state.mode] = fresh(state.names.length);
     save();
+    if (stage) {
+      await showIntro();
+      finishIntro();
+    }
     render();
   };
   document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => {
@@ -606,11 +647,21 @@ if (!window.quizStage?.isScreen) {
     el('players').hidden = true;
     el('lobby').hidden = false;
     el('host-game').hidden = true;
-    el('start-game').onclick = () => {
-      stage?.play('quiz');
-      room.command('start');
-    };
+    const start = el('start-game');
     let loaded = false;
+    let starting = false;
+    let canStart = false;
+    start.onclick = async () => {
+      starting = true;
+      start.disabled = true;
+      if (stage) await showIntro();
+      if (loaded) return;
+      if (await room.command('start')) return;
+      starting = false;
+      start.disabled = !canStart;
+      if (intro) finishIntro();
+      publish();
+    };
     room.subscribe(view => {
       if (!view.started) {
         const ready = view.players.filter(player => player.ready).length;
@@ -620,7 +671,8 @@ if (!window.quizStage?.isScreen) {
           item.textContent = player.name + (player.ready ? ' · готов' : ' · ждём');
           return item;
         }));
-        el('start-game').disabled = ready < 2 || ready !== view.players.length;
+        canStart = ready >= 2 && ready === view.players.length;
+        start.disabled = starting || !canStart;
         return;
       }
       if (loaded) return;
@@ -629,12 +681,23 @@ if (!window.quizStage?.isScreen) {
       if (state.roomId !== view.roomId) {
         state = { roomId: view.roomId, mode: 'quiz', names, games: freshGames(names.length) };
       }
+      if (intro) finishIntro();
       room.command('clear');
       el('lobby').hidden = true;
       el('host-game').hidden = false;
       save();
       render();
     });
+  } else if (stage) {
+    const introButton = document.createElement('button');
+    introButton.textContent = 'Показать темы';
+    introButton.setAttribute('aria-haspopup', 'dialog');
+    el('audience-window').after(introButton);
+    introButton.onclick = async () => {
+      await showIntro();
+      finishIntro();
+      publish();
+    };
   }
   if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
     el('fullscreen').hidden = false;

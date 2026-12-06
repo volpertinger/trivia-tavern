@@ -2,6 +2,8 @@
 
 window.quizMusic = (() => {
   const tracks = {
+    intro: ['Праздник начинается', 148, 'triangle', [0, 0.75, 1.5, 2.75], [48, 53, 55, 48],
+      [[72, 76, 79, 84], [81, 77, 72, 77], [74, 79, 83, 86], [84, 79, 76, 72]]],
     quiz: ['Огонь в камине', 112, 'sine', [0, 1.5, 2, 3], [48, 45, 41, 43],
       [[76, 72, 67, 72], [76, 74, 72, null], [77, 76, 72, 69], [74, 71, 67, null]]],
     estimate: ['Песочные часы', 92, 'triangle', [0.5, 1.5, 2.5, 3.5], [45, 45, 41, 40],
@@ -21,6 +23,7 @@ window.quizMusic = (() => {
        [69, 72, 76, 79], [77, 72, 69, null], [74, 77, 72, 69], [68, 71, 76, null]]]
   };
   const playlists = {
+    intro: ['intro', 'list'],
     quiz: ['quiz', 'travelers', 'snowfall', 'candles'],
     estimate: ['estimate', 'snowfall', 'candles', 'travelers'],
     list: ['list', 'travelers', 'quiz', 'snowfall'],
