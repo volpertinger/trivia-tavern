@@ -26,10 +26,19 @@ window.quizMusic = (() => {
     starlight: ['Ночь в таверне', 96, 'sine', [0, 1.5, 2, 3], [43, 41, 48, 45],
       [[67, 71, 74, null], [69, 72, 76, 72], [72, 76, 79, null], [69, 74, 77, 74]]]
   };
+  const musicUrl = file => typeof location !== 'undefined' && location.protocol === 'file:'
+    ? '../../core/assets/music/' + file : '/core/assets/music/' + file;
+  const cues = {
+    opening: { title: 'Фанковое вступление', src: musicUrl('funky-intro.mp3'), next: 'topics' },
+    topics: { title: 'Quiz Master', src: musicUrl('quiz-master.mp3') },
+    'round-transition': { title: 'Gameshow Brazz', src: musicUrl('gameshow-brazz.mp3') }
+  };
   const trackIds = Object.keys(tracks);
-  const catalog = trackIds.map(id => ({ id, title: tracks[id][0] }));
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return null;
+  const cueIds = Object.keys(cues);
+  const catalog = [...trackIds.map(id => ({ id, title: tracks[id][0] })),
+    ...cueIds.map(id => ({ id, title: cues[id].title }))];
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return null;
   let audio;
   let bus;
   let interval;
@@ -37,11 +46,14 @@ window.quizMusic = (() => {
   let generation = 0;
   let queue = [...trackIds];
   let selectedTracks = [...trackIds];
+  let selectedCues = [...cueIds];
   let index = 0;
   let bar = 0;
   let next = 0;
   let title = '';
   let onChange;
+  let cueAudio;
+  let scoreMode = 'quiz';
 
   function report(value) {
     if (value === title) return;
@@ -67,8 +79,18 @@ window.quizMusic = (() => {
     generation++;
     current = undefined;
     clearInterval(interval);
+    stopCue();
     fadeOut();
     report('');
+  }
+
+  function stopCue() {
+    if (!cueAudio) return;
+    cueAudio.onended = null;
+    cueAudio.onerror = null;
+    cueAudio.pause();
+    cueAudio.currentTime = 0;
+    cueAudio = undefined;
   }
 
   function note(midi, time, length, volume, type) {
@@ -123,24 +145,28 @@ window.quizMusic = (() => {
   }
 
   async function play(round) {
-    const mode = ['intro', 'quiz', 'estimate', 'list', 'final'].includes(round) ? round : 'quiz';
+    const mode = [...cueIds, 'quiz', 'estimate', 'list', 'final'].includes(round) ? round : 'quiz';
+    if (cues[mode]) return playCue(mode);
     if (!selectedTracks.length) return false;
     if (mode === current && audio?.state === 'running') return true;
     const request = ++generation;
     try {
-      audio ??= new Audio();
+      audio ??= new AudioContext();
       if (audio.state !== 'running') await audio.resume();
     } catch {
       return false;
     }
     if (request !== generation || audio.state !== 'running') return false;
-    if (current && interval) {
+    if (current && interval && !cues[current]) {
       current = mode;
+      scoreMode = mode;
       return true;
     }
 
     clearInterval(interval);
+    stopCue();
     current = mode;
+    scoreMode = mode;
     queue = [...selectedTracks];
     index = 0;
     startTrack();
@@ -148,9 +174,82 @@ window.quizMusic = (() => {
     return true;
   }
 
+  async function playCue(mode) {
+    if (!selectedCues.includes(mode)) {
+      if (mode === 'opening' && selectedCues.includes('topics')) return playCue('topics');
+      return resumeScore();
+    }
+    if (typeof window.Audio !== 'function') return resumeScore();
+    const request = ++generation;
+    clearInterval(interval);
+    fadeOut();
+    stopCue();
+    current = mode;
+    report(cues[mode].title);
+    try {
+      cueAudio = new window.Audio(cues[mode].src);
+      cueAudio.volume = 0.48;
+      cueAudio.onended = () => {
+        if (request !== generation) return;
+        current = undefined;
+        cueAudio = undefined;
+        if (cues[mode].next && selectedCues.includes(cues[mode].next)) playCue(cues[mode].next);
+        else resumeScore();
+      };
+      cueAudio.onerror = () => {
+        if (request !== generation) return;
+        current = undefined;
+        cueAudio = undefined;
+        resumeScore();
+      };
+      await cueAudio.play();
+      return true;
+    } catch {
+      stopCue();
+      current = undefined;
+      return resumeScore();
+    }
+  }
+
+  async function resumeScore() {
+    if (!selectedTracks.length) {
+      stop();
+      return false;
+    }
+    const request = ++generation;
+    try {
+      audio ??= new AudioContext();
+      if (audio.state !== 'running') await audio.resume();
+    } catch {
+      return false;
+    }
+    if (request !== generation || audio.state !== 'running') return false;
+    stopCue();
+    current = scoreMode;
+    if (!queue.length || !queue.includes(queue[index])) {
+      queue = [...selectedTracks];
+      index = 0;
+    }
+    clearInterval(interval);
+    startTrack();
+    interval = setInterval(schedule, 100);
+    return true;
+  }
+
   function setPlaylist(ids) {
     const nextQueue = trackIds.filter(id => Array.isArray(ids) && ids.includes(id));
+    selectedCues = cueIds.filter(id => Array.isArray(ids) && ids.includes(id));
     selectedTracks = nextQueue;
+    if (!nextQueue.length && !selectedCues.length) {
+      stop();
+      queue = [];
+      return;
+    }
+    if (cues[current]) {
+      queue = [...nextQueue];
+      if (!selectedCues.includes(current)) resumeScore();
+      return;
+    }
     if (!nextQueue.length) {
       stop();
       queue = [];
@@ -172,10 +271,21 @@ window.quizMusic = (() => {
   }
 
   function skip() {
-    if (!current || !queue.length) return;
+    if (!current) return;
+    if (cues[current]) {
+      const mode = current;
+      generation++;
+      stopCue();
+      current = undefined;
+      if (cues[mode].next && selectedCues.includes(cues[mode].next)) playCue(cues[mode].next);
+      else resumeScore();
+      return;
+    }
+    if (!queue.length) return;
     index = (index + 1) % queue.length;
     startTrack();
   }
 
   return { play, stop, skip, setPlaylist, catalog, set onChange(listener) { onChange = listener; }, get playing() { return Boolean(current); } };
 })();
+

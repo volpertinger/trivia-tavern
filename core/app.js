@@ -192,7 +192,13 @@ if (!window.quizStage?.isScreen) {
       grid.style.setProperty('--rows', Math.max(...board.map(column => column.cards.length)));
       el('game').querySelectorAll('[data-card]').forEach(button => button.onclick = () => openQuiz(Number(button.dataset.card)));
       el('final').onclick = current.final ? showResults : openFinal;
-      if (bankMode && el('next-round')) el('next-round').onclick = () => { current.roundIndex = (current.roundIndex || 0) + 1; board = rounds[current.roundIndex].topics; save(); render(); };
+      if (bankMode && el('next-round')) el('next-round').onclick = () => {
+        stage.play('round-transition');
+        current.roundIndex = (current.roundIndex || 0) + 1;
+        board = rounds[current.roundIndex].topics;
+        save();
+        render();
+      };
       el('progress').textContent = 'Раунд '+((current.roundIndex || 0)+1)+' из '+rounds.length+' · сыграно '+playedInRound+' из '+activeCards.length;
       publish();
       return;

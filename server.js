@@ -71,11 +71,12 @@ if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(packId)) {
 const pack = '/games/' + packId + '/';
 const packFiles = ['index.html', 'content.js', 'theme.css', 'screen.html', 'player.html'];
 const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/qrcode.js',
+  '/core/assets/music/funky-intro.mp3', '/core/assets/music/quiz-master.mp3', '/core/assets/music/gameshow-brazz.mp3',
   pack + 'theme.css', pack + 'screen.html', pack + 'player.html']);
 const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', '/core/turns.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);
 const imageTypes = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8', ...imageTypes };
+  '.js': 'text/javascript; charset=utf-8', '.mp3': 'audio/mpeg', ...imageTypes };
 const avatarIds = Object.freeze([
   'gnome', 'winter-wizard', 'elf', 'dragon', 'owl', 'innkeeper', 'bard', 'knight', 'cat', 'fox',
   'raven', 'alchemist', 'snowman', 'nutcracker', 'gingerbread', 'star-fairy', 'deer', 'goblin',

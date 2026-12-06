@@ -133,6 +133,16 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
     const bytes = Buffer.from(await response.arrayBuffer());
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
   }
+  for (const asset of [
+    '/core/assets/music/funky-intro.mp3',
+    '/core/assets/music/quiz-master.mp3',
+    '/core/assets/music/gameshow-brazz.mp3'
+  ]) {
+    const response = await fetch(origin + asset);
+    assert.equal(response.status, 200, asset);
+    assert.equal(response.headers.get('content-type'), 'audio/mpeg');
+    assert.ok((await response.arrayBuffer()).byteLength > 1000);
+  }
   const bank = JSON.parse(read('games/polnoch/questions/bank.json'));
   for (const topic of bank.topics) {
     const response = await fetch(origin + '/games/polnoch/' + topic.illustration);
@@ -143,3 +153,4 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
   const missing = await fetch(origin + '/games/polnoch/media/topics/absent.webp');
   assert.equal(missing.status, 404);
 });
+

@@ -9,9 +9,10 @@ const assert = require('node:assert/strict');
 const filename = path.join(__dirname, '../core/music.js');
 const source = readFileSync(filename, 'utf8');
 
-function player({ resume = async () => {} } = {}) {
+function player({ resume = async () => {}, locationProtocol = 'http:' } = {}) {
   const timers = new Set();
   const notes = [];
+  const media = [];
   let audio;
   class AudioContext {
     constructor() {
@@ -40,9 +41,15 @@ function player({ resume = async () => {} } = {}) {
       };
     }
   }
-  const window = { AudioContext };
+  class MediaAudio {
+    constructor(src) { this.src = src; this.volume = 1; this.currentTime = 0; media.push(this); }
+    play() { return Promise.resolve(); }
+    pause() { this.paused = true; }
+  }
+  const window = { AudioContext, Audio: MediaAudio };
   runInNewContext(source, {
     window,
+    location: { protocol: locationProtocol },
     setInterval(callback) {
       timers.add(callback);
       return callback;
@@ -60,14 +67,54 @@ function player({ resume = async () => {} } = {}) {
       for (const tick of timers) tick();
     }
   }
-  return { music, titles, notes, timers, advance };
+  return { music, titles, notes, media, timers, advance };
 }
 
-test('offers ten distinct compositions and defaults to all enabled', () => {
+test('offers the ten game scores and three licensed event cues', () => {
   const { music } = player();
-  assert.equal(music.catalog.length, 10);
-  assert.equal(new Set(music.catalog.map(track => track.id)).size, 10);
-  assert.equal(new Set(music.catalog.map(track => track.title)).size, 10);
+  assert.equal(music.catalog.length, 13);
+  assert.equal(new Set(music.catalog.map(track => track.id)).size, 13);
+  assert.ok(music.catalog.some(track => track.id === 'topics' && track.title === 'Quiz Master'));
+});
+
+test('the opening bumper continues into the topic presentation track', async () => {
+  const { music, titles, media } = player();
+  music.setPlaylist(['opening', 'topics']);
+  assert.equal(await music.play('opening'), true);
+  assert.equal(media[0].src, '/core/assets/music/funky-intro.mp3');
+  media[0].onended();
+  await Promise.resolve();
+  assert.equal(media[1].src, '/core/assets/music/quiz-master.mp3');
+  assert.deepEqual(titles.slice(-2), ['Фанковое вступление', 'Quiz Master']);
+});
+
+test('event cues use local relative paths when the game is opened from disk', async () => {
+  const { music, media } = player({ locationProtocol: 'file:' });
+  assert.equal(await music.play('opening'), true);
+  assert.equal(media[0].src, '../../core/assets/music/funky-intro.mp3');
+});
+
+test('round transition cue resumes the active round score after playback', async () => {
+  const { music, titles, media } = player();
+  music.setPlaylist(['quiz', 'list', 'round-transition']);
+  await music.play('quiz');
+  music.skip();
+  assert.equal(titles.at(-1), 'Танец у очага');
+  assert.equal(await music.play('round-transition'), true);
+  assert.equal(media[0].src, '/core/assets/music/gameshow-brazz.mp3');
+  media[0].onended();
+  await Promise.resolve();
+  assert.equal(titles.at(-1), 'Танец у очага');
+});
+
+test('skipping an event cue cancels it and returns to the round score', async () => {
+  const { music, titles, media } = player();
+  music.setPlaylist(['list', 'round-transition']);
+  await music.play('list');
+  await music.play('round-transition');
+  music.skip();
+  assert.equal(media[0].paused, true);
+  assert.equal(titles.at(-1), 'Танец у очага');
 });
 
 test('only enabled tracks play in sequence and wrap in the enabled list', async () => {
@@ -136,3 +183,4 @@ test('stopping cancels the queue and a pending start', async () => {
   assert.deepEqual(titles, ['Праздник начинается', '']);
   assert.equal(timers.size, 0);
 });
+

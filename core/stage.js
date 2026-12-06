@@ -261,7 +261,12 @@ window.quizStage = (() => {
   let enabledTracks = catalog.map(track => track.id);
   try {
     const savedTracks = JSON.parse(localStorage.getItem(musicKey));
-    if (Array.isArray(savedTracks)) enabledTracks = catalog.filter(track => savedTracks.includes(track.id)).map(track => track.id);
+    if (Array.isArray(savedTracks)) {
+      const eventCues = ['opening', 'topics', 'round-transition'];
+      const hasCueSettings = savedTracks.some(id => eventCues.includes(id));
+      enabledTracks = catalog.filter(track => savedTracks.includes(track.id) ||
+        (!hasCueSettings && eventCues.includes(track.id))).map(track => track.id);
+    }
   } catch {}
   music?.setPlaylist(enabledTracks);
   let appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
@@ -291,9 +296,9 @@ window.quizStage = (() => {
   }
 
   function play(round) {
-    activeRound = round;
+    if (!['intro', 'round-transition'].includes(round)) activeRound = round;
     if (muted || !music) return;
-    music.play(round);
+    music.play(round === 'intro' ? 'opening' : round);
   }
 
   function connect(currentMode) {
