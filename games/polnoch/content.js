@@ -87,6 +87,13 @@ const gameContent = {
   lists,
   finalClue,
   media,
+  appearance: {
+    background: 'winter',
+    backgroundDim: 0.45,
+    backgroundBlur: 0,
+    showTopicCovers: true,
+    showAnswerImages: true
+  },
   scoring: {
     auction: { maxStake: 1500, deductOnMiss: true },
     final: { maxStake: null, deductOnMiss: true }
