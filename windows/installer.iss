@@ -14,7 +14,8 @@ Compression=lzma2
 SolidCompression=yes
 
 [Files]
-Source: "{#StagePath}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StagePath}\*"; DestDir: "{app}"; Excludes: "settings.json"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StagePath}\settings.json"; DestDir: "{app}"; Flags: onlyifdoesntexist
 
 [Icons]
 Name: "{autoprograms}\Trivia Tavern"; Filename: "{app}\TriviaTavern.exe"; WorkingDir: "{app}"

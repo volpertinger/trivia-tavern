@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { readFile } = require('node:fs/promises');
+const { cp, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { test } = require('node:test');
@@ -12,12 +13,12 @@ const { compileFunction } = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 
-async function launch(t, pack, interfaces) {
+async function launch(t, pack, interfaces, directory = root) {
   const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' };
   delete env.TRIVIA_PACK;
   if (pack) env.TRIVIA_PACK = pack;
   const args = interfaces ? ['-e', `require('node:os').networkInterfaces = () => (${JSON.stringify(interfaces)}); require('./server.js')`] :
-    ['server.js'];
+    [path.join(directory, 'server.js')];
   if (interfaces) delete env.TRIVIA_IP;
   const server = spawn(process.execPath, args, { cwd: root, env, stdio: ['pipe', 'pipe', 'inherit'] });
   const closed = once(server, 'close');
@@ -118,7 +119,7 @@ test('two players play a QR room using the demo pack', { timeout: 45_000 }, asyn
   await post('host', { action: 'start' });
 
   const id = 'demo-question';
-  await post('host', { action: 'question', id, eligible: [first.id, second.id], seconds: 20 });
+  await post('host', { action: 'question', id, eligible: [first.id, second.id] });
   let view = await snapshot();
   assert.ok(view.question.deadline > view.now);
   await post('buzz', { id, token: first.token });
@@ -148,7 +149,7 @@ test('two players play a QR room using the demo pack', { timeout: 45_000 }, asyn
   assert.equal(view.question.deadline, null);
 
   const unanswered = 'unanswered-question';
-  await post('host', { action: 'question', id: unanswered, eligible: [first.id, second.id], seconds: 20 });
+  await post('host', { action: 'question', id: unanswered, eligible: [first.id, second.id] });
   view = await snapshot();
   await delay(view.question.deadline - view.now + 50);
   view = await snapshot();
@@ -159,6 +160,54 @@ test('two players play a QR room using the demo pack', { timeout: 45_000 }, asyn
   await post('buzz', { id: unanswered, token: first.token }, 409);
   await post('host', { action: 'skip', id: unanswered });
   assert.equal((await snapshot()).question.closed, true);
+});
+
+async function settingsFixture(t, source) {
+  const directory = await mkdtemp(path.join(tmpdir(), 'trivia-settings-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await cp(path.join(root, 'server.js'), path.join(directory, 'server.js'));
+  await cp(path.join(root, 'games', 'demo'), path.join(directory, 'games', 'demo'), { recursive: true });
+  await writeFile(path.join(directory, 'settings.json'), source);
+  return directory;
+}
+
+test('settings control the room player limits and server timers', { timeout: 10_000 }, async t => {
+  const custom = { minPlayers: 3, maxPlayers: 3, questionSeconds: 65, answerSeconds: 2, finalSeconds: 90 };
+  const directory = await settingsFixture(t, '\uFEFF' + JSON.stringify(custom));
+  const { post, snapshot, request } = await launch(t, 'demo', undefined, directory);
+  const lobby = await snapshot();
+  assert.deepEqual(lobby.settings, { estimateSeconds: 25, listSeconds: 35, ...custom });
+  assert.equal((await request('/settings.json')).status, 404);
+
+  const first = await post('join', { name: 'Анна' });
+  const second = await post('join', { name: 'Борис' });
+  for (const { token } of [first, second]) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' }, 409);
+  const third = await post('join', { name: 'Вера' });
+  await post('join', { name: 'Глеб' }, 409);
+  await post('ready', { token: third.token, ready: true });
+  await post('host', { action: 'start' });
+
+  const id = 'custom-question';
+  // Even a stale host sending its old timer cannot override the room configuration.
+  await post('host', { action: 'question', id, eligible: [first.id, second.id, third.id], seconds: 20 });
+  const question = await snapshot();
+  assert.ok(question.question.deadline - question.now > 64_000);
+  await post('buzz', { id, token: first.token });
+  const answering = await snapshot();
+  const answerTime = answering.question.answerDeadline - answering.now;
+  assert.ok(answerTime > 1_000 && answerTime <= 2_000);
+});
+
+test('invalid settings report the offending limit before startup', { timeout: 10_000 }, async t => {
+  const directory = await settingsFixture(t, '{"minPlayers":4,"maxPlayers":3}');
+  const server = spawn(process.execPath, [path.join(directory, 'server.js')], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+  const closed = once(server, 'close');
+  let error = '';
+  server.stderr.setEncoding('utf8');
+  for await (const chunk of server.stderr) error += chunk;
+  assert.equal((await closed)[0], 1);
+  assert.match(error, /settings\.json.*minPlayers.*maxPlayers/);
 });
 
 for (const pack of ['polnoch', 'demo']) {

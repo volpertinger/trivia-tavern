@@ -144,10 +144,10 @@ window.quizStage = (() => {
       frozen.hidden = true;
       if (question && !scene.answer && !question.closed) {
         const answering = active !== null;
-        const limit = answering ? 10 : 20;
+        const limit = answering ? online.settings.answerSeconds : online.settings.questionSeconds;
         const deadline = answering ? question.answerDeadline : question.deadline;
         const remaining = Math.max(0, Math.ceil((deadline - Date.now() - offset) / 1000));
-        displayed = '0:' + String(remaining).padStart(2, '0');
+        displayed = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
         fraction = remaining / limit;
         if (answering) {
           const name = online.players[active].name;

@@ -37,7 +37,6 @@ internal sealed class Launcher : Form
     private readonly System.Windows.Forms.Timer startup = new System.Windows.Forms.Timer { Interval = 15000 };
     private Process server;
     private Uri hostUrl;
-    private string serverError;
 
     internal Launcher(bool openAutomatically)
     {
@@ -105,7 +104,7 @@ internal sealed class Launcher : Form
         }
         status.Text = "Запускаем сервер…";
         serverButton.Text = "Остановить игру";
-        serverError = null;
+        string serverError = null;
         var info = new ProcessStartInfo(node, "server.js") { WorkingDirectory = folder,
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
             RedirectStandardOutput = true, RedirectStandardError = true,
@@ -120,15 +119,19 @@ internal sealed class Launcher : Form
         };
         process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs args)
         {
-            if (args.Data != null && args.Data.IndexOf("EADDRINUSE", StringComparison.Ordinal) >= 0)
-                OnUi(delegate { if (server == process) serverError = "Порт занят. Закройте другой сервер или укажите PORT."; });
+            if (args.Data == null) return;
+            if (args.Data.StartsWith("settings.json — ", StringComparison.Ordinal))
+                serverError = args.Data;
+            else if (args.Data.IndexOf("EADDRINUSE", StringComparison.Ordinal) >= 0)
+                serverError = "Порт занят. Закройте другой сервер или укажите PORT.";
         };
         process.Exited += delegate
         {
             OnUi(delegate
             {
-                if (server == process)
-                    StopServer(serverError ?? "Сервер завершился. Попробуйте запустить игру ещё раз.");
+                if (server != process) return;
+                process.WaitForExit();
+                StopServer(serverError ?? "Сервер завершился. Попробуйте запустить игру ещё раз.");
             });
         };
         try
