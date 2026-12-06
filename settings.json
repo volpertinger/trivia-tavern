@@ -1,0 +1,9 @@
+{
+  "minPlayers": 2,
+  "maxPlayers": 12,
+  "questionSeconds": 20,
+  "answerSeconds": 10,
+  "estimateSeconds": 25,
+  "listSeconds": 35,
+  "finalSeconds": 30
+}

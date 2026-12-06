@@ -13,6 +13,8 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 @media(max-width:560px){.board,.column{gap:.28rem}.category{font-size:.72rem}.player{padding:.35rem}.tile{border-radius:.35rem}header{margin-bottom:1rem}.footer button{padding:.45rem}.column{grid-template-rows:3.2rem repeat(var(--rows),1fr)}}
 @media(prefers-reduced-motion:no-preference){button{transition:background .12s,border-color .12s}}
 
+.host-answer > * + * { margin-top: .45rem; }
+.host-answer-photo { display: block; max-width: 100%; max-height: 10rem; border-radius: .55rem; }
 #answer > * + * { margin-top: .85rem; }
 #answer fieldset { border: 1px solid var(--line); border-radius: .55rem; }
 #answer fieldset label { padding: .4rem; }
@@ -46,7 +48,7 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 }
 .stage { max-width: 1700px; min-height: 100svh; margin: auto; padding: clamp(1rem, 3vw, 3.25rem);
   display: grid; grid-template-rows: auto 1fr auto; gap: clamp(.8rem, 2.4vh, 2.4rem); }
-.stage-header { display: grid; grid-template-columns: 1fr auto auto; align-items: center; margin: 0; }
+.stage-header { display: grid; grid-template-columns: 1fr repeat(3, auto); align-items: center; margin: 0; }
 .stage-header h1 { font-size: clamp(2.35rem, 5vw, 5rem); }
 .stage-header p { color: var(--gold); font-weight: 720; font-size: clamp(.9rem, 1.8vw, 1.35rem); }
 .stage-header button { font-size: .85rem; }
@@ -90,6 +92,8 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 .controller-main .panel > * { margin: 0; }
 .controller-main input { width: 100%; padding: .8rem; border: 1px solid var(--line); border-radius: .55rem; }
 .controller-main button { min-height: 3.5rem; }
+.controller-reconnect { display: grid; gap: .8rem; margin-top: .8rem; }
+.controller-main summary { cursor: pointer; }
 .controller-main #buzz { min-height: 7rem; font-size: 1.45rem; touch-action: manipulation; }
 @media (max-width: 620px) {
   .clue.with-photo, .stage-lobby { grid-template-columns: 1fr; }
@@ -107,6 +111,7 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 .stage .category { grid-template-rows: auto 1fr; }
 .stage .category:not(:has(.topic-cover)) { grid-template-rows: 1fr; }
 .stage-header, .stage-main > .stage-notice { text-shadow: 0 2px 6px #000; }
+
 
 .intro-slide {
   position: relative;

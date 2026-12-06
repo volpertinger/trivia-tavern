@@ -55,6 +55,9 @@ window.quizStage = (() => {
     let previous;
     let online;
     let offset = 0;
+    let joinPanel;
+    let joinToggle;
+    let showingJoin = false;
     applyAppearance();
     if (document.fullscreenEnabled) {
       fullscreen.hidden = false;
@@ -76,10 +79,8 @@ window.quizStage = (() => {
       new QRCode(qr, { text: url, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
     }
 
-    function lobby() {
-      previous = undefined;
-      applyAppearance(online.display?.appearance);
-      if (!el('stage-ready')) {
+    function renderJoin() {
+      if (!joinPanel.firstElementChild) {
         const addresses = online.joinAddresses;
         const chooser = addresses.length > 1
           ? '<label>Сетевой адаптер <select id="join-adapter">' + addresses.map(({ name, url }) =>
@@ -91,7 +92,7 @@ window.quizStage = (() => {
             '<p id="join-url" class="join-url"></p>' + chooser
           : '<p>Подключите компьютер к локальной сети и запустите игру заново.</p>';
         const qr = addresses.length ? '<div id="join-qr" aria-label="QR-код для входа"></div>' : '';
-        main.innerHTML = '<div class="stage-lobby"><div><h2>Присоединяйтесь к игре</h2>' +
+        joinPanel.innerHTML = '<div class="stage-lobby"><div><h2 id="join-title">Присоединяйтесь к игре</h2>' +
           instructions + '<p id="stage-ready"></p></div>' + qr + '</div>';
         if (addresses.length) {
           const select = el('join-adapter');
@@ -99,8 +100,24 @@ window.quizStage = (() => {
           showJoinQr(online.joinUrl);
         }
       }
+      const inGame = online.started;
+      const title = el('join-title');
+      title.textContent = inGame ? 'Переподключение к игре' : 'Присоединяйтесь к игре';
+      const ready = el('stage-ready');
+      ready.textContent = inGame ? 'Откройте QR-код в том же браузере или введите свой код переподключения.' :
+        'Готовы ' + online.players.filter(player => player.ready).length + ' из ' + online.players.length;
+      const previewing = Boolean(online.display?.intro);
+      joinPanel.hidden = previewing || (inGame && !showingJoin);
+      main.hidden = !joinPanel.hidden;
+      joinToggle.hidden = previewing || !inGame || !online.joinAddresses.length;
+      joinToggle.textContent = showingJoin ? 'Скрыть QR-код' : 'Показать QR-код';
+      joinToggle.setAttribute('aria-expanded', String(showingJoin));
+    }
+
+    function lobby() {
+      previous = undefined;
+      applyAppearance(online.display?.appearance);
       el('stage-round').textContent = 'Сбор игроков';
-      el('stage-ready').textContent = 'Готовы ' + online.players.filter(player => player.ready).length + ' из ' + online.players.length;
       el('stage-scores').innerHTML = online.players.map(player =>
         '<div class="stage-score' + (player.ready ? ' choosing' : '') + '"><span>' + escape(player.name) +
         '</span><strong>' + (player.ready ? '✓' : '…') + '</strong></div>').join('');
@@ -134,14 +151,13 @@ window.quizStage = (() => {
             escape(score) + '</strong></div>';
         }).join('');
         if (scene) {
-          const image = scene.answer && appearance.showAnswerImages && scene.answerImage ? scene.answerImage : scene.image;
+          const image = scene.image;
           const photo = image ? '<img class="clue-photo" src="' + escape(image.src) +
             '" alt="' + escape(image.alt) + '">' : '';
           main.innerHTML = '<div class="stage-clue"><div class="stage-meta"><h2>' + escape(scene.label) +
             '</h2><div class="stage-clocks"><span class="stage-frozen" hidden></span><strong class="timer" role="timer" hidden></strong></div></div><div class="clue' + (photo ? ' with-photo' : '') +
             '"><div class="question">' + escape(scene.question) + '</div>' + photo + '</div>' +
-            '<p class="stage-notice" role="status"></p>' +
-            (scene.answer ? '<div class="answer">' + escape(scene.answer) + '</div>' : '') + '</div>';
+            '<p class="stage-notice" role="status"></p></div>';
         } else if (board && !finished) {
           main.innerHTML = '<p class="stage-notice">' + (scores[chooser]
             ? 'Тему выбирает ' + escape(scores[chooser][0])
@@ -164,12 +180,12 @@ window.quizStage = (() => {
       let notice = scene.notice;
       const frozen = main.querySelector('.stage-frozen');
       frozen.hidden = true;
-      if (question && !scene.answer && !question.closed) {
+      if (question && !question.closed) {
         const answering = active !== null;
-        const limit = answering ? 10 : 20;
+        const limit = answering ? online.settings.answerSeconds : online.settings.questionSeconds;
         const deadline = answering ? question.answerDeadline : question.deadline;
         const remaining = Math.max(0, Math.ceil((deadline - Date.now() - offset) / 1000));
-        displayed = '0:' + String(remaining).padStart(2, '0');
+        displayed = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
         fraction = remaining / limit;
         if (answering) {
           const name = online.players[active].name;
@@ -177,7 +193,7 @@ window.quizStage = (() => {
           frozen.hidden = false;
           frozen.textContent = 'Вопрос на паузе · ' + Math.ceil(question.remaining / 1000) + ' с';
         }
-        else if (!remaining) notice = 'Время вышло';
+        else if (!remaining) notice = 'Время вышло. Ещё можно ответить.';
         else if (online.lastMiss?.question === question.id) notice = online.players[online.lastMiss.id].name + ' · попытка завершена';
       }
       timer.hidden = !displayed;
@@ -189,10 +205,25 @@ window.quizStage = (() => {
     }
 
     if (new URLSearchParams(location.search).has('room')) {
+      joinPanel = document.createElement('section');
+      joinPanel.id = 'stage-join';
+      joinPanel.className = 'stage-main';
+      joinPanel.hidden = true;
+      main.before(joinPanel);
+      joinToggle = document.createElement('button');
+      joinToggle.type = 'button';
+      joinToggle.hidden = true;
+      joinToggle.setAttribute('aria-controls', joinPanel.id);
+      joinToggle.onclick = () => {
+        showingJoin = !showingJoin;
+        renderJoin();
+      };
+      fullscreen.before(joinToggle);
       const events = new EventSource('/api/events');
       events.onmessage = event => {
         online = JSON.parse(event.data);
         offset = online.now - Date.now();
+        renderJoin();
         if (online.display?.intro || online.started) render(online.display);
         else lobby();
       };
@@ -273,7 +304,7 @@ window.quizStage = (() => {
         '<label>Затемнение <output for="background-dim"></output><input id="background-dim" name="backgroundDim" type="range" min="0" max="90" step="5"></label>' +
         '<label>Размытие <output for="background-blur"></output><input id="background-blur" name="backgroundBlur" type="range" min="0" max="20"></label>' +
         '<label><input name="showTopicCovers" type="checkbox"> Обложки на игровом поле</label>' +
-        '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов</label>' +
+        '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов у ведущего</label>' +
         '<div class="row"><button type="button" data-reset>Сбросить</button><button class="primary">Готово</button></div></form>';
       document.body.append(panel);
       const form = panel.querySelector('form');
@@ -330,5 +361,5 @@ window.quizStage = (() => {
     }
   }
 
-  return { connect, play, publish, renderIntro };
+  return { connect, play, publish, renderIntro, get showAnswerImages() { return appearance.showAnswerImages; } };
 })();

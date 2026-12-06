@@ -53,7 +53,7 @@ using System.Reflection;
         /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/out:$launcher" `
         (Join-Path $PSScriptRoot 'Launcher.cs') $assemblyInfo
     if ($LASTEXITCODE -ne 0) { throw "Launcher compilation failed (exit $LASTEXITCODE)." }
-    foreach ($item in @('core', 'games', 'server.js', 'README.md')) {
+    foreach ($item in @('core', 'games', 'server.js', 'settings.json', 'README.md')) {
         Copy-Item -LiteralPath (Join-Path $repository $item) -Destination $stage.FullName -Recurse
     }
 

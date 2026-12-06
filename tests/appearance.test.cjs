@@ -50,7 +50,7 @@ test('every question declares a photo and answer art points to separate files', 
   }
 });
 
-test('audience hides answer art before reveal and honors appearance changes', () => {
+test('audience keeps answers private and honors appearance changes', () => {
   const elements = new Map();
   const element = () => ({ textContent: '', style: { setProperty() {} }, classList: { toggle() {} } });
   const main = element();
@@ -82,9 +82,8 @@ test('audience hides answer art before reveal and honors appearance changes', ()
   assert.match(display(), /assets\/21\.jpg/);
   assert.doesNotMatch(display(), /media\/answers/);
   scene.answer = '0°';
-  assert.match(display(), /media\/answers\/clock\.webp/);
-  view.appearance = { ...defaults, showAnswerImages: false };
   assert.match(display(), /assets\/21\.jpg/);
+  assert.doesNotMatch(display(), /0°|media\/answers/);
   view.scene = undefined;
   view.board = [{ title: 'Логика', cover: { src: 'media/topics/logic.webp' }, prices: [100] }];
   assert.match(display(), /media\/topics\/logic\.webp/);
