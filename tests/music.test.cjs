@@ -97,7 +97,7 @@ test('the opening bumper continues into the topic presentation track', async () 
 test('topic presentation uses only the transition cue and returns to the base playlist', () => {
   assert.match(appSource, /function showIntro\(roundIndex, music = 'round-transition'\)[\s\S]*?stage\.play\(music\)/);
   assert.match(appSource, /function finishIntro\(\)\s*\{\s*intro = undefined;\s*stage\.play\('quiz'\);\s*\}/);
-  assert.match(appSource, /await showRoundIntro\(roundIndex, music\);/);
+  assert.match(appSource, /await showIntro\(roundIndex, music\);/);
   assert.match(appSource, /showRoundIntro\('round-transition'\)/);
 });
 
