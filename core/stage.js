@@ -348,7 +348,8 @@ window.quizStage = (() => {
         '<label>Затемнение <output for="background-dim"></output><input id="background-dim" name="backgroundDim" type="range" min="0" max="90" step="5"></label>' +
         '<label>Размытие <output for="background-blur"></output><input id="background-blur" name="backgroundBlur" type="range" min="0" max="20"></label>' +
         '<label><input name="showTopicCovers" type="checkbox"> Обложки на игровом поле</label>' +
-        '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов у ведущего</label>' +\n        '<label><input name="showAnswersToHost" type="checkbox"> Показывать правильный ответ ведущему</label>' +
+        '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов у ведущего</label>' +
+        '<label><input name="showAnswersToHost" type="checkbox"> Показывать правильный ответ ведущему</label>' +
         (catalog.length ? '<fieldset class="appearance-music"><legend>Музыка в игре</legend>' +
           '<label>Громкость <output for="music-volume"></output><input id="music-volume" name="musicVolume" type="range" min="0" max="100"></label><p>Включённые композиции будут звучать по очереди.</p><div class="music-track-list">' +
           catalog.map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') +
@@ -383,7 +384,8 @@ window.quizStage = (() => {
         form.elements.backgroundDim.value = appearance.backgroundDim * 100;
         form.elements.backgroundBlur.value = appearance.backgroundBlur;
         form.elements.showTopicCovers.checked = appearance.showTopicCovers;
-        form.elements.showAnswerImages.checked = appearance.showAnswerImages;\n        form.elements.showAnswersToHost.checked = appearance.showAnswersToHost;
+        form.elements.showAnswerImages.checked = appearance.showAnswerImages;
+        form.elements.showAnswersToHost.checked = appearance.showAnswersToHost;
         form.querySelectorAll('input[name="musicTrack"]').forEach(input => { input.checked = enabledTracks.includes(input.value); });
       };
       const update = () => {
