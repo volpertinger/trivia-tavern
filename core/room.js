@@ -15,7 +15,7 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...payload, action })
         });
-        if (response.ok) return true;
+        if (response.ok) return action === 'final-review' ? await response.json() : true;
         if (!quiet) note.textContent = response.status === 403 ? 'Откройте ссылку ведущего из терминала.' :
           'Действие уже недоступно. Проверьте состояние игры.';
       } catch {

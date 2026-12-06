@@ -8,6 +8,7 @@
   let identity;
   let busy = false;
   let offset = 0;
+  let lastQuestionId;
   const storageKey = 'polnoch-player';
   const join = el('join');
   const avatars = [
@@ -91,7 +92,6 @@
     const heading = [display?.roundTitle, scene?.label || display?.board?.map(topic => topic.title).join(' · ')]
       .filter(Boolean).join(' — ');
     const gameInfo = el('game-info');
-    if (gameInfo.textContent !== heading) gameInfo.textContent = heading;
     const answer = scene?.answerRevealed === true ? scene.answer : '';
     const answerPanel = el('revealed-answer');
     answerPanel.hidden = !answer;
@@ -113,11 +113,23 @@
     }
     const question = view.question;
     const auction = question?.auction;
+    const final = question?.final;
+    const finalForm = el('final-answer-form');
+    const finalInput = el('final-answer');
     const bidForm = el('bid-form');
     const bidInput = el('bid');
     const bidding = Boolean(auction?.bidding);
-    bidForm.hidden = !bidding;
-    el('buzz').hidden = !view.started || bidding || Boolean(auction) || Boolean(answer);
+    const eligible = question?.eligible.includes(player.id);
+    if (question?.id !== lastQuestionId) {
+      lastQuestionId = question?.id;
+      bidInput.value = '0';
+      finalInput.value = '';
+    }
+    bidForm.hidden = !bidding || !eligible;
+    const finalOpen = final && eligible && !bidding && !question.closed && scene?.questionId === question.id;
+    finalForm.hidden = !finalOpen || final.submitted[player.id];
+    for (const field of finalForm.elements) field.disabled = !finalOpen || !connected || busy;
+    el('buzz').hidden = !question || Boolean(auction) || question.closed || Boolean(answer);
     if (bidding) {
       const submitted = auction.submitted[identity.id];
       const maxStake = auction.maxStakes[identity.id] ?? 0;
@@ -130,9 +142,16 @@
       question.eligible.includes(player.id) && !question.tried.includes(player.id);
     el('buzz').disabled = !canBuzz || !connected || busy;
     let status = 'Ждём вопрос';
-    if (bidding) {
-      status = auction.submitted[identity.id] ? 'Ставка введена. Ждём остальных игроков.' :
-        'Введите ставку от 0 до ' + auction.maxStakes[identity.id] + ' или укажите 0, чтобы пропустить.';
+    if (bidding && eligible) {
+      status = auction.submitted[player.id] ? 'Ставка введена. Ждём остальных игроков.' :
+        'Введите ставку от 0 до ' + auction.maxStakes[player.id] + '.';
+    } else if (final) {
+      if (question.closed) status = 'Ведущий проверяет ответы';
+      else if (final.submitted[player.id]) status = 'Ответ принят. Ждём остальных игроков.';
+      else if (finalOpen) {
+        const seconds = Math.max(0, Math.ceil((question.deadline - now) / 1000));
+        status = seconds ? 'До сигнала: ' + seconds + ' с' : 'Время вышло. Отправьте ответ или нажмите «Пас».';
+      }
     } else if (question) {
       if (question.active === player.id) {
         const remaining = Math.ceil((question.answerDeadline - now) / 1000);
@@ -144,7 +163,10 @@
       else if (question.closed) status = 'Вопрос завершён';
       else status = 'Эта карточка адресована другому игроку';
     }
-    if (!question && view.display?.scene?.question) status = view.display.scene.notice || 'Смотрите на общий экран';
+    const prompt = finalOpen ? heading + ' — ' + scene.question : heading;
+    if (gameInfo.textContent !== prompt) gameInfo.textContent = prompt;
+    if (display?.finished && display.result) status = display.result;
+    else if (!question && scene?.question) status = scene.notice || 'Смотрите на общий экран';
     if (el('status').textContent !== status) el('status').textContent = status;
   }
 
@@ -193,6 +215,14 @@
   };
   el('ready').onclick = () => send('ready', { ready: !view.players[identity.id].ready });
   el('buzz').onclick = () => send('buzz', { id: view.question?.id });
+  const submitFinalAnswer = answer => send('final-answer', { id: view.question?.id, answer },
+    'Ответ не принят. Проверьте состояние финала.');
+  el('final-answer-form').onsubmit = event => {
+    event.preventDefault();
+    const answer = el('final-answer').value.trim();
+    if (answer) submitFinalAnswer(answer);
+  };
+  el('final-pass').onclick = () => submitFinalAnswer('');
   el('bid-form').onsubmit = event => {
     event.preventDefault();
     const stake = Number(el('bid').value);

@@ -534,3 +534,43 @@ test('a host can finish after a miss and publish the answer only after the quest
   await post('host', { action: 'publish', view: { scene } });
   assert.deepEqual((await snapshot()).display.scene, scene);
 });
+
+test('players submit final stakes and answers privately before the host reveals and reviews', { timeout: 10_000 }, async t => {
+  const { post, snapshot, request } = await launch(t, 'demo');
+  const html = await (await request('/')).text();
+  assert.match(html, /id="bid-form"/);
+  assert.match(html, /id="final-answer-form"/);
+  const first = await post('join', { name: 'One' });
+  const second = await post('join', { name: 'Two' });
+  for (const { token } of [first, second]) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' });
+  const id = 'final-question';
+  const payload = (action, extra) => ({ action, id, ...extra });
+  await post('host', payload('question', { final: true, eligible: [first.id, second.id], maxStakes: [500, 500] }));
+  await post('final-answer', { id, token: first.token, answer: 'Early' }, 409);
+  await post('bid', { id, token: first.token, stake: 200 });
+  await post('host', payload('auction-close'), 409);
+  await post('bid', { id, token: second.token, stake: 0 });
+  await post('host', payload('auction-close'));
+  const scene = { questionId: id, question: 'Question', answer: 'Correct answer', answerRevealed: true };
+  await post('host', { action: 'publish', view: { scene } });
+  assert.equal((await snapshot()).display.scene.answer, undefined);
+  assert.equal((await snapshot()).question.auction.stakes, null);
+  await post('buzz', { id, token: second.token }, 409);
+  await post('final-answer', { id: 'old', token: first.token, answer: 'Stale' }, 409);
+  await post('final-answer', { id, token: first.token, answer: 'x'.repeat(501) }, 409);
+  await post('final-answer', { id, token: first.token, answer: '  Private guess  ' });
+  await post('final-answer', { id, token: first.token, answer: 'Duplicate' }, 409);
+  assert.deepEqual((await snapshot()).question.final.submitted, [true, false]);
+  assert.doesNotMatch(JSON.stringify(await snapshot()), /Private guess/);
+  await post('host', payload('final-review'), 409);
+  await post('host', payload('final-reveal'), 409);
+  await post('final-answer', { id, token: second.token, answer: '' });
+  await post('host', payload('final-reveal'));
+  await post('host', { action: 'publish', view: { scene } });
+  assert.deepEqual((await snapshot()).display.scene, scene);
+  assert.deepEqual((await post('host', payload('final-review'))).entries,
+    [{ answer: 'Private guess', stake: 200 }, { answer: '', stake: 0 }]);
+  assert.doesNotMatch(JSON.stringify(await snapshot()), /Private guess/);
+  await post('final-answer', { id, token: second.token, answer: 'Too late' }, 409);
+});

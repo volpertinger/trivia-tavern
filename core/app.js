@@ -157,6 +157,7 @@ if (!window.quizStage?.isScreen) {
     const active = effectiveRound(rounds[current.roundIndex || 0]);
     stage.publish({
       title: packTitle, scene, intro, chooser: current.chooser, finished: current.final,
+      result: current.final ? resultText(current.scores) : undefined,
       scores: current.scores.map((score, index) => [name(index), score]),
       roundTitle: active?.title,
       roundNumber: (current.roundIndex || 0) + 1,
@@ -170,9 +171,9 @@ if (!window.quizStage?.isScreen) {
     }, hostAnswer ?? null);
   }
 
-  function present(label, question, image, notice = '', answer = null) {
+  function present(label, question, image, notice = '', answer = null, questionId) {
     hostAnswer = answer;
-    scene = { label, question, image, notice };
+    scene = { label, question, image, notice, questionId };
     publish();
   }
 
@@ -403,17 +404,6 @@ if (!window.quizStage?.isScreen) {
     };
     timerId = setInterval(tick, 100);
     tick();
-  }
-
-  function openJudgments() {
-    stopTimer();
-    el('reveal').hidden = true;
-    el('clock').hidden = true;
-    el('answer').hidden = false;
-    revealAnswer();
-    scene.clock = undefined;
-    scene.ratio = undefined;
-    publish();
   }
 
   function timerMarkup() {
@@ -707,142 +697,169 @@ if (!window.quizStage?.isScreen) {
       '</section>';
   }
 
-  function collectStakes(label, prompt, rules, onSubmit) {
-    const maxima = game().scores.map(score => Math.min(Math.max(score, 0), rules.maxStake ?? Infinity));
-    const consequence = rules.deductOnMiss
-      ? 'За ошибку или пропуск ставка списывается.'
-      : 'За ошибку или пропуск начисляется 0.';
-    open(heading(label) + '<p>' + prompt + '</p><p>' + consequence + '</p><form id="stakes" class="stake">' +
-      maxima.map((max, index) => '<label>' + player(index) + ' (0–' + max + ') <input aria-label="Ставка игрока ' +
-        (index + 1) + '" name="stake' + index + '" type="number" required value="0" min="0" max="' + max + '" step="1"></label>').join('') +
-      '<p id="stake-note" role="status"></p><div class="row"><button class="primary">Открыть вопрос</button>' +
-      '<button id="close" type="button">Назад</button></div></form>');
+  function collectStakes(label, rules, onReady, isFinal = false) {
+    if (!room) {
+      open(heading(escapeText(label)) +
+        '<p>Запустите сетевую игру и попросите игроков подключиться по QR-коду.</p>' +
+        '<button id="close">К игровому полю</button>');
+      el('close').onclick = close;
+      return;
+    }
+
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const eligible = playerIndices();
+    const maxStakes = game().scores.map(score => Math.min(Math.max(score, 0), rules.maxStake ?? Infinity));
+    open(heading(escapeText(label)) +
+      '<p>Игроки вводят ставки на своих устройствах. ' +
+      (isFinal ? 'Можно поставить 0 и ответить.' : 'Ставка 0 пропускает аукцион.') + '</p>' +
+      '<ul id="bid-readiness" aria-live="polite"></ul>' +
+      '<div class="row"><button id="open-bid-question" class="primary" disabled>Открыть вопрос</button>' +
+      '<button id="close">Назад</button></div>');
+    present(label, 'Сделайте ставку на своём устройстве', null, 'Ожидаем ставки');
+    const biddingScene = scene;
+    const button = el('open-bid-question');
+    const readiness = el('bid-readiness');
+    let pending = false;
+
+    stopWatchingQuestion = room.subscribe(view => {
+      const shared = view.question;
+      if (scene !== biddingScene || shared?.id !== id) return;
+      if (!shared.auction.bidding) {
+        stopWatchingQuestion();
+        stopWatchingQuestion = undefined;
+        onReady(shared);
+        return;
+      }
+      const { submitted } = shared.auction;
+      const markup = eligible.map(index => '<li>' + player(index) + ': ' +
+        (submitted[index] ? 'ставка готова' : 'ожидаем ставку') + '</li>').join('');
+      if (readiness.innerHTML !== markup) readiness.innerHTML = markup;
+      button.disabled = pending || !eligible.every(index => submitted[index]);
+    });
+
     el('close').onclick = close;
-    el('stakes').onsubmit = event => {
-      event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const stakes = maxima.map((_, index) => Number(data.get('stake' + index)));
-      if (stakes.some((stake, index) => !Number.isInteger(stake) || stake < 0 || stake > maxima[index])) return;
-      onSubmit(stakes);
+    button.onclick = async () => {
+      pending = true;
+      button.disabled = true;
+      if (!await room.command('auction-close', { id }) && scene === biddingScene) {
+        pending = false;
+        button.disabled = false;
+      }
     };
+    room.command('question', { id, eligible, auction: true, final: isFinal, maxStakes })
+      .then(opened => { if (!opened && scene === biddingScene) close(); });
   }
 
   function openAuction(card) {
     const label = 'Аукцион · ' + (card.special.topic ?? card.title);
-    if (!room) {
-      collectStakes(escapeText(label), 'Игроки записывают ставки тайно. Ноль означает пас. Отвечает игрок с наибольшей ставкой.', auctionRules, stakes => {
-        if (stakes.every(stake => stake === 0)) {
-          adjudicate(card, label, [], 0);
-          return;
-        }
-        const order = playerIndices().filter(index => stakes[index] > 0)
-          .sort((a, b) => stakes[b] - stakes[a] || a - b);
-        const stake = stakes[order[0]];
-        adjudicate(card, label, order, stake, auctionRules.deductOnMiss ? stake : 0, null, false, stakes);
-      });
-      return;
-    }
-
-    const questionId = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    const maxStakes = game().scores.map(score =>
-      Math.min(Math.max(score, 0), auctionRules.maxStake ?? Infinity));
-    open(heading(escapeText(label)) +
-      '<p>Введите ставку на своём устройстве. Ноль означает пас.</p>' +
-      '<ul id="bid-readiness" aria-live="polite"></ul>' +
-      '<div class="row"><button id="open-auction" class="primary" disabled>Открыть вопрос</button>' +
-      '<button id="close">Назад</button></div>');
-    const activeScene = scene;
-    scene = { label, question: 'Игроки делают ставки на своих устройствах', notice: 'Ведущий ожидает ставки' };
-    publish();
-    let shared;
-    const renderReadiness = question => {
-      if (!question?.auction) return;
-      shared = question;
-      el('bid-readiness').innerHTML = state.names.map((_, index) =>
-        '<li>' + player(index) + ': ' + (question.auction.submitted[index] ? 'ставка введена' : 'ожидаем ставку') +
-        (question.auction.stakes ? ' · ' + question.auction.stakes[index] + ' очков' : '') + '</li>').join('');
-      el('open-auction').disabled = !question.auction.bidding;
-    };
-    const unsubscribe = room.subscribe(view => {
-      if (view.question?.id === questionId) renderReadiness(view.question);
+    collectStakes(label, auctionRules, shared => {
+      const { id, eligible } = shared;
+      const { stakes } = shared.auction;
+      if (eligible.length) {
+        const firstStake = stakes[eligible[0]];
+        adjudicate(card, label, eligible, firstStake,
+          auctionRules.deductOnMiss ? firstStake : 0, id, true, stakes);
+        return;
+      }
+      const image = card.image || media.quiz?.[card.id];
+      open(heading(escapeText(label)) + questionMarkup(card.question, image) + answerMarkup(card.answer, image) +
+        '<p>Никто не сделал положительную ставку.</p>' +
+        '<button id="commit" class="primary">К игровому полю</button>');
+      el('clock').hidden = true;
+      present(label, card.question, image, 'Все пропустили аукцион', card.answer, id);
+      revealAnswer();
+      publish();
+      el('commit').onclick = () => commit(state.names.map(() => 0), card.id);
     });
-    stopWatchingQuestion = unsubscribe;
-    el('close').onclick = close;
-    room.command('question', { id: questionId, eligible: playerIndices(), auction: true, maxStakes })
-      .then(opened => {
-        if (!opened && scene?.label === label && scene.question === 'Игроки делают ставки на своих устройствах') close();
-      });
-
-    el('open-auction').onclick = async () => {
-      if (!shared?.auction?.bidding) return;
-      el('open-auction').disabled = true;
-      if (!await room.command('auction-close', { id: questionId })) {
-        el('open-auction').disabled = false;
-        return;
-      }
-      const finalQuestion = await new Promise(resolve => {
-        const stop = room.subscribe(view => {
-          if (view.question?.id === questionId && !view.question.auction?.bidding) {
-            stop();
-            resolve(view.question);
-          }
-        });
-      });
-      unsubscribe();
-      stopWatchingQuestion = null;
-      const order = finalQuestion.eligible;
-      const stakes = finalQuestion.auction.stakes;
-      if (!order.length) {
-        const image = media.quiz?.[card.id];
-        const deltas = state.names.map(() => 0);
-        scene = { label, question: card.question, image, notice: 'Никто не сделал положительную ставку' };
-        open(heading(escapeText(label)) + questionMarkup(card.question, image) + answerMarkup(card.answer, image) +
-          '<p>Никто не сделал положительную ставку. Право ответа не назначено.</p>' +
-          '<button id="commit" class="primary">К игровому полю</button>');
-        hostAnswer = card.answer;
-        revealAnswer();
-        publish();
-        el('commit').onclick = () => commit(deltas, card.id, false, undefined);
-        return;
-      }
-      const firstStake = stakes[order[0]];
-      adjudicate(card, label, order, firstStake,
-        auctionRules.deductOnMiss ? firstStake : 0, questionId, true, stakes);
-    };
   }
 
   function openFinal() {
     if (!canOpenFinal()) return;
-    const clue = finalForGame;
-    const label = 'Финал · ' + clue[0];
-    collectStakes(escapeText(label), 'Игроки записывают ставки тайно. Соберите их, внесите в поля и откройте вопрос.', finalRules, stakes => {
+    const [topic, question, answer] = finalForGame;
+    const label = 'Финал · ' + topic;
+    collectStakes(label, finalRules, ({ id, deadline }) => {
       stage?.play('final');
-      openStakeQuestion(label, clue[1], clue[2], stakes);
-    });
+      openFinalAnswers(id, deadline, label, question, answer);
+    }, true);
   }
 
-  function openStakeQuestion(label, question, answer, stakes) {
-    open(heading(escapeText(label)) + '<p>Каждый игрок записывает свой ответ до сигнала.</p>' + questionMarkup(question, media.final) +
-      answerMarkup(answer, media.final) + '<button id="reveal">Оценить ответы</button><div id="answer" hidden>' +
-      '<fieldset class="final-judgments"><legend>Оцените ответ каждого игрока</legend>' +
-      playerIndices().map(index => '<div class="row"><strong>' + player(index) + ' (' + stakes[index] + ')</strong>' +
-        '<label><input type="radio" name="final-' + index + '" value="right"> Верно</label>' +
-        '<label><input type="radio" name="final-' + index + '" value="wrong"> Неверно / пас</label></div>').join('') +
-      '</fieldset><button class="primary" id="commit" disabled>Подвести итоги</button></div>');
-    dialog.oncancel = event => event.preventDefault();
-    present(label, question, media.final, 'Запишите ответ', answer);
-    startTimer(settings.finalSeconds);
-    el('reveal').onclick = openJudgments;
-    el('answer').onchange = () => {
-      el('commit').disabled = body.querySelectorAll('input:checked').length !== stakes.length;
+  function openFinalAnswers(id, deadline, label, question, answer) {
+    open(heading(escapeText(label)) + questionMarkup(question, media.final) +
+      '<p>Игроки отправляют ответы со своих устройств.</p>' +
+      '<p id="final-readiness" role="status"></p>' +
+      '<div class="row"><button id="reveal" class="primary" disabled>Открыть верный ответ</button>' +
+      '<button id="cancel-final">Отменить финал</button></div>' +
+      '<section id="final-review" hidden></section>');
+    present(label, question, media.final, 'Отправьте ответ с телефона', answer, id);
+    const finalScene = scene;
+    const reveal = el('reveal');
+    const readiness = el('final-readiness');
+    let pending = false;
+    let revealed = false;
+    let offset = 0;
+    const paintTimer = () => {
+      const seconds = Math.max(0, Math.ceil((deadline - Date.now() - offset) / 1000));
+      el('clock').textContent = clockText(seconds);
     };
-    el('commit').onclick = () => {
-      if (el('commit').disabled) return;
-      const deltas = stakes.map((stake, index) =>
-        body.querySelector('[name="final-' + index + '"]:checked').value === 'right' ? stake : finalRules.deductOnMiss ? -stake : 0);
-      commit(deltas, null, true);
-      showResults();
+    const timer = setInterval(paintTimer, 200);
+    const unsubscribe = room.subscribe(view => {
+      if (scene !== finalScene || view.question?.id !== id) return;
+      offset = view.now - Date.now();
+      paintTimer();
+      const { submitted } = view.question.final;
+      const count = submitted.filter(Boolean).length;
+      const status = 'Ответы: ' + count + ' из ' + submitted.length;
+      if (readiness.textContent !== status) readiness.textContent = status;
+      reveal.disabled = pending || count !== submitted.length;
+    });
+    stopWatchingQuestion = () => { unsubscribe(); clearInterval(timer); };
+
+    el('cancel-final').onclick = close;
+    reveal.onclick = async () => {
+      if (pending) return;
+      pending = true;
+      reveal.disabled = true;
+      if (!revealed) {
+        revealed = await room.command('final-reveal', { id });
+        if (scene !== finalScene) return;
+        if (revealed) {
+          clearInterval(timer);
+          el('clock').hidden = true;
+          revealAnswer();
+          scene.notice = 'Ведущий проверяет ответы';
+          publish();
+        }
+      }
+      const review = revealed && await room.command('final-review', { id });
+      if (scene !== finalScene) return;
+      if (!review) {
+        pending = false;
+        reveal.disabled = false;
+        return;
+      }
+      reveal.hidden = true;
+      const panel = el('final-review');
+      panel.hidden = false;
+      panel.innerHTML = answerMarkup(answer, media.final) +
+        '<fieldset class="final-judgments"><legend>Отметьте правильные ответы</legend>' +
+        review.entries.map(({ answer: submitted, stake }, index) => '<div class="row"><label><input type="checkbox" name="final-' +
+          index + '"' + (submitted ? '' : ' disabled') + '> ' + player(index) + ' (' + stake + ')</label><span>' +
+          (submitted ? escapeText(submitted) : 'Пас') + '</span></div>').join('') +
+        '</fieldset><button class="primary" id="commit">Подвести итоги</button>';
+      el('commit').onclick = () => {
+        el('commit').disabled = true;
+        const deltas = review.entries.map(({ stake }, index) =>
+          panel.querySelector('[name="final-' + index + '"]').checked ? stake : finalRules.deductOnMiss ? -stake : 0);
+        commit(deltas, null, true);
+        showResults();
+      };
     };
+  }
+
+  function resultText(scores) {
+    const best = Math.max(...scores);
+    const leaders = playerIndices().filter(index => scores[index] === best).map(name);
+    return (leaders.length === 1 ? 'Победа — ' : 'Ничья — ') + leaders.join(', ');
   }
 
   function showResults() {
@@ -852,8 +869,7 @@ if (!window.quizStage?.isScreen) {
     const result = leaders.length === 1 ? 'Победа — ' + leaders[0] : 'Ничья — ' + leaders.join(', ');
     open(heading(result) + '<div class="answer">' +
       ranking.map(index => player(index) + ' · ' + scores[index]).join('<br>') + '</div><button id="close">Закрыть</button>');
-    present('Итоги', (leaders.length === 1 ? 'Победа — ' : 'Ничья — ') +
-      ranking.filter(index => scores[index] === scores[ranking[0]]).map(name).join(', '));
+    present('Итоги', resultText(scores));
     el('close').onclick = close;
   }
 

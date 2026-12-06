@@ -144,11 +144,14 @@ function snapshot() {
       id: question.id, eligible: question.eligible, tried: question.tried, active: question.active,
       deadline: question.deadline, remaining: question.remaining,
       answerDeadline: question.answerDeadline, closed: question.closed,
+      final: question.final ? {
+        submitted: players.map(player => question.final.answers.has(player.id))
+      } : null,
       auction: question.auction ? {
         bidding: question.bidding,
         submitted: players.map(player => Object.hasOwn(question.bids, player.id)),
         maxStakes: question.maxStakes,
-        stakes: question.bidding ? null : players.map(player => question.bids[player.id] ?? 0)
+        stakes: question.bidding || question.final ? null : players.map(player => question.bids[player.id] ?? 0)
       } : null
     }
   };
@@ -227,18 +230,27 @@ function command(action, payload) {
       payload.eligible.some(id => !Number.isSafeInteger(id) || !players[id]) ||
       new Set(payload.eligible).size !== payload.eligible.length) return false;
     lastMiss = null;
-    const auction = payload.auction === true;
+    const isFinal = payload.final === true;
+    const auction = isFinal || payload.auction === true;
+    if (isFinal && payload.eligible.length !== players.length) return false;
     const maxStakes = payload.maxStakes;
     if (auction && (!Array.isArray(maxStakes) || maxStakes.length !== players.length ||
       maxStakes.some(value => !Number.isSafeInteger(value) || value < 0))) return false;
     question = {
       id: payload.id, eligible: [...payload.eligible], tried: [], active: null, closed: false,
       remaining: 0, deadline: auction ? null : Date.now() + settings.questionSeconds * 1000,
-      answerDeadline: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null
+      answerDeadline: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null,
+      final: isFinal ? { answers: new Map() } : null
     };
     return true;
   }
   if (action === 'auction-close' && question?.id === payload.id && question.auction && question.bidding) {
+    if (question.final) {
+      if (!question.eligible.every(id => Object.hasOwn(question.bids, id))) return false;
+      question.bidding = false;
+      question.deadline = Date.now() + settings.finalSeconds * 1000;
+      return true;
+    }
     question.eligible = Object.entries(question.bids)
       .filter(([playerId, stake]) => question.eligible.includes(Number(playerId)) && stake > 0)
       .sort(([playerA, stakeA], [playerB, stakeB]) => stakeB - stakeA || Number(playerA) - Number(playerB))
@@ -252,6 +264,12 @@ function command(action, payload) {
       question.closed = true;
       question.deadline = null;
     }
+    return true;
+  }
+  if (action === 'final-reveal' && question?.id === payload.id && question.final && !question.bidding &&
+      !question.closed && question.eligible.every(id => question.final.answers.has(id))) {
+    question.closed = true;
+    question.deadline = null;
     return true;
   }
   if (action === 'clear') {
@@ -332,7 +350,14 @@ function playerAction(action, data) {
     question.bids[player.id] = data.stake;
     return {};
   }
-  if (action !== 'buzz' || !question || question.auction && question.bidding ||
+  if (action === 'final-answer') {
+    if (!question?.final || question.bidding || question.closed || question.id !== data.id ||
+        !question.eligible.includes(player.id) || question.final.answers.has(player.id) ||
+        typeof data.answer !== 'string' || data.answer.length > 500) return null;
+    question.final.answers.set(player.id, data.answer.trim());
+    return {};
+  }
+  if (action !== 'buzz' || !question || question.final || question.auction && question.bidding ||
     question.closed || question.active !== null || question.id !== data.id ||
     !question.eligible.includes(player.id) || question.tried.includes(player.id)) return null;
   const now = Date.now();
@@ -383,6 +408,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && route.startsWith('/api/')) {
       if (route === '/api/host' && !authorized(req)) return json(res, 403, {});
       const data = await body(req);
+      if (route === '/api/host' && data.action === 'final-review') {
+        if (question?.id !== data.id || !question.final || !question.closed) return json(res, 409, {});
+        return json(res, 200, {
+          entries: players.map(({ id }) => ({ answer: question.final.answers.get(id), stake: question.bids[id] }))
+        });
+      }
       const result = route === '/api/host' ? (command(data.action, data) ? {} : null) :
         playerAction(route.slice('/api/'.length), data);
       if (!result) return json(res, 409, {});

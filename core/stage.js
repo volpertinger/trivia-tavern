@@ -145,7 +145,7 @@ window.quizStage = (() => {
       const question = scene?.questionId && online?.question?.id === scene.questionId ? online.question : null;
       const active = question?.active;
       const profiles = online?.players || [];
-      const key = JSON.stringify([scene && clue, scores, board, finished, progress, chooser, profiles, active, question?.tried, appearance]);
+      const key = JSON.stringify([scene && clue, scores, board, finished, progress, chooser, view.result, profiles, active, question?.tried, appearance]);
       if (key !== previous) {
         previous = key;
         el('stage-round').textContent = view.roundTitle || 'Викторина';
@@ -181,7 +181,7 @@ window.quizStage = (() => {
           grid.style.setProperty('--rows', Math.max(...board.map(column => column.prices.length)));
         } else {
           main.innerHTML = '<div class="stage-idle"><h2>' + (finished ? 'Викторина завершена' : 'Викторина') +
-            '</h2><p>' + escape(progress) + '</p></div>';
+            '</h2><p>' + escape(view.result || progress) + '</p></div>';
         }
       }
       const timer = main.querySelector('.timer');
@@ -193,7 +193,8 @@ window.quizStage = (() => {
       frozen.hidden = true;
       if (question && !question.closed) {
         const answering = active !== null;
-        const limit = answering ? online.settings.answerSeconds : online.settings.questionSeconds;
+        const limit = question.final ? online.settings.finalSeconds :
+          answering ? online.settings.answerSeconds : online.settings.questionSeconds;
         const deadline = answering ? question.answerDeadline : question.deadline;
         const remaining = Math.max(0, Math.ceil((deadline - Date.now() - offset) / 1000));
         displayed = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
