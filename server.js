@@ -196,10 +196,12 @@ async function body(req) {
 const playerIdentity = ({ token, id }) => ({ token, id, roomId });
 
 function playerAction(action, data) {
-  if (action === 'join') {
+  if (action === 'join' || action === 'reconnect') {
     const name = typeof data.name === 'string' ? data.name.trim().replace(/\s+/g, ' ') : '';
-    if (started || !name || name.length > 28 || players.length >= settings.maxPlayers ||
-      players.some(player => player.name.toLowerCase() === name.toLowerCase())) return null;
+    if (!name || name.length > 28) return null;
+    const existing = players.find(player => player.name.toLowerCase() === name.toLowerCase());
+    if (existing) return playerIdentity(existing);
+    if (action === 'reconnect' || started || players.length >= settings.maxPlayers) return null;
     const player = { id: players.length, name, token: randomUUID(), ready: false };
     players.push(player);
     return playerIdentity(player);
