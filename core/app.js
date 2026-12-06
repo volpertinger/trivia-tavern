@@ -49,6 +49,7 @@ if (!window.quizStage?.isScreen) {
     for (const round of rounds) {
       round.topics = round.topics.map(topic => ({
         ...topic,
+        title: topic.name,
         cover: { src: topic.illustration, alt: topic.name },
         cards: topic.questions.map(question => {
           const card = { ...question, id: id++, questionId: question.id, title: topic.name, price: question.value };
@@ -103,6 +104,17 @@ if (!window.quizStage?.isScreen) {
   let countdown;
   let scene;
   let hostAnswer;
+  let profiles = [];
+  const answerPreference = '<label><input type="checkbox" name="hideHostAnswer"> Скрывать верный ответ на экране ведущего</label>';
+
+  function saveAnswerPreference(checkbox) {
+    stage?.setHostAnswerVisibility(!checkbox.checked);
+  }
+
+  function revealAnswer(answer = hostAnswer) {
+    scene.answerRevealed = true;
+    scene.answer = answer;
+  }
   let intro;
   let stopWatchingQuestion;
   const stage = window.quizStage;
@@ -164,9 +176,32 @@ if (!window.quizStage?.isScreen) {
     publish();
   }
 
+  function avatarMarkup(profile) {
+    if (!profile) return '';
+    return '<img class="profile-avatar score-avatar" src="/core/assets/avatars/' +
+      escapeText(profile.avatarId) + '.svg" style="--profile-color:' + escapeText(profile.color) + '" alt="">';
+  }
+
+  function canOpenFinal() {
+    const current = game();
+    const played = new Set(current.played);
+    return !current.final && cards.length > 0 && cards.every(card => played.has(card.id));
+  }
+
+  async function changeRound(direction) {
+    const current = game();
+    const index = (current.roundIndex || 0) + direction;
+    if (!bankMode || !rounds[index]) return;
+    current.roundIndex = index;
+    save();
+    render();
+    await showRoundIntro('round-transition');
+    render();
+  }
+
   function render() {
     const current = game();
-    el('scores').innerHTML = current.scores.map((score,index) => '<div class="player'+(index === current.chooser && !current.final ? ' choosing' : '')+'"><input aria-label="Имя игрока '+(index+1)+'" maxlength="28" value="'+escapeText(state.names[index])+'"><output>'+score+'</output></div>').join('');
+    el('scores').innerHTML = current.scores.map((score,index) => '<div class="player'+(index === current.chooser && !current.final ? ' choosing' : '')+'">' + avatarMarkup(profiles[index]) + '<input aria-label="Имя игрока '+(index+1)+'" maxlength="28" value="'+escapeText(state.names[index])+'"><output>'+score+'</output></div>').join('');
     el('scores').querySelectorAll('input').forEach((input,index) => input.oninput = () => { state.names[index] = input.value; save(); publish(); });
     if (room) el('scores').querySelectorAll('input').forEach(input => { input.readOnly = true; });
     el('undo').disabled = !current.history.length;
@@ -175,6 +210,14 @@ if (!window.quizStage?.isScreen) {
     const activeRound = bankMode ? effectiveRound(rounds[current.roundIndex || 0]) : null;
     const activeCards = bankMode ? activeRound?.topics.flatMap(topic => topic.cards) || [] : cards;
     const playedInRound = activeCards.filter(card => current.played.includes(card.id)).length;
+    const roundIndex = current.roundIndex || 0;
+    for (const [id, direction] of [['prev-round', -1], ['next-round', 1]]) {
+      const button = el(id);
+      if (!button) continue;
+      button.hidden = !bankMode || rounds.length < 2;
+      button.disabled = !rounds[roundIndex + direction];
+      button.onclick = () => changeRound(direction);
+    }
     el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
       '<div class="column"><div class="category">' +
       (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="' + escapeText(cover.alt || '') + '">' : '') +
@@ -183,23 +226,15 @@ if (!window.quizStage?.isScreen) {
         return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>'+(used?'✓':price)+'</button>';
       }).join('')+'</div>'
     ).join('') + '</div><div class="footer"><p class="turn" id="turn"></p>' +
-      (bankMode && playedInRound === 25 && (current.roundIndex || 0) < rounds.length - 1 ? '<button id="next-round">Следующий раунд</button>' : '') +
-      '<button class="primary" id="final">'+(current.final?'Итоги':'Финал со ставками')+'</button></div>';
+      (current.final || canOpenFinal() ? '<button class="primary" id="final">' +
+        (current.final ? 'Итоги' : 'Финал со ставками') + '</button>' : '') + '</div>';
     el('turn').textContent = current.final ? 'Викторина завершена' : Number.isInteger(current.chooser)
       ? 'Тему выбирает ' + name(current.chooser) : 'Выберите тему и стоимость вопроса';
     const grid = el('game').querySelector('.board');
     grid.style.setProperty('--columns', board.length);
     grid.style.setProperty('--rows', Math.max(...board.map(column => column.cards.length)));
     el('game').querySelectorAll('[data-card]').forEach(button => button.onclick = () => openQuiz(Number(button.dataset.card)));
-    el('final').onclick = current.final ? showResults : openFinal;
-    if (bankMode && el('next-round')) el('next-round').onclick = async event => {
-      event.currentTarget.disabled = true;
-      current.roundIndex = (current.roundIndex || 0) + 1;
-      board = rounds[current.roundIndex].topics;
-      save();
-      await showRoundIntro('round-transition');
-      render();
-    };
+    if (el('final')) el('final').onclick = current.final ? showResults : openFinal;
     el('progress').textContent = 'Раунд '+((current.roundIndex || 0)+1)+' из '+rounds.length+' · сыграно '+playedInRound+' из '+activeCards.length;
     publish();
   }
@@ -214,7 +249,8 @@ if (!window.quizStage?.isScreen) {
     open(heading('Настройки игры') + '<p>Значения действуют для этой игры. При следующем запуске загрузятся настройки из settings.json.</p>' +
       '<form id="game-settings" class="stake">' + fields.map(([key, label, min, max]) =>
         '<label>' + label + '<input name="' + key + '" type="number" required min="' + min + '" max="' + max + '" value="' + Number(settings[key]) + '"></label>'
-      ).join('') + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить</button></div><p id="settings-error" role="alert"></p></form>');
+      ).join('') + answerPreference + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить</button></div><p id="settings-error" role="alert"></p></form>');
+    el('game-settings').elements.hideHostAnswer.checked = stage?.showAnswersToHost === false;
     el('cancel-settings').onclick = close;
     el('game-settings').onsubmit = async event => {
       event.preventDefault();
@@ -225,7 +261,10 @@ if (!window.quizStage?.isScreen) {
         return;
       }
       el('save-settings').disabled = true;
-      if (await room.command('settings', { settings: next })) close();
+      if (await room.command('settings', { settings: next })) {
+        saveAnswerPreference(event.target.elements.hideHostAnswer);
+        close();
+      }
       else {
         el('save-settings').disabled = false;
         el('settings-error').textContent = 'Настройки не сохранены. Проверьте значения и состояние игры.';
@@ -238,12 +277,15 @@ if (!window.quizStage?.isScreen) {
       '<option value="' + escapeText(set.id) + '">' + escapeText(set.name) + '</option>').join('');
     open(heading('Настройка игры') +
       '<p>Выберите сценарий и число раундов. Финал добавляется всегда.</p>' +
+      (room ? '' : answerPreference) +
       '<label>Набор вопросов <select id="question-set">' + options + '</select></label>' +
       '<label>Число раундов <select id="round-count">' + [1,2,3,4,5].map(n => '<option value="' + n + '">' + n + '</option>').join('') + '</select></label>' +
       '<label><input id="prefer-unasked" type="checkbox"> Сначала вопросы и темы, которые ещё не задавались</label>' +
       '<label>Фон всех раундов <select id="round-background"><option value="">Фон по умолчанию для каждого раунда</option>' +
       Object.entries(window.TriviaQuestionBank.DEFAULT_BACKGROUNDS).map(([id,label]) => '<option value="' + id + '">' + escapeText(label) + '</option>').join('') +
       '</select></label><div class="row"><button id="apply-setup" class="primary">Начать игру</button></div>');
+    const answerCheckbox = body.querySelector('[name="hideHostAnswer"]');
+    if (answerCheckbox) answerCheckbox.checked = stage?.showAnswersToHost === false;
     el('question-set').value = questionSetup?.setId || 'polnoch-complete';
     el('round-count').value = String(questionSetup?.roundCount || 5);
     el('prefer-unasked').checked = Boolean(questionSetup?.preferUnasked);
@@ -254,6 +296,7 @@ if (!window.quizStage?.isScreen) {
       const prefer = el('prefer-unasked').checked;
       const backgroundOverride = el('round-background').value || null;
       applyQuestionSetup(setId, count, prefer, backgroundOverride);
+      if (answerCheckbox) saveAnswerPreference(answerCheckbox);
       close();
       render();
     };
@@ -367,6 +410,7 @@ if (!window.quizStage?.isScreen) {
     el('reveal').hidden = true;
     el('clock').hidden = true;
     el('answer').hidden = false;
+    revealAnswer();
     scene.clock = undefined;
     scene.ratio = undefined;
     publish();
@@ -473,11 +517,12 @@ if (!window.quizStage?.isScreen) {
       eligible.map(index => '<button data-respond="' + index + '">' + player(index) + '</button>').join('') +
       '</div><div class="row" id="judgment" hidden><button id="correct" class="primary">Верно</button>' +
       '<button id="incorrect">Неверно</button></div></div>' +
-      '<div class="row"><button id="no-answer" hidden>На вопрос не ответили</button><button id="leave-question">Назад</button></div>' +
+      '<div class="row"><button id="no-answer" hidden>На вопрос не ответили</button><button id="finish-after-miss" hidden>Завершить вопрос</button><button id="leave-question">Назад</button></div>' +
       '<button id="commit" class="primary" hidden>К игровому полю</button>');
     present(label, card.question, image, '', card.answer);
     const activeScene = scene;
     const noAnswer = el('no-answer');
+    const finishAfterMiss = el('finish-after-miss');
     const questionId = room ? (sharedQuestionId ?? Date.now().toString(36) + Math.random().toString(36).slice(2)) : undefined;
     scene.questionId = questionId;
     const responders = [...body.querySelectorAll('[data-respond]')];
@@ -493,10 +538,14 @@ if (!window.quizStage?.isScreen) {
         button.classList.toggle('missed', attempted.has(index));
       }
       el('judgment').hidden = selected === null;
-      noAnswer.hidden = !mainExpired || selected !== null;
+      noAnswer.hidden = !mainExpired || selected !== null || attempted.size > 0;
+      finishAfterMiss.hidden = attempted.size === 0 || (selected !== null && !stakeAmounts);
     }
     function finish() {
+      if (done) return;
       done = true;
+      revealAnswer(card.answer);
+      finishAfterMiss.hidden = true;
       try { questionHistory.record(card.questionId || String(card.id), Number.isInteger(winner) ? 'correct' : 'unanswered'); } catch {}
       el('responders').hidden = true;
       el('judgment').hidden = true;
@@ -572,6 +621,17 @@ if (!window.quizStage?.isScreen) {
       status('Без верного ответа');
       finish();
     };
+    finishAfterMiss.onclick = async () => {
+      if (done || !attempted.size || finishAfterMiss.disabled) return;
+      finishAfterMiss.disabled = true;
+      if (room && !await room.command('finish-after-miss', { id: questionId })) {
+        finishAfterMiss.disabled = false;
+        return;
+      }
+      if (scene !== activeScene || done) return;
+      status('Вопрос завершён без верного ответа');
+      finish();
+    };
     el('leave-question').onclick = close;
     el('commit').onclick = () => commit(deltas, card.id, false, winner);
     status(eligible.length === 1 ? 'Право ответа у ' + name(eligible[0]) : 'Кто готов ответить?');
@@ -602,7 +662,7 @@ if (!window.quizStage?.isScreen) {
       const left = Math.max(0, Math.ceil((takingTurn ? shared.remaining : shared.deadline - now) / 1000));
       paint(mainClock, left, settings.questionSeconds);
       mainExpired = !shared.closed && !left;
-      noAnswer.hidden = !mainExpired || takingTurn;
+      noAnswer.hidden = !mainExpired || takingTurn || attempted.size > 0;
       const expiredNotice = 'Время вышло. Ещё можно ответить.';
       if (!takingTurn && mainExpired && el('who-answers').textContent !== expiredNotice) status(expiredNotice);
       responseClock.hidden = !takingTurn;
@@ -740,6 +800,7 @@ if (!window.quizStage?.isScreen) {
           '<p>Никто не сделал положительную ставку. Право ответа не назначено.</p>' +
           '<button id="commit" class="primary">К игровому полю</button>');
         hostAnswer = card.answer;
+        revealAnswer();
         publish();
         el('commit').onclick = () => commit(deltas, card.id, false, undefined);
         return;
@@ -751,16 +812,17 @@ if (!window.quizStage?.isScreen) {
   }
 
   function openFinal() {
+    if (!canOpenFinal()) return;
     const clue = finalForGame;
-    const label = 'Финал · ' + escapeText(clue[0]);
-    collectStakes(label, 'Игроки записывают ставки тайно. Соберите их, внесите в поля и откройте вопрос.', finalRules, stakes => {
+    const label = 'Финал · ' + clue[0];
+    collectStakes(escapeText(label), 'Игроки записывают ставки тайно. Соберите их, внесите в поля и откройте вопрос.', finalRules, stakes => {
       stage?.play('final');
       openStakeQuestion(label, clue[1], clue[2], stakes);
     });
   }
 
   function openStakeQuestion(label, question, answer, stakes) {
-    open(heading(label) + '<p>Каждый игрок записывает свой ответ до сигнала.</p>' + questionMarkup(question, media.final) +
+    open(heading(escapeText(label)) + '<p>Каждый игрок записывает свой ответ до сигнала.</p>' + questionMarkup(question, media.final) +
       answerMarkup(answer, media.final) + '<button id="reveal">Оценить ответы</button><div id="answer" hidden>' +
       '<fieldset class="final-judgments"><legend>Оцените ответ каждого игрока</legend>' +
       playerIndices().map(index => '<div class="row"><strong>' + player(index) + ' (' + stakes[index] + ')</strong>' +
@@ -768,7 +830,7 @@ if (!window.quizStage?.isScreen) {
         '<label><input type="radio" name="final-' + index + '" value="wrong"> Неверно / пас</label></div>').join('') +
       '</fieldset><button class="primary" id="commit" disabled>Подвести итоги</button></div>');
     dialog.oncancel = event => event.preventDefault();
-    present('Финал · ' + finalClue[0], question, media.final, 'Запишите ответ', answer);
+    present(label, question, media.final, 'Запишите ответ', answer);
     startTimer(settings.finalSeconds);
     el('reveal').onclick = openJudgments;
     el('answer').onchange = () => {
@@ -847,18 +909,6 @@ if (!window.quizStage?.isScreen) {
     if (state.games.quiz.played.length && !confirm('Начать заново с другими вопросами? Текущий счёт раунда сбросится.')) return;
     openQuestionSetup();
   };
-  el('rules').onclick = () => {
-    open(heading('Как играть')+'<ul class="rules">'+
-      '<li>' + (room ? 'Игроки подключаются по QR-коду и подтверждают готовность.' : 'Задайте число игроков и впишите имена на табло.') + ' Каждый играет за себя.</li>'+
-      '<li><b>Викторина.</b> ' + (room ? 'Первый нажавший на телефоне запускает таймер ответа.' : 'Ведущий выбирает игрока, который первым подал сигнал.') + ' Ведущий отмечает «Верно» или «Неверно».' + (room ? ' Кнопки доступны и после истечения таймера ответа.' : '') + ' Пока игрок отвечает, основной таймер стоит. После «Неверно» остальные могут ответить, даже когда таймер дошёл до нуля. Если желающих больше нет, нажмите «На вопрос не ответили», затем «К игровому полю». Верный ответ приносит стоимость плитки и право выбрать следующую тему.</li>'+
-      '<li><b>Кот в мешке.</b> Открывший плитку передаёт вопрос любому другому игроку. Только выбранный игрок может ответить и заработать цену плитки.</li>'+
-      '<li><b>Аукцион.</b> Игроки делают тайные ставки до открытия вопроса. Игроки с положительными ставками отвечают по убыванию ставки. При равенстве первым отвечает игрок с меньшим номером. После ошибки отвечает следующий в очереди. Если все пасуют, право ответа никому не назначается.</li>'+
-      '<li><b>Финал.</b> Откройте его в любой момент. Все игроки тайно записывают свои ставки, затем письменно отвечают на вопрос.</li>'+
-      '<li><b>Ставки.</b> Ставка ограничена текущим счётом и лимитом режима. За верный ответ прибавляется ставка. За ошибку или пропуск ставка списывается только там, где это включено в настройках набора.</li>'+
-      '<li>В каждой игре свой счёт. Таймер запускается при появлении вопроса. «Отменить ход» возвращает последний завершённый вопрос или финал.</li>'+
-      '</ul><button id="close">К игре</button>');
-    el('close').onclick = close;
-  };
   el('undo').onclick = () => {
     const current = game();
     const previous = current.history.pop();
@@ -894,6 +944,7 @@ if (!window.quizStage?.isScreen) {
       publish();
     };
     room.subscribe(view => {
+      profiles = view.players;
       settings = view.settings;
       if (bankMode && view.launchSetup && questionSetup?.roomId !== view.roomId) {
         const { setId, count, prefer, background } = view.launchSetup;

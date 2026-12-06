@@ -204,3 +204,62 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 
 .host-answer .answer { line-height: 1.5; overflow-wrap: anywhere; }
 .stage .category { text-wrap: balance; }
+
+#host-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
+  grid-template-areas: "game scores" "footer scores";
+  gap: .5rem .9rem;
+  align-items: start;
+}
+#host-game > #game { grid-area: game; min-width: 0; }
+#host-game > .footer { grid-area: footer; margin-top: 0; }
+#host-game > .scores {
+  grid-area: scores;
+  grid-template-columns: 1fr;
+  gap: .2rem;
+  margin: 0;
+  max-height: 65dvh;
+  overflow: auto;
+  background: var(--card);
+  border-radius: .65rem;
+}
+#host-game .player { padding: .3rem .5rem; }
+#host-game .player output { font-size: 1.1rem; }
+.score-avatar { width: 1.75rem; padding: .1rem; }
+.wrap { padding: clamp(.6rem, 2vmin, 1.3rem); }
+.wrap > header { gap: .65rem; margin-bottom: .55rem; }
+.wrap h1 { font-size: clamp(2rem, 5vmin, 3.6rem); }
+#host-game .tile { min-height: clamp(1.75rem, 5.8dvh, 4rem); }
+#host-game .round-title { margin: .25rem 0 .5rem; }
+#host-game .topic-cover, .stage .topic-cover { height: clamp(1.25rem, 6dvh, 4rem); }
+.player-game-info { color: var(--gold); font-weight: 700; }
+.player-game-info:empty { display: none; }
+.stage-answer h3 { margin: 0 0 .25rem; }
+
+@media (min-width: 761px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) minmax(11rem, 19vw);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: clamp(.7rem, 2vmin, 1.5rem);
+  }
+  .stage-header { grid-column: 1 / -1; }
+  .stage-main { grid-area: 2 / 1; }
+  .stage-scores {
+    grid-area: 2 / 2;
+    grid-template-columns: 1fr;
+    align-content: start;
+    overflow: auto;
+  }
+  .stage .intro-slide { min-height: clamp(12rem, 62dvh, 48rem); }
+}
+@media (max-width: 760px) {
+  #host-game {
+    grid-template-columns: 1fr;
+    grid-template-areas: "game" "footer" "scores";
+  }
+  #host-game > .scores {
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    max-height: 24dvh;
+  }
+}

@@ -512,3 +512,25 @@ test('launcher setup reaches the panel and phone access reveals only the current
   await post('host', { action: 'publish', view: {} });
   assert.deepEqual(await (await request('/api/host-answer', { headers })).json(), { question: null, answer: null });
 });
+
+test('a host can finish after a miss and publish the answer only after the question closes', { timeout: 10_000 }, async t => {
+  const { post, snapshot } = await launch(t, 'demo');
+  const first = await post('join', { name: 'One' });
+  const second = await post('join', { name: 'Two' });
+  for (const { token } of [first, second]) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' });
+  const id = 'finish-after-miss';
+  const scene = { questionId: id, question: 'Question', answer: 'Answer', answerRevealed: true };
+  await post('host', { action: 'question', id, eligible: [first.id, second.id] });
+  await post('host', { action: 'publish', view: { scene } });
+  assert.equal((await snapshot()).display.scene.answer, undefined);
+  await post('host', { action: 'finish-after-miss', id }, 409);
+  await post('buzz', { id, token: first.token });
+  await post('host', { action: 'judge', id, player: first.id, correct: false });
+  await post('host', { action: 'finish-after-miss', id: 'stale' }, 409);
+  await post('host', { action: 'finish-after-miss', id });
+  assert.equal((await snapshot()).question.closed, true);
+  await post('buzz', { id, token: second.token }, 409);
+  await post('host', { action: 'publish', view: { scene } });
+  assert.deepEqual((await snapshot()).display.scene, scene);
+});

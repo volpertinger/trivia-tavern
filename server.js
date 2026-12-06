@@ -191,7 +191,13 @@ function command(action, payload) {
     display = payload.view;
     hostAnswer = display?.scene && typeof payload.hostAnswer === 'string' ? payload.hostAnswer : null;
     if (display?.scene) {
-      const { answer, answerImage, ...scene } = display.scene;
+      const { answer, answerImage, answerRevealed, ...scene } = display.scene;
+      const matchingQuestion = question?.id === scene.questionId && question?.closed;
+      if (answerRevealed === true && typeof answer === 'string' &&
+          (scene.questionId ? matchingQuestion : !question || question.closed)) {
+        scene.answerRevealed = true;
+        scene.answer = answer;
+      }
       display = { ...display, scene };
     }
     return true;
@@ -251,6 +257,14 @@ function command(action, payload) {
   if (action === 'clear') {
     question = null;
     lastMiss = null;
+    return true;
+  }
+  if (action === 'finish-after-miss' && question?.id === payload.id && !question.closed &&
+    question.tried.length && (question.active === null || question.auction)) {
+    question.closed = true;
+    question.active = null;
+    question.deadline = null;
+    question.answerDeadline = null;
     return true;
   }
   if (action === 'skip' && question?.id === payload.id && question.active === null &&

@@ -32,6 +32,7 @@
     ['phoenix', 'Птенец-феникс'],
     ['tavern-ghost', 'Летающий гримуар']
   ];
+  const avatarChoices = new Map();
   let selectedAvatar = 'gnome';
   const avatarOptions = el('avatar-options');
   for (const [id, name] of avatars) {
@@ -51,6 +52,7 @@
     image.loading = 'lazy';
     label.append(input, image);
     avatarOptions.append(label);
+    avatarChoices.set(id, input);
   }
   try { identity = JSON.parse(localStorage.getItem(storageKey)); } catch {}
   if (!identity) {
@@ -75,8 +77,27 @@
     el('connection').textContent = !connected ? 'Связь потеряна. Переподключаемся…' :
       !player && view.started ? 'Игра уже началась. Укажите имя, которое вводили при входе.' :
         !player && full ? 'Все места заняты. Чтобы вернуться, укажите своё имя.' : '';
-    if (!player) return;
+    if (!player) {
+      const nickname = el('nickname').value.trim().replace(/\s+/g, ' ').toLowerCase();
+      const saved = view.players.find(profile => profile.name.toLowerCase() === nickname);
+      const selected = avatarChoices.get(saved?.avatarId ?? selectedAvatar);
+      if (selected) selected.checked = true;
+      for (const option of avatarChoices.values()) option.disabled = Boolean(saved);
+      return;
+    }
     el('identity').textContent = player.name;
+    const display = view.display;
+    const scene = display?.scene;
+    const heading = [display?.roundTitle, scene?.label || display?.board?.map(topic => topic.title).join(' · ')]
+      .filter(Boolean).join(' — ');
+    const gameInfo = el('game-info');
+    if (gameInfo.textContent !== heading) gameInfo.textContent = heading;
+    const answer = scene?.answerRevealed === true ? scene.answer : '';
+    const answerPanel = el('revealed-answer');
+    answerPanel.hidden = !answer;
+    if (answer && answerPanel.textContent !== 'Верный ответ: ' + answer) {
+      answerPanel.textContent = 'Верный ответ: ' + answer;
+    }
     const profileAvatar = el('profile-avatar');
     profileAvatar.src = '/core/assets/avatars/' + player.avatarId + '.svg';
     profileAvatar.style.setProperty('--profile-color', player.color);
@@ -96,7 +117,7 @@
     const bidInput = el('bid');
     const bidding = Boolean(auction?.bidding);
     bidForm.hidden = !bidding;
-    el('buzz').hidden = !view.started || bidding || Boolean(auction);
+    el('buzz').hidden = !view.started || bidding || Boolean(auction) || Boolean(answer);
     if (bidding) {
       const submitted = auction.submitted[identity.id];
       const maxStake = auction.maxStakes[identity.id] ?? 0;
@@ -159,6 +180,7 @@
     else el('connection').textContent = 'Не удалось связаться с игрой. Проверьте Wi-Fi и адрес на экране ведущего.';
   };
   setInterval(render, 200);
+  el('nickname').addEventListener('input', render);
   join.onsubmit = async event => {
     event.preventDefault();
     const action = view?.started ? 'reconnect' : 'join';

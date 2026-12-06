@@ -144,14 +144,19 @@ window.quizStage = (() => {
       const { clock, ratio, ...clue } = scene || {};
       const question = scene?.questionId && online?.question?.id === scene.questionId ? online.question : null;
       const active = question?.active;
-      const key = JSON.stringify([scene && clue, scores, board, finished, progress, chooser, active, question?.tried, appearance]);
+      const profiles = online?.players || [];
+      const key = JSON.stringify([scene && clue, scores, board, finished, progress, chooser, profiles, active, question?.tried, appearance]);
       if (key !== previous) {
         previous = key;
         el('stage-round').textContent = view.roundTitle || 'Викторина';
         el('stage-scores').innerHTML = scores.map(([name, score], index) => {
           const state = active === index ? ' answering' : question?.tried.includes(index) ? ' missed' :
             !scene && !finished && chooser === index ? ' choosing' : '';
-          return '<div class="stage-score' + state + '"><span>' + escape(name) + '</span><strong>' +
+          const profile = profiles[index];
+          const avatar = profile ? '<img class="stage-avatar" src="/core/assets/avatars/' + escape(profile.avatarId) +
+            '.svg" style="background-color:' + escape(profile.color) + '" alt="">' : '';
+          return '<div class="stage-score' + state + '"><span class="stage-player-name">' +
+            avatar + escape(name) + '</span><strong>' +
             escape(score) + '</strong></div>';
         }).join('');
         if (scene) {
@@ -161,6 +166,8 @@ window.quizStage = (() => {
           main.innerHTML = '<div class="stage-clue"><div class="stage-meta"><h2>' + escape(scene.label) +
             '</h2><div class="stage-clocks"><span class="stage-frozen" hidden></span><strong class="timer" role="timer" hidden></strong></div></div><div class="clue' + (photo ? ' with-photo' : '') +
             '"><div class="question">' + escape(scene.question) + '</div>' + photo + '</div>' +
+            (scene.answerRevealed === true ? '<section class="stage-answer answer"><h3>Верный ответ</h3>' +
+              escape(scene.answer) + '</section>' : '') +
             '<p class="stage-notice" role="status"></p></div>';
         } else if (board && !finished) {
           main.innerHTML = (view.roundTitle ? '<h2 class="round-title">' + escape(view.roundTitle) + '</h2>' : '') + '<p class="stage-notice">' + (scores[chooser]
@@ -449,6 +456,13 @@ window.quizStage = (() => {
     }
   }
 
-  return { connect, play, publish, renderIntro, get showAnswerImages() { return appearance.showAnswerImages; }, get showAnswersToHost() { return appearance.showAnswersToHost; } };
+  function setHostAnswerVisibility(visible) {
+    appearance = normalize({ ...appearance, showAnswersToHost: visible });
+    try {
+      localStorage.setItem(appearanceKey, JSON.stringify({ ...appearance, _explicitBackground: explicitBackground }));
+    } catch {}
+  }
+
+  return { connect, play, publish, renderIntro, setHostAnswerVisibility, get showAnswerImages() { return appearance.showAnswerImages; }, get showAnswersToHost() { return appearance.showAnswersToHost; } };
 })();
 
