@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 
 const filename = path.join(__dirname, '../core/music.js');
 const source = readFileSync(filename, 'utf8');
+const appSource = readFileSync(path.join(__dirname, '../core/app.js'), 'utf8');
 
 function player({ resume = async () => {}, locationProtocol = 'http:' } = {}) {
   const timers = new Set();
@@ -90,6 +91,14 @@ test('the opening bumper continues into the topic presentation track', async () 
   await Promise.resolve();
   assert.equal(media[1].src, '/core/assets/music/quiz-master.mp3');
   assert.deepEqual(titles.slice(-2), ['Фанковое вступление', 'Quiz Master']);
+});
+
+
+test('topic presentation uses its cue and returns to the base playlist when it ends', () => {
+  assert.match(appSource, /function showIntro\(roundIndex\)[\s\S]*?stage\.play\('topics'\)/);
+  assert.match(appSource, /function finishIntro\(\)\s*\{\s*intro = undefined;\s*stage\.play\('quiz'\);\s*\}/);
+  assert.match(appSource, /await showRoundIntro\(\);/);
+  assert.doesNotMatch(appSource, /showRoundIntro\('round-transition'\)/);
 });
 
 test('event cues use local relative paths when the game is opened from disk', async () => {
