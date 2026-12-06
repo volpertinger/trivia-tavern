@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Локальная игра</title>
+<link rel="stylesheet" href="../../core/styles.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<main class="wrap">
+  <header><h1 id="title"></h1><div class="row"><button id="audience-window" class="primary">Экран игроков</button><button id="sound" aria-pressed="false" hidden>Музыка: выкл.</button><button id="players">Игроки</button><button id="rules">Правила</button><button id="fullscreen" hidden>На весь экран</button></div></header>
+  <p id="audience-note" role="status"></p>
+  <p id="room-note" role="status"></p>
+  <section id="lobby" class="panel" hidden>
+    <h2>Подключение игроков</h2>
+    <p id="lobby-status">Подключаемся к серверу…</p>
+    <ul id="lobby-players"></ul>
+    <button id="start-game" class="primary" disabled>Начать игру</button>
+  </section>
+  <div id="host-game">
+  <nav class="tabs" aria-label="Игры">
+    <button data-mode="quiz" aria-pressed="true">Викторина</button>
+    <button data-mode="estimate" aria-pressed="false">Ближе к числу</button>
+    <button data-mode="list" aria-pressed="false">Всё по списку</button>
+  </nav>
+  <section id="scores" class="scores" aria-label="Личный счёт игроков"></section>
+  <section id="game" aria-label="Игровое поле"></section>
+  <footer class="footer"><p id="progress"></p><div class="row"><button id="undo">Отменить ход</button><button id="reset">Сбросить игру</button></div></footer>
+  </div>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title"><div id="body" class="dialog-body"></div></dialog>
+<script src="content.js"></script>
+<script src="../../core/music.js"></script>
+<script src="../../core/room.js"></script>
+<script src="../../core/stage.js"></script>
+<script src="../../core/app.js"></script>
+</body>
+</html>
