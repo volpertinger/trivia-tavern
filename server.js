@@ -196,6 +196,10 @@ async function body(req) {
 const playerIdentity = ({ token, id }) => ({ token, id, roomId });
 
 function playerAction(action, data) {
+  if (action === 'reconnect' && typeof data.name !== 'string') {
+    const player = participant(data.token);
+    return player ? playerIdentity(player) : null;
+  }
   if (action === 'join' || action === 'reconnect') {
     const name = typeof data.name === 'string' ? data.name.trim().replace(/\s+/g, ' ') : '';
     if (!name || name.length > 28) return null;
