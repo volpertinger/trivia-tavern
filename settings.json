@@ -1,29 +1,15 @@
 {
-  // Minimum number of players required before the host can start the game.
-  // Allowed range: 2 to 32.
   "minPlayers": 2,
 
-  // Maximum number of players who can join the lobby.
-  // Allowed range: 2 to 32. Must be at least minPlayers.
   "maxPlayers": 12,
 
-  // Time to buzz in after a question appears in the quiz round, in seconds.
-  // Allowed range: 1 to 600.
   "questionSeconds": 20,
 
-  // Time the selected player has to answer after buzzing in, in seconds.
-  // Allowed range: 1 to 600.
   "answerSeconds": 10,
 
-  // Time allowed for answers in the "Closest number" round, in seconds.
-  // Allowed range: 1 to 600.
   "estimateSeconds": 25,
 
-  // Time allowed to write answers in the "Everything on the list" round, in seconds.
-  // Allowed range: 1 to 600.
   "listSeconds": 35,
 
-  // Time allowed to answer the final question, in seconds.
-  // Allowed range: 1 to 600.
   "finalSeconds": 30
 }
