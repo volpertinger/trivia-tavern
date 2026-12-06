@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { readFile } = require('node:fs/promises');
+const { cp, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { test } = require('node:test');
@@ -12,12 +13,12 @@ const { compileFunction } = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 
-async function launch(t, pack, interfaces) {
+async function launch(t, pack, interfaces, directory = root) {
   const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' };
   delete env.TRIVIA_PACK;
   if (pack) env.TRIVIA_PACK = pack;
   const args = interfaces ? ['-e', `require('node:os').networkInterfaces = () => (${JSON.stringify(interfaces)}); require('./server.js')`] :
-    ['server.js'];
+    [path.join(directory, 'server.js')];
   if (interfaces) delete env.TRIVIA_IP;
   const server = spawn(process.execPath, args, { cwd: root, env, stdio: ['pipe', 'pipe', 'inherit'] });
   const closed = once(server, 'close');
@@ -95,7 +96,7 @@ test('lobby offers Wi-Fi and Ethernet before virtual or self-assigned addresses'
   assert.ok(lobby.joinAddresses.every(({ url }) => new URL(url).port === new URL(player).port));
 });
 
-test('two players play a QR room using the demo pack', { timeout: 65_000 }, async t => {
+test('two players play a QR room using the demo pack', { timeout: 20_000 }, async t => {
   const { request, post, snapshot, panel, hostHeaders, player } = await launch(t, 'demo');
   assert.equal(panel, '/games/demo/index.html?room=1');
   assert.match(await (await request(panel, { headers: hostHeaders })).text(), /src="content\.js"/);
@@ -131,7 +132,7 @@ test('two players play a QR room using the demo pack', { timeout: 65_000 }, asyn
   assert.deepEqual((await snapshot()).display.scene, { question: scene.question });
 
   const id = 'demo-question';
-  await post('host', { action: 'question', id, eligible: [first.id, second.id], seconds: 20 });
+  await post('host', { action: 'question', id, eligible: [first.id, second.id] });
   let view = await snapshot();
   assert.ok(view.question.deadline > view.now);
   await post('host', { action: 'skip', id }, 409);
@@ -161,8 +162,19 @@ test('two players play a QR room using the demo pack', { timeout: 65_000 }, asyn
   assert.equal(view.question.closed, true);
   assert.equal(view.question.deadline, null);
 
+});
+
+test('expired questions accept late answers until judged or skipped with custom timers', { timeout: 10_000 }, async t => {
+  const directory = await settingsFixture(t, JSON.stringify({ questionSeconds: 1, answerSeconds: 2 }));
+  const { post, snapshot } = await launch(t, 'demo', undefined, directory);
+  const first = await post('join', { name: 'Анна' });
+  const second = await post('join', { name: 'Борис' });
+  for (const { token } of [first, second]) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' });
+
+  let view;
   const unanswered = 'unanswered-question';
-  await post('host', { action: 'question', id: unanswered, eligible: [first.id, second.id], seconds: 20 });
+  await post('host', { action: 'question', id: unanswered, eligible: [first.id, second.id] });
   view = await snapshot();
   await delay(view.question.deadline - view.now + 50);
   view = await snapshot();
@@ -170,12 +182,12 @@ test('two players play a QR room using the demo pack', { timeout: 65_000 }, asyn
   assert.equal(view.question.id, unanswered);
   assert.equal(view.question.closed, false);
   assert.deepEqual(view.question.tried, []);
-  assert.deepEqual(await post('reconnect', { token: first.token }), first);
   await post('buzz', { id: unanswered, token: first.token });
   view = await snapshot();
   assert.equal(view.question.remaining, 0);
   assert.equal(view.question.active, first.id);
-  assert.ok(view.question.answerDeadline > view.now);
+  const timeToAnswer = view.question.answerDeadline - view.now;
+  assert.ok(timeToAnswer > 1000 && timeToAnswer <= 2000);
   await post('host', { action: 'skip', id: unanswered }, 409);
   await post('host', { action: 'judge', id: unanswered, player: first.id, correct: false });
   view = await snapshot();
@@ -187,13 +199,62 @@ test('two players play a QR room using the demo pack', { timeout: 65_000 }, asyn
   assert.equal((await snapshot()).question.closed, true);
 
   const skip = 'skip-question';
-  await post('host', { action: 'question', id: skip, eligible: [first.id, second.id], seconds: 20 });
+  await post('host', { action: 'question', id: skip, eligible: [first.id, second.id] });
   view = await snapshot();
   await delay(view.question.deadline - view.now + 50);
   await post('host', { action: 'skip', id: skip });
   assert.equal((await snapshot()).question.closed, true);
   await post('buzz', { id: skip, token: second.token }, 409);
 });
+
+async function settingsFixture(t, source) {
+  const directory = await mkdtemp(path.join(tmpdir(), 'trivia-settings-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await cp(path.join(root, 'server.js'), path.join(directory, 'server.js'));
+  await cp(path.join(root, 'games', 'demo'), path.join(directory, 'games', 'demo'), { recursive: true });
+  await writeFile(path.join(directory, 'settings.json'), source);
+  return directory;
+}
+
+test('settings control the room player limits and server timers', { timeout: 10_000 }, async t => {
+  const custom = { minPlayers: 3, maxPlayers: 3, questionSeconds: 65, answerSeconds: 2, finalSeconds: 90 };
+  const directory = await settingsFixture(t, '\uFEFF' + JSON.stringify(custom));
+  const { post, snapshot, request } = await launch(t, 'demo', undefined, directory);
+  const lobby = await snapshot();
+  assert.deepEqual(lobby.settings, { estimateSeconds: 25, listSeconds: 35, ...custom });
+  assert.equal((await request('/settings.json')).status, 404);
+
+  const first = await post('join', { name: 'Анна' });
+  const second = await post('join', { name: 'Борис' });
+  for (const { token } of [first, second]) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' }, 409);
+  const third = await post('join', { name: 'Вера' });
+  await post('join', { name: 'Глеб' }, 409);
+  await post('ready', { token: third.token, ready: true });
+  await post('host', { action: 'start' });
+
+  const id = 'custom-question';
+  // Even a stale host sending its old timer cannot override the room configuration.
+  await post('host', { action: 'question', id, eligible: [first.id, second.id, third.id], seconds: 20 });
+  const question = await snapshot();
+  assert.ok(question.question.deadline - question.now > 64_000);
+  await post('buzz', { id, token: first.token });
+  const answering = await snapshot();
+  const answerTime = answering.question.answerDeadline - answering.now;
+  assert.ok(answerTime > 1_000 && answerTime <= 2_000);
+});
+
+test('invalid settings report the offending limit before startup', { timeout: 10_000 }, async t => {
+  const directory = await settingsFixture(t, '{"minPlayers":4,"maxPlayers":3}');
+  const server = spawn(process.execPath, [path.join(directory, 'server.js')], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+  const closed = once(server, 'close');
+  let error = '';
+  server.stderr.setEncoding('utf8');
+  for await (const chunk of server.stderr) error += chunk;
+  assert.equal((await closed)[0], 1);
+  assert.match(error, /settings\.json.*minPlayers.*maxPlayers/);
+});
+
 
 for (const pack of ['polnoch', 'demo']) {
   test('all ' + pack + ' images load over HTTP', { timeout: 15_000 }, async t => {

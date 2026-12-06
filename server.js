@@ -6,6 +6,42 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
+const settingsFile = path.join(__dirname, 'settings.json');
+const defaultSettings = Object.freeze({
+  minPlayers: 2, maxPlayers: 12, questionSeconds: 20, answerSeconds: 10,
+  estimateSeconds: 25, listSeconds: 35, finalSeconds: 30,
+});
+let settings;
+
+async function loadSettings() {
+  const source = await fs.readFile(settingsFile, 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw new Error('не удалось прочитать файл (' + error.code + ')');
+  });
+  if (source === null) return defaultSettings;
+
+  let configured;
+  try {
+    configured = JSON.parse(source.replace(/^\uFEFF/, ''));
+  } catch {
+    throw new Error('проверьте синтаксис JSON');
+  }
+  if (!configured || typeof configured !== 'object' || Array.isArray(configured)) {
+    throw new Error('ожидается объект JSON в фигурных скобках');
+  }
+  const result = { ...defaultSettings };
+  for (const [key, value] of Object.entries(configured)) {
+    if (!Object.hasOwn(defaultSettings, key)) throw new Error('неизвестный параметр ' + JSON.stringify(key));
+    const [min, max] = key.endsWith('Players') ? [2, 32] : [1, 600];
+    if (!Number.isInteger(value) || value < min || value > max) {
+      throw new Error(key + ' — укажите целое число от ' + min + ' до ' + max);
+    }
+    result[key] = value;
+  }
+  if (result.minPlayers > result.maxPlayers) throw new Error('minPlayers не может быть больше maxPlayers');
+  return result;
+}
+
 const port = Number(process.env.PORT || 3000);
 const hostKey = randomUUID();
 const roomId = randomUUID();
@@ -67,7 +103,7 @@ const participant = token => players.find(player => player.token === token);
 
 function snapshot() {
   return {
-    roomId, started, joinUrl: joinUrl(), display, lastMiss, now: Date.now(),
+    roomId, started, settings, joinUrl: joinUrl(), display, lastMiss, now: Date.now(),
     joinAddresses: joinInterfaces.map(({ name, ip }) => ({ name, url: playerUrl(ip) })),
     players: players.map(({ id, name, ready }) => ({ id, name, ready })),
     question: question && {
@@ -108,17 +144,17 @@ function command(action, payload) {
     return true;
   }
   if (action === 'start') {
-    if (started || players.length < 2 || players.some(player => !player.ready)) return false;
+    if (started || players.length < settings.minPlayers || players.some(player => !player.ready)) return false;
     started = true;
     return true;
   }
   if (!started) return false;
   if (action === 'question') {
     if (!Array.isArray(payload.eligible) || !payload.eligible.length ||
-      payload.eligible.some(id => !players[id]) || payload.seconds !== 20) return false;
+      payload.eligible.some(id => !players[id])) return false;
     lastMiss = null;
     question = { id: payload.id, eligible: payload.eligible, tried: [], active: null, closed: false,
-      remaining: 0, deadline: Date.now() + payload.seconds * 1000, answerDeadline: null };
+      remaining: 0, deadline: Date.now() + settings.questionSeconds * 1000, answerDeadline: null };
     return true;
   }
   if (action === 'clear') {
@@ -160,7 +196,7 @@ const playerIdentity = ({ token, id }) => ({ token, id, roomId });
 function playerAction(action, data) {
   if (action === 'join') {
     const name = typeof data.name === 'string' ? data.name.trim().replace(/\s+/g, ' ') : '';
-    if (started || !name || name.length > 28 || players.length >= 12 ||
+    if (started || !name || name.length > 28 || players.length >= settings.maxPlayers ||
       players.some(player => player.name.toLowerCase() === name.toLowerCase())) return null;
     const player = { id: players.length, name, token: randomUUID(), ready: false };
     players.push(player);
@@ -179,7 +215,7 @@ function playerAction(action, data) {
   question.remaining = Math.max(0, question.deadline - now);
   question.deadline = null;
   question.active = player.id;
-  question.answerDeadline = now + 10_000;
+  question.answerDeadline = now + settings.answerSeconds * 1000;
   return {};
 }
 
@@ -231,6 +267,11 @@ const server = http.createServer(async (req, res) => {
 });
 
 async function start() {
+  try {
+    settings = await loadSettings();
+  } catch (error) {
+    throw new Error('settings.json — ' + error.message);
+  }
   for (const name of packFiles) {
     const file = diskPath(pack + name);
     const entry = await fs.stat(file).catch(error => {

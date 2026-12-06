@@ -21,6 +21,8 @@ if (!window.quizStage?.isScreen) {
   const cards = board.flatMap(column => column.cards.map(card => ({ ...card, title: column.title })));
   const minPlayers = 2;
   const maxPlayers = 12;
+  let settings = { questionSeconds: 20, answerSeconds: 10, estimateSeconds: 25, listSeconds: 35, finalSeconds: 30 };
+  const clockText = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const defaultName = index => 'Игрок ' + (index + 1);
   const fresh = count => ({ scores: Array(count).fill(0), played: [], final: false, history: [] });
   const freshGames = count => ({ quiz: fresh(count), estimate: fresh(count), list: fresh(count) });
@@ -162,7 +164,7 @@ if (!window.quizStage?.isScreen) {
       const value = Math.ceil(left() / 1000);
       if (value === previous) return;
       previous = value;
-      clock.textContent = '0:' + String(value).padStart(2, '0');
+      clock.textContent = clockText(value);
       clock.classList.toggle('expired', value === 0);
       clock.style.setProperty('--time-left', value / seconds);
       if (!value) {
@@ -394,7 +396,7 @@ if (!window.quizStage?.isScreen) {
     el('commit').onclick = () => commit(deltas, card.id, false, winner);
     status(eligible.length === 1 ? 'Право ответа у ' + name(eligible[0]) : 'Кто готов ответить?');
     if (!room) {
-      startTimer(20, () => {
+      startTimer(settings.questionSeconds, () => {
         mainExpired = true;
         refresh();
         status('Время вышло. Ещё можно ответить.');
@@ -409,7 +411,7 @@ if (!window.quizStage?.isScreen) {
     const responseClock = el('response-clock');
     const mainClock = el('clock');
     function paint(clock, seconds, limit) {
-      clock.textContent = '0:' + String(seconds).padStart(2, '0');
+      clock.textContent = clockText(seconds);
       clock.classList.toggle('expired', seconds === 0);
       clock.style.setProperty('--time-left', seconds / limit);
     }
@@ -418,7 +420,7 @@ if (!window.quizStage?.isScreen) {
       const now = Date.now() + offset;
       const takingTurn = shared.active !== null;
       const left = Math.max(0, Math.ceil((takingTurn ? shared.remaining : shared.deadline - now) / 1000));
-      paint(mainClock, left, 20);
+      paint(mainClock, left, settings.questionSeconds);
       mainExpired = !shared.closed && !left;
       noAnswer.hidden = !mainExpired || takingTurn;
       const expiredNotice = 'Время вышло. Ещё можно ответить.';
@@ -426,7 +428,7 @@ if (!window.quizStage?.isScreen) {
       responseClock.hidden = !takingTurn;
       if (takingTurn) {
         const answerLeft = Math.max(0, Math.ceil((shared.answerDeadline - now) / 1000));
-        paint(responseClock, answerLeft, 10);
+        paint(responseClock, answerLeft, settings.answerSeconds);
         const message = 'Время ответа вышло. Оцените ответ игрока ' + name(shared.active);
         if (!answerLeft && el('who-answers').textContent !== message) status(message);
       }
@@ -444,7 +446,7 @@ if (!window.quizStage?.isScreen) {
     });
     const interval = setInterval(paintClocks, 100);
     stopWatchingQuestion = () => { unsubscribe(); clearInterval(interval); };
-    room.command('question', { id: questionId, eligible, seconds: 20 }).then(opened => {
+    room.command('question', { id: questionId, eligible }).then(opened => {
       if (!opened && scene?.questionId === questionId) close();
     });
   }
@@ -518,7 +520,7 @@ if (!window.quizStage?.isScreen) {
       '</fieldset><button class="primary" id="commit" disabled>Подвести итоги</button></div>');
     dialog.oncancel = event => event.preventDefault();
     present('Финал · ' + finalClue[0], question, media.final, 'Запишите ответ');
-    startTimer(30);
+    startTimer(settings.finalSeconds);
     el('reveal').onclick = openJudgments;
     el('answer').onchange = () => {
       el('commit').disabled = body.querySelectorAll('input:checked').length !== stakes.length;
@@ -542,7 +544,7 @@ if (!window.quizStage?.isScreen) {
       '<div class="row"><button class="primary">Сравнить ответы</button><button id="close" type="button">Назад</button></div></form>');
     el('close').onclick = close;
     present('Ближе к числу', clue, image, 'Запишите число');
-    startTimer(25);
+    startTimer(settings.estimateSeconds);
     el('guesses').onsubmit = event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
@@ -562,7 +564,7 @@ if (!window.quizStage?.isScreen) {
     open(heading('Всё по списку')+questionMarkup(clue,image)+answerMarkup(words.join(' · '),image)+'<p>Запишите до шести вариантов. После сигнала сдайте листки ведущему.</p><button id="reveal">Оценить ответы</button>'+
       '<div id="answer" hidden>'+playerIndices().map(index => '<section><p class="tag">'+player(index)+'</p><div class="checklist">'+words.map(word => '<label><input type="checkbox" data-player="'+index+'"> '+escapeText(word)+'</label>').join('')+'</div></section>').join('')+actions('Записать результат')+'</div>');
     present('Всё по списку', clue, image, 'Запишите до шести вариантов');
-    startTimer(35);
+    startTimer(settings.listSeconds);
     el('reveal').onclick = openJudgments;
     el('commit').onclick = () => commit(playerIndices().map(index => body.querySelectorAll('[data-player="'+index+'"]:checked').length),index);
     el('close').onclick = close;
@@ -584,7 +586,7 @@ if (!window.quizStage?.isScreen) {
   el('rules').onclick = () => {
     open(heading('Как играть')+'<ul class="rules">'+
       '<li>' + (room ? 'Игроки подключаются по QR-коду и подтверждают готовность.' : 'Задайте число игроков и впишите имена на табло.') + ' Каждый играет за себя.</li>'+
-      '<li><b>Викторина.</b> ' + (room ? 'Первый нажавший на телефоне получает 10 секунд на ответ.' : 'Ведущий выбирает игрока, который первым подал сигнал.') + ' Ведущий отмечает «Верно» или «Неверно».' + (room ? ' Кнопки доступны и после истечения 10 секунд.' : '') + ' Пока игрок отвечает, основной таймер стоит. После «Неверно» остальные могут ответить, даже когда таймер дошёл до нуля. Если желающих больше нет, нажмите «На вопрос не ответили», затем «К игровому полю». Верный ответ приносит стоимость плитки и право выбрать следующую тему.</li>'+
+      '<li><b>Викторина.</b> ' + (room ? 'Первый нажавший на телефоне запускает таймер ответа.' : 'Ведущий выбирает игрока, который первым подал сигнал.') + ' Ведущий отмечает «Верно» или «Неверно».' + (room ? ' Кнопки доступны и после истечения таймера ответа.' : '') + ' Пока игрок отвечает, основной таймер стоит. После «Неверно» остальные могут ответить, даже когда таймер дошёл до нуля. Если желающих больше нет, нажмите «На вопрос не ответили», затем «К игровому полю». Верный ответ приносит стоимость плитки и право выбрать следующую тему.</li>'+
       '<li><b>Кот в мешке.</b> Открывший плитку передаёт вопрос любому другому игроку. Только выбранный игрок может ответить и заработать цену плитки.</li>'+
       '<li><b>Аукцион.</b> Игроки делают тайные ставки до открытия вопроса. Отвечает игрок с наибольшей ставкой. При равенстве наибольших ставок повторите торги. Если все пасуют, разыграйте плитку как обычный вопрос.</li>'+
       '<li><b>Финал.</b> Откройте его в любой момент. Все игроки тайно записывают свои ставки, затем письменно отвечают на вопрос.</li>'+
@@ -625,15 +627,16 @@ if (!window.quizStage?.isScreen) {
     };
     let loaded = false;
     room.subscribe(view => {
+      settings = view.settings;
       if (!view.started) {
         const ready = view.players.filter(player => player.ready).length;
-        el('lobby-status').textContent = 'Готовы ' + ready + ' из ' + view.players.length + ' · минимум 2 игрока';
+        el('lobby-status').textContent = 'Готовы ' + ready + ' из ' + view.players.length + ' · игроков от ' + settings.minPlayers + ' до ' + settings.maxPlayers;
         el('lobby-players').replaceChildren(...view.players.map(player => {
           const item = document.createElement('li');
           item.textContent = player.name + (player.ready ? ' · готов' : ' · ждём');
           return item;
         }));
-        el('start-game').disabled = ready < 2 || ready !== view.players.length;
+        el('start-game').disabled = ready < settings.minPlayers || ready !== view.players.length;
         return;
       }
       if (loaded) return;

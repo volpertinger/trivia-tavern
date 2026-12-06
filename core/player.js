@@ -33,7 +33,8 @@
   function render() {
     if (!view) return;
     const player = identity?.roomId === view.roomId && view.players[identity.id];
-    join.hidden = Boolean(player) || view.started;
+    const full = view.players.length >= view.settings.maxPlayers;
+    join.hidden = Boolean(player) || view.started || full;
     join.querySelector('button').disabled = !connected || busy;
     el('recovery').hidden = Boolean(player);
     el('reconnect').querySelector('button').disabled = !connected || busy;
@@ -43,7 +44,8 @@
     }
     el('controls').hidden = !player;
     el('connection').textContent = !connected ? 'Связь потеряна. Переподключаемся…' :
-      !player && view.started ? 'Игра уже началась. Введите свой код, чтобы вернуться.' : '';
+      !player && view.started ? 'Игра уже началась. Введите свой код, чтобы вернуться.' :
+        !player && full ? 'Все места заняты' : '';
     if (!player) return;
     el('identity').textContent = player.name;
     const code = el('player-code');
