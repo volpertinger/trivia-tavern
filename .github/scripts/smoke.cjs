@@ -14,9 +14,7 @@ async function smoke() {
   assert.equal((await readFile(path.join(root, 'VERSION'), 'utf8')).trim(), process.env.APP_VERSION);
 
   const source = await readFile(path.join(root, 'settings.json'), 'utf8');
-  const json = source.replace(/\"(?:\\\\.|[^\"\\\\])*\"|\\/\\/[^\\r\\n]*|\\/\\*[\\s\\S]*?\\*\\//g, token =>
-    token.startsWith('\"') ? token : token.replace(/[^\\r\\n]/g, ' '));
-  const settings = JSON.parse(json);
+  const settings = JSON.parse(source);
   assert.equal(settings.questionSeconds, 20);
   assert.equal(settings.answerSeconds, 10);
   assert.equal(settings.minPlayers, 2);
