@@ -13,6 +13,12 @@ async function smoke() {
   assert.equal(process.arch, architecture);
   assert.equal((await readFile(path.join(root, 'VERSION'), 'utf8')).trim(), process.env.APP_VERSION);
 
+  const settings = JSON.parse(await readFile(path.join(root, 'settings.json'), 'utf8'));
+  assert.equal(settings.questionSeconds, 20);
+  assert.equal(settings.answerSeconds, 10);
+  assert.equal(settings.minPlayers, 2);
+  assert.equal(settings.maxPlayers, 12);
+
   const server = spawn(launcher || process.execPath, launcher ? [] : ['server.js'], {
     cwd: root,
     env: { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' },

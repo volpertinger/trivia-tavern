@@ -13,10 +13,11 @@
   function render() {
     if (!view) return;
     const player = identity?.roomId === view.roomId && view.players[identity.id];
-    el('join').hidden = Boolean(player) || view.started;
+    const full = view.players.length >= view.settings.maxPlayers;
+    el('join').hidden = Boolean(player) || view.started || full;
     el('controls').hidden = !player;
     el('connection').textContent = !connected ? 'Связь потеряна. Переподключаемся…' :
-      !player && view.started ? 'Игра уже началась' : '';
+      !player && view.started ? 'Игра уже началась' : !player && full ? 'Все места заняты' : '';
     if (!player) return;
     el('identity').textContent = player.name;
     el('ready').hidden = view.started;
