@@ -166,6 +166,47 @@ test('two players play a QR room using the demo pack', { timeout: 20_000 }, asyn
 
 });
 
+test('auction bids are private until reveal and choose bidders by descending stake', { timeout: 20_000 }, async t => {
+  const { post, snapshot } = await launch(t, 'demo');
+  const first = await post('join', { name: 'Анна' });
+  const second = await post('join', { name: 'Борис' });
+  for (const { token } of [first, second]) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' });
+
+  const id = 'auction-question';
+  await post('host', {
+    action: 'question', id, auction: true, eligible: [first.id, second.id], maxStakes: [500, 700],
+  });
+  let view = await snapshot();
+  assert.equal(view.question.deadline, null);
+  assert.deepEqual(view.question.auction.submitted, [false, false]);
+  assert.equal(view.question.auction.stakes, null);
+
+  await post('bid', { id, token: first.token, stake: 200 });
+  await post('bid', { id, token: second.token, stake: 500 });
+  await post('bid', { id, token: first.token, stake: 300 }, 409);
+  await post('bid', { id, token: second.token, stake: 701 }, 409);
+  view = await snapshot();
+  assert.deepEqual(view.question.auction.submitted, [true, true]);
+  assert.equal(view.question.auction.stakes, null);
+
+  await post('host', { action: 'auction-close', id });
+  view = await snapshot();
+  assert.deepEqual(view.question.eligible, [second.id, first.id]);
+  assert.deepEqual(view.question.auction.stakes, [200, 500]);
+  await post('buzz', { id, token: second.token });
+  assert.equal((await snapshot()).question.active, second.id);
+  await post('host', { action: 'judge', id, player: second.id, correct: false });
+  view = await snapshot();
+  assert.deepEqual(view.question.tried, [second.id]);
+  await post('buzz', { id, token: first.token });
+  assert.equal((await snapshot()).question.active, first.id);
+  await post('host', { action: 'judge', id, player: first.id, correct: true });
+  view = await snapshot();
+  assert.equal(view.question.closed, true);
+  assert.equal(view.question.active, null);
+});
+
 test('expired questions accept late answers until judged or skipped with custom timers', { timeout: 10_000 }, async t => {
   const directory = await settingsFixture(t, JSON.stringify({ questionSeconds: 1, answerSeconds: 2 }));
   const { post, snapshot } = await launch(t, 'demo', undefined, directory);
