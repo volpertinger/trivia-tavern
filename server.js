@@ -22,7 +22,9 @@ async function loadSettings() {
 
   let configured;
   try {
-    configured = JSON.parse(source.replace(/^\uFEFF/, ''));
+    const json = source.replace(/^\uFEFF/, '').replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, token =>
+      token.startsWith('"') ? token : token.replace(/[^\r\n]/g, ' '));
+    configured = JSON.parse(json);
   } catch {
     throw new Error('проверьте синтаксис JSON');
   }
