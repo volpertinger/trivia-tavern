@@ -786,8 +786,13 @@ if (!window.quizStage?.isScreen) {
   }
 
   function showIntro() {
-    const slideMs = 3500;
-    const topics = board.map(({ title, cover }) => ({ title, cover }));
+    const slideMs = bankMode ? 2200 : 3500;
+    const topics = bankMode
+      ? rounds.flatMap(round => effectiveRound(round).topics.map(topic => ({
+          title: effectiveRound(round).title + ' · ' + topic.name,
+          cover: { src: topic.illustration, alt: topic.name }
+        })))
+      : board.map(({ title, cover }) => ({ title, cover }));
     intro = { startedAt: Date.now(), slideMs, topics };
 
     stage.play('intro');
