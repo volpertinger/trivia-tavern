@@ -115,7 +115,8 @@ function snapshot() {
       auction: question.auction ? {
         bidding: question.bidding,
         submitted: players.map(player => Object.hasOwn(question.bids, player.id)),
-        maxStakes: question.maxStakes
+        maxStakes: question.maxStakes,
+        stakes: question.bidding ? null : players.map(player => question.bids[player.id] ?? 0)
       } : null
     }
   };
