@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "sets": [
+    {
+      "id": "polnoch-complete",
+      "name": "До полуночи — полная игра",
+      "description": "Пять тематических раундов с зимней атмосферой и финальным вопросом.",
+      "rounds": [
+        {
+          "themeIds": [
+            "world",
+            "cinema",
+            "facts",
+            "food",
+            "logic"
+          ]
+        },
+        {
+          "themeIds": [
+            "geography",
+            "space",
+            "animals",
+            "inventions",
+            "music"
+          ]
+        },
+        {
+          "themeIds": [
+            "literature",
+            "architecture",
+            "art",
+            "sports",
+            "languages"
+          ]
+        },
+        {
+          "themeIds": [
+            "nature",
+            "transport",
+            "history",
+            "science",
+            "numbers"
+          ]
+        },
+        {
+          "themeIds": [
+            "theater",
+            "traditions",
+            "oceans",
+            "technology",
+            "mythology"
+          ]
+        }
+      ],
+      "final": {
+        "category": "Январь",
+        "question": "В честь какого римского бога назван январь? На изображениях у него обычно два лица, смотрящие в разные стороны.",
+        "answer": "Янус."
+      }
+    }
+  ]
+}
