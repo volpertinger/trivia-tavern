@@ -59,7 +59,7 @@ const pack = '/games/' + packId + '/';
 const packFiles = ['index.html', 'content.js', 'theme.css', 'screen.html', 'player.html'];
 const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/qrcode.js',
   pack + 'theme.css', pack + 'screen.html', pack + 'player.html']);
-const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);
+const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', '/core/turns.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);
 const imageTypes = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', ...imageTypes };
@@ -170,8 +170,11 @@ function command(action, payload) {
   }
   if (!started) return false;
   if (action === 'question') {
-    if (!Array.isArray(payload.eligible) || !payload.eligible.length ||
-      payload.eligible.some(id => !players[id])) return false;
+    if (typeof payload.id !== 'string' || !payload.id.trim() ||
+      question && !question.closed ||
+      !Array.isArray(payload.eligible) || !payload.eligible.length ||
+      payload.eligible.some(id => !Number.isSafeInteger(id) || !players[id]) ||
+      new Set(payload.eligible).size !== payload.eligible.length) return false;
     lastMiss = null;
     const auction = payload.auction === true;
     const maxStakes = payload.maxStakes;
@@ -186,7 +189,7 @@ function command(action, payload) {
   }
   if (action === 'auction-close' && question?.id === payload.id && question.auction && question.bidding) {
     question.eligible = Object.entries(question.bids)
-      .filter(([, stake]) => stake > 0)
+      .filter(([playerId, stake]) => question.eligible.includes(Number(playerId)) && stake > 0)
       .sort(([playerA, stakeA], [playerB, stakeB]) => stakeB - stakeA || Number(playerA) - Number(playerB))
       .map(([playerId]) => Number(playerId));
     question.bidding = false;
@@ -260,6 +263,7 @@ function playerAction(action, data) {
   }
   if (action === 'bid') {
     if (!question?.auction || !question.bidding || question.id !== data.id ||
+      !question.eligible.includes(player.id) ||
       Object.hasOwn(question.bids, player.id) || !Number.isSafeInteger(data.stake) ||
       data.stake < 0 || data.stake > question.maxStakes[player.id]) return null;
     question.bids[player.id] = data.stake;
