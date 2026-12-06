@@ -197,7 +197,7 @@ if (!window.quizStage?.isScreen) {
       current.roundIndex = (current.roundIndex || 0) + 1;
       board = rounds[current.roundIndex].topics;
       save();
-      await showRoundIntro();
+      await showRoundIntro('round-transition');
       render();
     };
     el('progress').textContent = 'Раунд '+((current.roundIndex || 0)+1)+' из '+rounds.length+' · сыграно '+playedInRound+' из '+activeCards.length;
@@ -795,7 +795,7 @@ if (!window.quizStage?.isScreen) {
     el('close').onclick = close;
   }
 
-  function showIntro(roundIndex) {
+  function showIntro(roundIndex, music = 'round-transition') {
     const slideMs = bankMode ? 2200 : 3500;
     const round = bankMode ? effectiveRound(rounds[roundIndex]) : null;
     const topics = round
@@ -807,7 +807,7 @@ if (!window.quizStage?.isScreen) {
     if (!topics.length) return;
 
     intro = { startedAt: Date.now(), slideMs, topics };
-    stage.play('topics');
+    stage.play(music);
     publish();
     open(heading('Темы викторины') + '<div id="intro-preview"></div>');
     dialog.oncancel = event => event.preventDefault();
@@ -826,11 +826,11 @@ if (!window.quizStage?.isScreen) {
     });
   }
 
-  async function showRoundIntro() {
+  async function showRoundIntro(music = 'round-transition') {
     if (!stage) return;
     const quiz = state.games.quiz;
     const roundIndex = quiz.roundIndex || 0;
-    await showIntro(roundIndex);
+    await showIntro(roundIndex, music);
     quiz.introShownRound = roundIndex;
     save();
     finishIntro();
