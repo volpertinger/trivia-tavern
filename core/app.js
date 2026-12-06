@@ -206,6 +206,36 @@ if (!window.quizStage?.isScreen) {
     publish();
   }
 
+  function openSettings() {
+    if (!room || !settings) return;
+    const fields = [
+      ['minPlayers', 'Минимум игроков', 2, 32], ['maxPlayers', 'Максимум игроков', 2, 32],
+      ['questionSeconds', 'Таймер вопроса, секунд', 1, 600], ['answerSeconds', 'Таймер ответа, секунд', 1, 600],
+      ['estimateSeconds', 'Таймер «Ближе к делу», секунд', 1, 600], ['listSeconds', 'Таймер «Что в списке», секунд', 1, 600],
+      ['finalSeconds', 'Таймер финала, секунд', 1, 600]
+    ];
+    open(heading('Настройки игры') + '<p>Значения действуют для этой игры. При следующем запуске загрузятся настройки из settings.json.</p>' +
+      '<form id="game-settings" class="stake">' + fields.map(([key, label, min, max]) =>
+        '<label>' + label + '<input name="' + key + '" type="number" required min="' + min + '" max="' + max + '" value="' + Number(settings[key]) + '"></label>'
+      ).join('') + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить</button></div><p id="settings-error" role="alert"></p></form>');
+    el('cancel-settings').onclick = close;
+    el('game-settings').onsubmit = async event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const next = Object.fromEntries(fields.map(([key]) => [key, Number(form.get(key))]));
+      if (next.minPlayers > next.maxPlayers) {
+        el('settings-error').textContent = 'Минимум игроков не может быть больше максимума.';
+        return;
+      }
+      el('save-settings').disabled = true;
+      if (await room.command('settings', { settings: next })) close();
+      else {
+        el('save-settings').disabled = false;
+        el('settings-error').textContent = 'Настройки не сохранены. Проверьте значения и состояние игры.';
+      }
+    };
+  }
+
   function openQuestionSetup() {
     const options = '<option value="random">Случайная генерация</option>' + questionSets.sets.map(set =>
       '<option value="' + escapeText(set.id) + '">' + escapeText(set.name) + '</option>').join('');
@@ -836,6 +866,7 @@ if (!window.quizStage?.isScreen) {
   }
 
   el('players').onclick = openPlayers;
+  if (el('configure-settings')) el('configure-settings').onclick = openSettings;
   if (el('configure-game')) el('configure-game').onclick = () => {
     if (state.games.quiz.played.length && !confirm('Начать заново с другими вопросами? Текущий счёт раунда сбросится.')) return;
     openQuestionSetup();
@@ -899,6 +930,7 @@ if (!window.quizStage?.isScreen) {
     };
     room.subscribe(view => {
       settings = view.settings;
+      el('configure-settings').hidden = Boolean(view.started);
       if (!view.started) {
         const ready = view.players.filter(player => player.ready).length;
         el('lobby-status').textContent = 'Готовы ' + ready + ' из ' + view.players.length + ' · игроков от ' + settings.minPlayers + ' до ' + settings.maxPlayers;
@@ -952,3 +984,4 @@ if (!window.quizStage?.isScreen) {
   render();
   if (bankMode && !questionSetup) openQuestionSetup();
 }
+
