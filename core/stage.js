@@ -173,6 +173,8 @@ window.quizStage = (() => {
   let activeRound;
   const music = window.quizMusic;
   const sound = el('sound');
+  const nextTrack = el('next-track');
+  const trackName = el('track-name');
 
   const appearanceKey = 'trivia-tavern:appearance';
   let appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
@@ -191,10 +193,7 @@ window.quizStage = (() => {
   function play(round) {
     activeRound = round;
     if (muted || !music) return;
-    music.play(round).then(playing => {
-      sound.textContent = playing && !muted ? 'Музыка: вкл.' : 'Музыка: выкл.';
-      sound.setAttribute('aria-pressed', playing && !muted);
-    });
+    music.play(round);
   }
 
   function connect(currentMode) {
@@ -263,18 +262,24 @@ window.quizStage = (() => {
       panel.onclose = () => panel.remove();
       panel.showModal();
     };
-    sound.hidden = !music;
-    sound.onclick = () => {
-      if (music.playing) {
-        muted = true;
-        music.stop();
-        sound.textContent = 'Музыка: выкл.';
-        sound.setAttribute('aria-pressed', 'false');
-      } else {
-        muted = false;
-        play(activeRound || currentMode());
-      }
-    };
+    if (music) {
+      sound.hidden = false;
+      music.onChange = title => {
+        sound.textContent = title ? 'Музыка: вкл.' : 'Музыка: выкл.';
+        sound.setAttribute('aria-pressed', Boolean(title));
+        if (nextTrack) nextTrack.hidden = !title;
+        if (trackName) {
+          trackName.textContent = title;
+          trackName.hidden = !title;
+        }
+      };
+      sound.onclick = () => {
+        muted = music.playing;
+        if (muted) music.stop();
+        else play(activeRound || currentMode());
+      };
+      if (nextTrack) nextTrack.onclick = () => music.skip();
+    }
   }
 
   return { connect, play, publish };
