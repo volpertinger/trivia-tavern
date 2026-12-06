@@ -120,8 +120,10 @@ test('two players play a QR room using the demo pack', { timeout: 20_000 }, asyn
 
   assert.equal(first.roomId, lobby.roomId);
   assert.deepEqual(await post('reconnect', { token: first.token }), first);
+  assert.deepEqual(await post('reconnect', { name: 'Анна' }), first);
+  await post('reconnect', { name: 'Незнакомец' }, 409);
   await post('reconnect', { token: 'invalid-code' }, 409);
-  await post('join', { name: 'Анна' }, 409);
+  assert.deepEqual(await post('join', { name: 'Анна' }), first);
   assert.deepEqual((await snapshot()).players, [
     { id: first.id, name: 'Анна', ready: true },
     { id: second.id, name: 'Борис', ready: true },
