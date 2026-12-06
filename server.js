@@ -158,7 +158,7 @@ function command(action, payload) {
   }
   if (!started) return false;
   if (action === 'question') {
-    if (question || !Array.isArray(payload.eligible) || !payload.eligible.length ||
+    if (!Array.isArray(payload.eligible) || !payload.eligible.length ||
       payload.eligible.some(id => !players[id])) return false;
     lastMiss = null;
     const auction = payload.auction === true;
