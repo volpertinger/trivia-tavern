@@ -1,0 +1,30 @@
+name: Windows portable ZIP
+
+on:
+  push:
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'windows/**'
+      - 'core/**'
+      - 'games/**'
+      - 'server.js'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build portable ZIP
+        shell: pwsh
+        run: ./windows/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TriviaTavern-Windows-x64
+          path: dist/TriviaTavern-Windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
