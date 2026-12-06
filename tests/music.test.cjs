@@ -6,7 +6,8 @@ const { runInNewContext } = require('node:vm');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const source = readFileSync(path.join(__dirname, '../core/music.js'), 'utf8');
+const filename = path.join(__dirname, '../core/music.js');
+const source = readFileSync(filename, 'utf8');
 
 function player({ resume = async () => {} } = {}) {
   const timers = new Set();
@@ -48,7 +49,7 @@ function player({ resume = async () => {} } = {}) {
     },
     clearInterval(callback) { timers.delete(callback); },
     setTimeout(callback) { callback(); }
-  });
+  }, { filename });
   const music = window.quizMusic;
   const titles = [];
   music.onChange = title => titles.push(title);

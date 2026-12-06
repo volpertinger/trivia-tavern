@@ -3,15 +3,20 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const { once } = require('node:events');
+const { compileFunction } = require('node:vm');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const stage=read('core/stage.js');
+const stage = 'core/stage.js';
+const contentFile = 'games/polnoch/content.js';
+const compile = (file, parameters = [], suffix = '') =>
+  compileFunction(read(file) + suffix, parameters, { filename: path.join(root, file) });
 for(const file of ['core/stage.js','core/app.js','games/polnoch/content.js']) test('syntax '+file,()=>assert.doesNotThrow(()=>new Function(read(file))));
 function boot(saved){
  let layer, published;
  const window={quizRoom:{publish:v=>published=v}};
  const document={getElementById:id=>id==='tavern-background'?layer:null,createElement:()=>({style:{},setAttribute(){}}),body:{classList:{contains:()=>false},style:{},toggleAttribute(){},prepend:v=>layer=v}};
- new Function('window','document','location','localStorage','gameContent',stage)(window,document,{protocol:'http:',origin:'http://localhost'},{getItem:()=>saved},{});
+ compile(stage, ['window', 'document', 'location', 'localStorage', 'gameContent'])(window,document,{protocol:'http:',origin:'http://localhost'},{getItem:()=>saved},{});
  window.quizStage.publish({mode:'quiz'});
  return {appearance:published.appearance,style:layer.style};
 }
@@ -22,12 +27,12 @@ test('corrupt storage',()=>assert.deepEqual(boot('{bad').appearance,defaults));
 test('invalid background',()=>assert.equal(boot(JSON.stringify({background:'../../bad'})).appearance.background,'winter'));
 test('background style',()=>{const s=boot(null).style;assert.match(s.backgroundImage,/winter\.webp/);assert.match(s.backgroundImage,/0\.45/);assert.equal(s.filter,'blur(0px)');});
 test('all background files exist',()=>{for(const name of ['classic','winter','travelers','royal','magic'])assert.ok(fs.existsSync(path.join(root,'core/assets/backgrounds',name+'.webp')), 'Missing '+name+'.webp');});
-test('all topic covers declared and present',()=>{const c=new Function(read('games/polnoch/content.js')+'\nreturn gameContent;')();assert.equal(c.media.topics?.length,c.quiz.length);for(const cover of c.media.topics)assert.ok(fs.existsSync(path.join(root,'games/polnoch',cover.src)),cover.src);});
+test('all topic covers declared and present',()=>{const c=compile(contentFile, [], '\nreturn gameContent;')();assert.equal(c.media.topics?.length,c.quiz.length);for(const cover of c.media.topics)assert.ok(fs.existsSync(path.join(root,'games/polnoch',cover.src)),cover.src);});
 
 const { spawn } = require('node:child_process');
 
 test('every question declares a photo and answer art points to separate files', () => {
-  const content = new Function(read('games/polnoch/content.js') + '\nreturn gameContent;')();
+  const content = compile(contentFile, [], '\nreturn gameContent;')();
   const { quiz, estimates, lists, media } = content;
   assert.equal(media.quiz.length, quiz.flatMap(([, cards]) => cards).length);
   assert.equal(media.estimate.length, estimates.length);
@@ -64,7 +69,7 @@ test('audience hides answer art before reveal and honors appearance changes', ()
     body: { classList: { contains: () => true }, style: {}, toggleAttribute() {},
       prepend: layer => elements.set(layer.id, layer) }
   };
-  new Function('window', 'document', 'location', 'opener', 'addEventListener', stage)(
+  compile(stage, ['window', 'document', 'location', 'opener', 'addEventListener'])(
     {}, document, { protocol: 'file:', search: '' }, opener, (_, callback) => listener = callback);
   const image = { src: 'assets/21.jpg', alt: 'Часы' };
   const answerImage = { src: 'media/answers/clock.webp', alt: 'Угол 0°' };
@@ -92,7 +97,18 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
     cwd: root,
     env: { ...process.env, PORT: '0', TRIVIA_LAUNCHER: '1', TRIVIA_IP: '127.0.0.1' }
   });
-  t.after(() => child.kill());
+  const stopped = once(child, 'exit');
+  t.after(async () => {
+    // Closing the launcher pipe lets Node flush the server's coverage.
+    const timeout = setTimeout(() => child.kill(), 2_000);
+    child.stdin.end();
+    try {
+      const [code] = await stopped;
+      assert.equal(code, 0);
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
   let banner = '';
   for await (const chunk of child.stdout) {
     banner += chunk;
