@@ -10,13 +10,6 @@
   let offset = 0;
   const storageKey = 'polnoch-player';
   const join = el('join');
-  join.insertAdjacentHTML('afterend', '<details id="recovery" class="panel" hidden><summary>Переподключиться</summary>' +
-    '<form id="reconnect" class="controller-reconnect"><label for="recovery-code">Ваш код переподключения</label>' +
-    '<input id="recovery-code" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="36" required>' +
-    '<button class="primary">Вернуться в игру</button></form></details>');
-  el('controls').insertAdjacentHTML('beforeend', '<details><summary>Код переподключения</summary>' +
-    '<p>Сохраните код, если хотите вернуться из другого браузера или по новому адресу.</p>' +
-    '<input id="player-code" aria-label="Ваш код переподключения" readonly></details>');
   try { identity = JSON.parse(localStorage.getItem(storageKey)); } catch {}
   if (!identity) {
     try { identity = JSON.parse(sessionStorage.getItem(storageKey)); } catch {}
@@ -105,19 +98,12 @@
   setInterval(render, 200);
   join.onsubmit = async event => {
     event.preventDefault();
-    const result = await send('join', { name: el('nickname').value },
-      'Имя занято, мест больше нет или игра уже началась.');
+    const action = view?.started ? 'reconnect' : 'join';
+    const failure = view?.started ? 'В этой партии нет игрока с таким именем.' :
+      'Такое имя уже занято или достигнуто максимальное число игроков.';
+    const result = await send(action, { name: el('nickname').value }, failure);
     if (!result) return;
     rememberIdentity(result);
-    render();
-  };
-  el('reconnect').onsubmit = async event => {
-    event.preventDefault();
-    const input = el('recovery-code');
-    const result = await send('reconnect', { token: input.value.trim().toLowerCase() }, 'Код не найден в этой партии.');
-    if (!result) return;
-    rememberIdentity(result);
-    input.value = '';
     render();
   };
   el('ready').onclick = () => send('ready', { ready: !view.players[identity.id].ready });
