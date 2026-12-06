@@ -11,11 +11,14 @@ const { compileFunction } = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 
-async function launch(t, pack) {
+async function launch(t, pack, interfaces) {
   const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' };
   delete env.TRIVIA_PACK;
   if (pack) env.TRIVIA_PACK = pack;
-  const server = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: ['pipe', 'pipe', 'inherit'] });
+  const args = interfaces ? ['-e', `require('node:os').networkInterfaces = () => (${JSON.stringify(interfaces)}); require('./server.js')`] :
+    ['server.js'];
+  if (interfaces) delete env.TRIVIA_IP;
+  const server = spawn(process.execPath, args, { cwd: root, env, stdio: ['pipe', 'pipe', 'inherit'] });
   const closed = once(server, 'close');
   t.after(async () => {
     server.stdin.end();
@@ -31,7 +34,7 @@ async function launch(t, pack) {
     const [status, host, player] = line.split('\t');
     assert.equal(status, 'TRIVIA_READY');
 
-    const request = (route, options) => fetch(new URL(route, player), {
+    const request = (route, options) => fetch(new URL(route, host), {
       signal: AbortSignal.timeout(3000),
       ...options,
     });
@@ -76,6 +79,21 @@ async function launch(t, pack) {
   }
 }
 
+test('lobby offers Wi-Fi and Ethernet before virtual or self-assigned addresses', { timeout: 10_000 }, async t => {
+  const ipv4 = address => ({ address, family: 'IPv4', internal: false });
+  const { snapshot, player } = await launch(t, 'demo', {
+    'vEthernet (Wi-Fi)': [ipv4('172.20.0.1')],
+    'Wi-Fi 2': [ipv4('169.254.1.2')],
+    Ethernet: [ipv4('192.168.2.4'), ipv4('192.168.2.4')],
+    'Wi-Fi': [ipv4('192.168.1.4')],
+  });
+  const lobby = await snapshot();
+  assert.equal(lobby.joinUrl, player);
+  assert.deepEqual(lobby.joinAddresses.map(({ url }) => new URL(url).hostname),
+    ['192.168.1.4', '192.168.2.4', '172.20.0.1', '169.254.1.2']);
+  assert.ok(lobby.joinAddresses.every(({ url }) => new URL(url).port === new URL(player).port));
+});
+
 test('two players play a QR room using the demo pack', { timeout: 10_000 }, async t => {
   const { request, post, snapshot, panel, hostHeaders, player } = await launch(t, 'demo');
   assert.equal(panel, '/games/demo/index.html?room=1');
@@ -87,6 +105,7 @@ test('two players play a QR room using the demo pack', { timeout: 10_000 }, asyn
 
   const lobby = await snapshot();
   assert.equal(lobby.joinUrl, player);
+  assert.deepEqual(lobby.joinAddresses, [{ name: 'TRIVIA_IP', url: player }]);
   assert.match(await (await request(lobby.joinUrl)).text(), /Разминка · пульт игрока/);
   assert.match(await (await request('/theme.css')).text(), /общую тему/);
 

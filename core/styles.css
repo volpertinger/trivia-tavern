@@ -81,6 +81,7 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 .stage-lobby { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: clamp(1rem, 8vw, 6rem); justify-self: center; }
 .stage-lobby h2 { font-size: clamp(2rem, 5vw, 4.5rem); }
 .stage-lobby p { font-size: clamp(1rem, 2vw, 1.55rem); margin-top: .6rem; }
+.stage-lobby select { font: inherit; max-width: 100%; }
 .stage-lobby #stage-ready, .join-url { color: var(--gold); overflow-wrap: anywhere; }
 #join-qr { padding: 1rem; border-radius: .7rem; background: white; }
 #join-qr img, #join-qr canvas { max-width: min(256px, 66vw); height: auto; }

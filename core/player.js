@@ -72,7 +72,11 @@
     offset = view.now - Date.now();
     render();
   };
-  events.onerror = () => { connected = false; render(); };
+  events.onerror = () => {
+    connected = false;
+    if (view) render();
+    else el('connection').textContent = 'Не удалось связаться с игрой. Проверьте Wi-Fi и адрес на экране ведущего.';
+  };
   setInterval(render, 200);
   el('join').onsubmit = async event => {
     event.preventDefault();
