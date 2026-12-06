@@ -139,6 +139,18 @@ function endAttempt(correct) {
   question.tried.push(id);
   lastMiss = { question: question.id, id };
   question.closed = question.eligible.every(player => question.tried.includes(player));
+  if (question.auction) {
+    const next = question.eligible.find(playerId => !question.tried.includes(playerId));
+    if (next === undefined) {
+      question.closed = true;
+      question.deadline = null;
+    } else {
+      question.active = next;
+      question.answerDeadline = Date.now() + settings.answerSeconds * 1000;
+      question.deadline = null;
+    }
+    return;
+  }
   question.deadline = question.closed ? null : Date.now() + question.remaining;
 }
 
@@ -179,7 +191,9 @@ function command(action, payload) {
       .map(([playerId]) => Number(playerId));
     question.bidding = false;
     if (question.eligible.length) {
-      question.deadline = Date.now() + settings.questionSeconds * 1000;
+      question.active = question.eligible[0];
+      question.answerDeadline = Date.now() + settings.answerSeconds * 1000;
+      question.deadline = null;
     } else {
       question.closed = true;
       question.deadline = null;
