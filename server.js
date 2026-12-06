@@ -137,6 +137,10 @@ function endAttempt(correct) {
 function command(action, payload) {
   if (action === 'publish') {
     display = payload.view;
+    if (display?.scene) {
+      const { answer, answerImage, ...scene } = display.scene;
+      display = { ...display, scene };
+    }
     return true;
   }
   if (action === 'start') {
@@ -158,7 +162,8 @@ function command(action, payload) {
     lastMiss = null;
     return true;
   }
-  if (action === 'skip' && question?.id === payload.id && question.active === null && !question.closed) {
+  if (action === 'skip' && question?.id === payload.id && question.active === null &&
+    !question.closed && Date.now() >= question.deadline) {
     question.closed = true;
     question.deadline = null;
     return true;
@@ -186,6 +191,8 @@ async function body(req) {
   return JSON.parse(text);
 }
 
+const playerIdentity = ({ token, id }) => ({ token, id, roomId });
+
 function playerAction(action, data) {
   if (action === 'join') {
     const name = typeof data.name === 'string' ? data.name.trim().replace(/\s+/g, ' ') : '';
@@ -193,10 +200,11 @@ function playerAction(action, data) {
       players.some(player => player.name.toLowerCase() === name.toLowerCase())) return null;
     const player = { id: players.length, name, token: randomUUID(), ready: false };
     players.push(player);
-    return { token: player.token, id: player.id };
+    return playerIdentity(player);
   }
   const player = participant(data.token);
   if (!player) return null;
+  if (action === 'reconnect') return playerIdentity(player);
   if (action === 'ready' && !started) {
     player.ready = data.ready === true;
     return {};
@@ -204,8 +212,7 @@ function playerAction(action, data) {
   if (action !== 'buzz' || !question || question.closed || question.active !== null ||
     question.id !== data.id || !question.eligible.includes(player.id) || question.tried.includes(player.id)) return null;
   const now = Date.now();
-  if (now >= question.deadline) return null;
-  question.remaining = question.deadline - now;
+  question.remaining = Math.max(0, question.deadline - now);
   question.deadline = null;
   question.active = player.id;
   question.answerDeadline = now + settings.answerSeconds * 1000;

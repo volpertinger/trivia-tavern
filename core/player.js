@@ -8,18 +8,48 @@
   let identity;
   let busy = false;
   let offset = 0;
-  try { identity = JSON.parse(sessionStorage.getItem('polnoch-player')); } catch {}
+  let recoveryOpenedForRoom;
+  const storageKey = 'polnoch-player';
+  const join = el('join');
+  join.insertAdjacentHTML('afterend', '<details id="recovery" class="panel" hidden><summary>Переподключиться</summary>' +
+    '<form id="reconnect" class="controller-reconnect"><label for="recovery-code">Ваш код переподключения</label>' +
+    '<input id="recovery-code" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="36" required>' +
+    '<button class="primary">Вернуться в игру</button></form></details>');
+  el('controls').insertAdjacentHTML('beforeend', '<details><summary>Код переподключения</summary>' +
+    '<p>Сохраните код, если хотите вернуться из другого браузера или по новому адресу.</p>' +
+    '<input id="player-code" aria-label="Ваш код переподключения" readonly></details>');
+  try { identity = JSON.parse(localStorage.getItem(storageKey)); } catch {}
+  if (!identity) {
+    try { identity = JSON.parse(sessionStorage.getItem(storageKey)); } catch {}
+    if (identity) rememberIdentity(identity);
+  }
+
+  function rememberIdentity(result) {
+    identity = result;
+    try { localStorage.setItem(storageKey, JSON.stringify(identity)); } catch {}
+    try { sessionStorage.setItem(storageKey, JSON.stringify(identity)); } catch {}
+  }
 
   function render() {
     if (!view) return;
     const player = identity?.roomId === view.roomId && view.players[identity.id];
     const full = view.players.length >= view.settings.maxPlayers;
-    el('join').hidden = Boolean(player) || view.started || full;
+    join.hidden = Boolean(player) || view.started || full;
+    join.querySelector('button').disabled = !connected || busy;
+    el('recovery').hidden = Boolean(player);
+    el('reconnect').querySelector('button').disabled = !connected || busy;
+    if (!player && view.started && recoveryOpenedForRoom !== view.roomId) {
+      el('recovery').open = true;
+      recoveryOpenedForRoom = view.roomId;
+    }
     el('controls').hidden = !player;
     el('connection').textContent = !connected ? 'Связь потеряна. Переподключаемся…' :
-      !player && view.started ? 'Игра уже началась' : !player && full ? 'Все места заняты' : '';
+      !player && view.started ? 'Игра уже началась. Введите свой код, чтобы вернуться.' :
+        !player && full ? 'Все места заняты' : '';
     if (!player) return;
     el('identity').textContent = player.name;
+    const code = el('player-code');
+    if (code.value !== identity.token) code.value = identity.token;
     el('ready').hidden = view.started;
     el('ready').disabled = !connected || busy;
     el('ready').textContent = player.ready ? 'Отменить готовность' : 'Готов';
@@ -32,7 +62,7 @@
     const question = view.question;
     const now = Date.now() + offset;
     const canBuzz = question && !question.closed && question.active === null &&
-      question.deadline > now && question.eligible.includes(player.id) && !question.tried.includes(player.id);
+      question.eligible.includes(player.id) && !question.tried.includes(player.id);
     el('buzz').disabled = !canBuzz || !connected || busy;
     let status = 'Ждём вопрос';
     if (question) {
@@ -41,9 +71,8 @@
         status = remaining > 0 ? 'Вы отвечаете · ' + remaining + ' с' : 'Время ответа вышло. Ждём решения ведущего.';
       } else if (question.tried.includes(player.id)) status = 'Вы уже ответили на этот вопрос';
       else if (question.active !== null) status = 'Отвечает ' + view.players[question.active].name;
-      else if (canBuzz) status = 'Вопрос открыт';
+      else if (canBuzz) status = question.deadline > now ? 'Вопрос открыт' : 'Время вышло. Ещё можно ответить.';
       else if (question.closed) status = 'Вопрос завершён';
-      else if (question.deadline <= now) status = 'Время вышло. Ждём ведущего.';
       else status = 'Эта карточка адресована другому игроку';
     }
     if (!question && view.display?.scene?.question) status = view.display.scene.notice || 'Смотрите на общий экран';
@@ -58,7 +87,7 @@
     try {
       const response = await fetch('/api/' + action, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...payload, token: identity?.token })
+        body: JSON.stringify({ token: identity?.token, ...payload })
       });
       if (response.ok) return await response.json();
       if (failure) el('error').textContent = failure;
@@ -82,13 +111,21 @@
     else el('connection').textContent = 'Не удалось связаться с игрой. Проверьте Wi-Fi и адрес на экране ведущего.';
   };
   setInterval(render, 200);
-  el('join').onsubmit = async event => {
+  join.onsubmit = async event => {
     event.preventDefault();
     const result = await send('join', { name: el('nickname').value },
       'Имя занято, мест больше нет или игра уже началась.');
     if (!result) return;
-    identity = { ...result, roomId: view.roomId };
-    try { sessionStorage.setItem('polnoch-player', JSON.stringify(identity)); } catch {}
+    rememberIdentity(result);
+    render();
+  };
+  el('reconnect').onsubmit = async event => {
+    event.preventDefault();
+    const input = el('recovery-code');
+    const result = await send('reconnect', { token: input.value.trim().toLowerCase() }, 'Код не найден в этой партии.');
+    if (!result) return;
+    rememberIdentity(result);
+    input.value = '';
     render();
   };
   el('ready').onclick = () => send('ready', { ready: !view.players[identity.id].ready });
