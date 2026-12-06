@@ -11,12 +11,31 @@ const hostKey = randomUUID();
 const roomId = randomUUID();
 const players = [];
 const streams = new Set();
-const pack = '/games/polnoch/';
+const packId = process.env.TRIVIA_PACK ?? 'polnoch';
+if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(packId)) {
+  console.error('TRIVIA_PACK должен содержать латинские строчные буквы, цифры и дефисы.');
+  process.exit(1);
+}
+
+const pack = '/games/' + packId + '/';
+const packFiles = ['index.html', 'content.js', 'theme.css', 'screen.html', 'player.html'];
 const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/qrcode.js',
   pack + 'theme.css', pack + 'screen.html', pack + 'player.html']);
 const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', pack + 'index.html', pack + 'content.js']);
+const imageTypes = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+  '.js': 'text/javascript; charset=utf-8', ...imageTypes };
+const diskPath = route => path.join(__dirname, route.slice(1));
+
+function isPublicImage(file) {
+  if (!Object.hasOwn(imageTypes, path.extname(file))) return false;
+  if (file.startsWith(pack)) {
+    return /^(?:assets|media)\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.[a-z]+$/.test(file.slice(pack.length));
+  }
+  return /^\/core\/assets\/backgrounds\/[a-z0-9_-]+\.webp$/.test(file);
+}
+
+const aliases = { '/': pack + 'player.html', '/theme.css': pack + 'theme.css' };
 let started = false;
 let display = null;
 let question = null;
@@ -180,15 +199,12 @@ const server = http.createServer(async (req, res) => {
       broadcast();
       return;
     }
-    const file = route === '/' ? pack + 'player.html' : route;
-    const asset = /^\/games\/polnoch\/assets\/\d{1,2}\.jpg$/.test(file) ||
-      /^\/core\/assets\/backgrounds\/(?:classic|winter|travelers|royal|magic)\.webp$/.test(file) ||
-      /^\/games\/polnoch\/media\/topics\/(?:world|cinema|facts|food|logic)\.webp$/.test(file) ||
-      /^\/games\/polnoch\/media\/answers\/(?:clock|bell|cube)\.webp$/.test(file);
+    const file = Object.hasOwn(aliases, route) ? aliases[route] : route;
+    const asset = isPublicImage(file);
     if (req.method !== 'GET' || !(asset || publicFiles.has(file) || (hostFiles.has(file) && authorized(req)))) {
       return json(res, 404, {});
     }
-    const contents = await fs.readFile(path.join(__dirname, file.slice(1))).catch(error => {
+    const contents = await fs.readFile(diskPath(file)).catch(error => {
       if (error.code !== 'ENOENT') throw error;
       return null;
     });
@@ -201,7 +217,19 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, '0.0.0.0', () => {
+async function start() {
+  for (const name of packFiles) {
+    const file = diskPath(pack + name);
+    const entry = await fs.stat(file).catch(error => {
+      if (error.code === 'ENOENT') return undefined;
+      throw error;
+    });
+    if (!entry?.isFile()) throw new Error('Набор «' + packId + '»: отсутствует файл ' + name);
+  }
+  server.listen(port, '0.0.0.0', announce);
+}
+
+function announce() {
   const hostUrl = 'http://127.0.0.1:' + server.address().port + '/host?key=' + hostKey;
   if (process.env.TRIVIA_LAUNCHER === '1') {
     // The Windows launcher owns this process through the stdin pipe.
@@ -212,4 +240,9 @@ server.listen(port, '0.0.0.0', () => {
     console.log('Ведущий: ' + hostUrl);
     console.log('Игроки: ' + joinUrl());
   }
+}
+
+start().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
 });
