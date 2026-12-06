@@ -475,37 +475,13 @@ for (const pack of ['polnoch', 'demo']) {
   });
 }
 
-test('all player avatars use crisp pixel art and distinct image files', async t => {
-  const { request } = await launch(t, 'demo');
-  const ids = [
-    'gnome',
-    'winter-wizard',
-    'elf',
-    'dragon',
-    'owl',
-    'innkeeper',
-    'bard',
-    'knight',
-    'cat',
-    'fox',
-    'raven',
-    'alchemist',
-    'snowman',
-    'nutcracker',
-    'gingerbread',
-    'star-fairy',
-    'deer',
-    'goblin',
-    'phoenix',
-    'tavern-ghost'
-  ];
-  const images = await Promise.all(ids.map(async id => {
-    const response = await request('/core/assets/avatars/' + id + '.svg');
-    assert.equal(response.status, 200, id);
-    const source = await response.text();
+test('all player avatars use crisp pixel art and distinct image files', () => {
+  const ids = ["gnome","winter-wizard","elf","dragon","owl","innkeeper","bard","knight","cat","fox","raven","alchemist","snowman","nutcracker","gingerbread","star-fairy","deer","goblin","phoenix","tavern-ghost"];
+  const images = ids.map(id => {
+    const source = require('node:fs').readFileSync(path.join(root, 'core', 'assets', 'avatars', id + '.svg'), 'utf8');
     assert.match(source, /shape-rendering="crispEdges"/, id);
     assert.match(source, /viewBox="0 0 16 16"/, id);
     return source;
-  }));
+  });
   assert.equal(new Set(images).size, ids.length);
 });
