@@ -72,9 +72,12 @@ test('history persists question outcomes as device-local attempts', () => {
   const values = new Map();
   const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
   const store = createHistoryStore(storage, 'round-history');
-  store.record('question-1', 'correct', '2026-01-01T00:00:00.000Z');
+  store.markAsked('question-1', '2026-01-01T00:00:00.000Z');
+  assert.equal(store.read()['question-1'][0].result, null);
+  store.record('question-1', 'correct', '2026-01-01T00:00:20.000Z');
   store.record('question-1', 'unanswered', '2026-01-02T00:00:00.000Z');
   assert.deepEqual(store.read()['question-1'].map(attempt => attempt.result), ['correct', 'unanswered']);
+  assert.equal(store.read()['question-1'][0].askedAt, '2026-01-01T00:00:00.000Z');
   values.set('broken', '{');
   assert.deepEqual(createHistoryStore(storage, 'broken').read(), {});
   assert.throws(() => store.record('question-1', 'wrong'), /correct или unanswered/);

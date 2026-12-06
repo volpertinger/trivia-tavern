@@ -416,6 +416,7 @@ if (!window.quizStage?.isScreen) {
 
   function adjudicate(card, label, eligible, points, miss = 0, sharedQuestionId = null, roomQuestionStarted = false, stakeAmounts = null) {
     const image = card.image || media.quiz?.[card.id];
+    try { questionHistory.markAsked(card.questionId || String(card.id)); } catch {}
     const attempted = new Set();
     let selected = null;
     let winner;

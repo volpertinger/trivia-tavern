@@ -124,11 +124,24 @@
     }
     return {
       read,
+      markAsked(questionId, at = new Date().toISOString()) {
+        const history = read();
+        const attempts = Array.isArray(history[questionId]) ? history[questionId] : [];
+        history[questionId] = [...attempts, { askedAt: at, result: null }];
+        storage.setItem(key, JSON.stringify(history));
+        return history;
+      },
       record(questionId, result, at = new Date().toISOString()) {
         if (!['correct', 'unanswered'].includes(result)) throw new TypeError('Результат должен быть correct или unanswered.');
         const history = read();
         const attempts = Array.isArray(history[questionId]) ? history[questionId] : [];
-        history[questionId] = [...attempts, { result, at }];
+        const last = attempts[attempts.length - 1];
+        if (last && last.result === null) {
+          attempts[attempts.length - 1] = { ...last, result, answeredAt: at };
+          history[questionId] = attempts;
+        } else {
+          history[questionId] = [...attempts, { askedAt: at, result, answeredAt: at }];
+        }
         storage.setItem(key, JSON.stringify(history));
         return history;
       },
