@@ -364,7 +364,7 @@ window.quizStage = (() => {
       };
       fill();
       updatePreview();
-      form.elements.background.onchange = () => { explicitBackground = true; };
+      form.elements.background.onchange = () => { explicitBackground = true; update(); };
       form.oninput = () => {
         appearance = normalize({ background: form.elements.background.value, backgroundDim: Number(form.elements.backgroundDim.value) / 100, backgroundBlur: Number(form.elements.backgroundBlur.value), showTopicCovers: form.elements.showTopicCovers.checked, showAnswerImages: form.elements.showAnswerImages.checked });
         enabledTracks = Array.from(form.querySelectorAll('input[name="musicTrack"]:checked'), input => input.value);
