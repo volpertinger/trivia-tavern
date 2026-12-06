@@ -95,7 +95,7 @@ test('lobby offers Wi-Fi and Ethernet before virtual or self-assigned addresses'
   assert.ok(lobby.joinAddresses.every(({ url }) => new URL(url).port === new URL(player).port));
 });
 
-test('two players play a QR room using the demo pack', { timeout: 45_000 }, async t => {
+test('two players play a QR room using the demo pack', { timeout: 65_000 }, async t => {
   const { request, post, snapshot, panel, hostHeaders, player } = await launch(t, 'demo');
   assert.equal(panel, '/games/demo/index.html?room=1');
   assert.match(await (await request(panel, { headers: hostHeaders })).text(), /src="content\.js"/);
@@ -117,10 +117,24 @@ test('two players play a QR room using the demo pack', { timeout: 45_000 }, asyn
   await post('ready', { token: second.token, ready: true });
   await post('host', { action: 'start' });
 
+  assert.equal(first.roomId, lobby.roomId);
+  assert.deepEqual(await post('reconnect', { token: first.token }), first);
+  await post('reconnect', { token: 'invalid-code' }, 409);
+  await post('join', { name: 'Анна' }, 409);
+  assert.deepEqual((await snapshot()).players, [
+    { id: first.id, name: 'Анна', ready: true },
+    { id: second.id, name: 'Борис', ready: true },
+  ]);
+
+  const scene = { question: 'Вопрос', answer: 'Приватный ответ', answerImage: { src: 'answer.webp' } };
+  await post('host', { action: 'publish', view: { scene } });
+  assert.deepEqual((await snapshot()).display.scene, { question: scene.question });
+
   const id = 'demo-question';
   await post('host', { action: 'question', id, eligible: [first.id, second.id], seconds: 20 });
   let view = await snapshot();
   assert.ok(view.question.deadline > view.now);
+  await post('host', { action: 'skip', id }, 409);
   await post('buzz', { id, token: first.token });
   view = await snapshot();
   assert.equal(view.question.active, first.id);
@@ -156,9 +170,29 @@ test('two players play a QR room using the demo pack', { timeout: 45_000 }, asyn
   assert.equal(view.question.id, unanswered);
   assert.equal(view.question.closed, false);
   assert.deepEqual(view.question.tried, []);
+  assert.deepEqual(await post('reconnect', { token: first.token }), first);
+  await post('buzz', { id: unanswered, token: first.token });
+  view = await snapshot();
+  assert.equal(view.question.remaining, 0);
+  assert.equal(view.question.active, first.id);
+  assert.ok(view.question.answerDeadline > view.now);
+  await post('host', { action: 'skip', id: unanswered }, 409);
+  await post('host', { action: 'judge', id: unanswered, player: first.id, correct: false });
+  view = await snapshot();
+  assert.ok(view.now >= view.question.deadline);
+  assert.equal(view.question.closed, false);
   await post('buzz', { id: unanswered, token: first.token }, 409);
-  await post('host', { action: 'skip', id: unanswered });
+  await post('buzz', { id: unanswered, token: second.token });
+  await post('host', { action: 'judge', id: unanswered, player: second.id, correct: true });
   assert.equal((await snapshot()).question.closed, true);
+
+  const skip = 'skip-question';
+  await post('host', { action: 'question', id: skip, eligible: [first.id, second.id], seconds: 20 });
+  view = await snapshot();
+  await delay(view.question.deadline - view.now + 50);
+  await post('host', { action: 'skip', id: skip });
+  assert.equal((await snapshot()).question.closed, true);
+  await post('buzz', { id: skip, token: second.token }, 409);
 });
 
 for (const pack of ['polnoch', 'demo']) {
