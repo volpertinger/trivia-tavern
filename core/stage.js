@@ -125,6 +125,11 @@ window.quizStage = (() => {
     function render(view) {
       if (!view) return;
       applyAppearance(view.appearance);
+      const track = el('stage-track');
+      if (track) {
+        track.textContent = view.musicTitle || '';
+        track.hidden = !view.musicTitle;
+      }
       if (view.intro) {
         if (previous !== 'intro') {
           previous = 'intro';
@@ -253,6 +258,7 @@ window.quizStage = (() => {
   const sound = el('sound');
   const nextTrack = el('next-track');
   const trackName = el('track-name');
+  let currentMusicTitle = '';
 
   const appearanceKey = 'trivia-tavern:appearance';
   const musicKey = 'trivia-tavern:music-playlist';
@@ -293,7 +299,7 @@ window.quizStage = (() => {
       view.roundTitle = (names[appearance.background] || names.classic) + ' раунд · ' + view.roundNumber;
       view.roundBackground = appearance.background;
     }
-    view = { ...view, appearance: roundAppearance };
+    view = { ...view, appearance: roundAppearance, musicTitle: currentMusicTitle };
     latest = view;
     if (room) {
       room.publish(view);
@@ -420,6 +426,8 @@ window.quizStage = (() => {
     if (music) {
       sound.hidden = false;
       music.onChange = title => {
+        currentMusicTitle = title || '';
+        if (latest) publish(latest);
         sound.textContent = title ? 'Музыка: вкл.' : 'Музыка: выкл.';
         sound.setAttribute('aria-pressed', Boolean(title));
         if (nextTrack) nextTrack.hidden = !title;

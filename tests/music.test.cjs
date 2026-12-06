@@ -209,3 +209,22 @@ test('volume applies to current and future synthesized tracks and MP3 cues', asy
   music.setVolume(NaN);
   assert.equal(media[1].volume, 0.48);
 });
+
+test('current track is shown in the top-right music label on host and audience screens', () => {
+  const hostPages = ['games/demo/index.html', 'games/polnoch/index.html'];
+  const audiencePages = ['games/demo/screen.html', 'games/polnoch/screen.html'];
+  for (const page of hostPages) {
+    const html = readFileSync(path.join(__dirname, '..', page), 'utf8');
+    assert.match(html, /id="track-name" class="music-now-playing"/);
+    assert.doesNotMatch(html, /<span id="track-name"[^>]*><\/span>/);
+  }
+  for (const page of audiencePages) {
+    const html = readFileSync(path.join(__dirname, '..', page), 'utf8');
+    assert.match(html, /id="stage-track" class="music-now-playing"/);
+  }
+  const stage = readFileSync(path.join(__dirname, '../core/stage.js'), 'utf8');
+  assert.match(stage, /musicTitle: currentMusicTitle/);
+  assert.match(stage, /track\.textContent = view\.musicTitle/);
+  assert.match(stage, /if \(latest\) publish\(latest\)/);
+  assert.match(readFileSync(path.join(__dirname, '../core/styles.css'), 'utf8'), /\.music-now-playing\s*\{[^}]*position: fixed;[^}]*top:[^}]*right:/s);
+});

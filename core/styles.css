@@ -185,3 +185,23 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
   letter-spacing: .03em;
 }
 
+
+.music-now-playing {
+  position: fixed;
+  z-index: 5;
+  top: clamp(.75rem, 2vw, 1.5rem);
+  right: clamp(.75rem, 2vw, 1.5rem);
+  max-width: min(34vw, 24rem);
+  overflow: hidden;
+  padding: .45rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  background: var(--dialog);
+  color: var(--gold);
+  font-size: clamp(.75rem, 1.2vw, .95rem);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wrap > header .music-now-playing { position: fixed; }
+.stage-header .music-now-playing { text-align: right; }
