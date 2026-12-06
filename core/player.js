@@ -11,12 +11,26 @@
   const storageKey = 'polnoch-player';
   const join = el('join');
   const avatars = [
-    ['gnome', 'Гном'], ['winter-wizard', 'Зимний волшебник'], ['elf', 'Эльф'], ['dragon', 'Дракон'],
-    ['owl', 'Сова'], ['innkeeper', 'Хозяин таверны'], ['bard', 'Бард'], ['knight', 'Рыцарь'],
-    ['cat', 'Кот'], ['fox', 'Лиса'], ['raven', 'Ворон'], ['alchemist', 'Алхимик'],
-    ['snowman', 'Снеговик'], ['nutcracker', 'Щелкунчик'], ['gingerbread', 'Пряничный человечек'],
-    ['star-fairy', 'Звёздная фея'], ['deer', 'Олень'], ['goblin', 'Гоблин'],
-    ['phoenix', 'Феникс'], ['tavern-ghost', 'Призрак таверны']
+    ['gnome', 'Факел'],
+    ['winter-wizard', 'Заколдованный меч'],
+    ['elf', 'Зелье удачи'],
+    ['dragon', 'Дракончик'],
+    ['owl', 'Сова-библиотекарь'],
+    ['innkeeper', 'Мимик-сундучок'],
+    ['bard', 'Волшебная лира'],
+    ['knight', 'Щит с улыбкой'],
+    ['cat', 'Кот-маг'],
+    ['fox', 'Лисёнок-алхимик'],
+    ['raven', 'Ворон-оракул'],
+    ['alchemist', 'Колба с искрами'],
+    ['snowman', 'Милый призрак'],
+    ['nutcracker', 'Маленький голем'],
+    ['gingerbread', 'Пряничный дракончик'],
+    ['star-fairy', 'Звёздная фея'],
+    ['deer', 'Лунный олень'],
+    ['goblin', 'Грибной гном'],
+    ['phoenix', 'Птенец-феникс'],
+    ['tavern-ghost', 'Летающий гримуар']
   ];
   let selectedAvatar = 'gnome';
   const avatarOptions = el('avatar-options');

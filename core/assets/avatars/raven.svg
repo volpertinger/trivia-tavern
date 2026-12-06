@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="raven tavern avatar">
-<defs><linearGradient id="coat" x2="0" y2="1"><stop stop-color="#4f536f"/><stop offset="1" stop-color="#263242"/></linearGradient></defs>
-<path d="M17 128 Q19 91 48 87 L64 94 80 87 Q109 91 111 128Z" fill="url(#coat)" stroke="#253040" stroke-width="4"/>
-<path d="M47 82 L46 96 64 110 82 96 81 82Z" fill="#edc79f" stroke="#513d34" stroke-width="3"/>
-<path d="M35 51 Q35 29 64 28 Q93 29 93 51 L89 72 Q84 89 64 91 Q44 89 39 72Z" fill="#f0c59b" stroke="#513d34" stroke-width="3"/>
-<path d="M45 58 Q51 53 57 58 M71 58 Q77 53 83 58" fill="none" stroke="#777f9f" stroke-width="6" stroke-linecap="round"/>
-<circle cx="51" cy="64" r="3" fill="#352d31"/><circle cx="77" cy="64" r="3" fill="#352d31"/>
-<path d="M62 64 Q59 72 65 74" fill="none" stroke="#bd866c" stroke-width="3" stroke-linecap="round"/>
-<path d="M55 81 Q64 85 73 81" fill="none" stroke="#9b514e" stroke-width="3" stroke-linecap="round"/>
-<path d="M25 45 Q28 15 64 14 Q99 17 103 46 L87 38 64 32 42 39Z" fill="#d6d8e9" stroke="#513d34" stroke-width="4" stroke-linejoin="round"/>
-<circle cx="64" cy="29" r="5" fill="#fff2c4"/><circle cx="64" cy="29" r="2" fill="#4f536f"/>
-<path d="M45 99 L64 111 83 99" fill="none" stroke="#f4d9a4" stroke-width="3"/>
-<circle cx="64" cy="112" r="4" fill="#d6d8e9" stroke="#f7dfab" stroke-width="2"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#a7c3ef" d="M3 1h10v2h2v10h-2v2H3v-2H1V3h2z"/><path fill="#fff8e8" d="M4 2h2v1H4zM2 5h1v2H2zm11 7h1v2h-2v-1h1z"/><path fill="#493d60" d="M3 14h3v1H3z"/><path fill="#41445f" d="M4 3h7l3 3-3 1v3l-2 3H5l-2-3V6z"/><path fill="#20263e" d="M4 5H2v2l4 1zm5 1h2v2H9z"/><path fill="#ffc759" d="M11 6h3l-3 2z"/><path fill="#f4edcf" d="M6 6h1v1H6z"/><path fill="#7863b7" d="M6 12h2v2H6z"/></svg>

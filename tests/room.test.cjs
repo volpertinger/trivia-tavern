@@ -170,13 +170,13 @@ test('two players play a QR room using the demo pack', { timeout: 20_000 }, asyn
 
 test('profiles keep the chosen avatar and assigned color when rejoining by username', { timeout: 10_000 }, async t => {
   const { post, snapshot, request } = await launch(t, 'demo');
-  const first = await post('join', { name: '  Анна   Иванова ', avatarId: 'phoenix' });
-  assert.equal(first.avatarId, 'phoenix');
+  const first = await post('join', { name: '  Анна   Иванова ', avatarId: 'gnome' });
+  assert.equal(first.avatarId, 'gnome');
   assert.equal(first.color, '#e76f51');
 
-  const reused = await post('reconnect', { name: 'анна иванова', avatarId: 'owl' });
+  const reused = await post('reconnect', { name: 'анна иванова', avatarId: 'dragon' });
   assert.deepEqual(reused, first);
-  const duplicate = await post('join', { name: 'АННА ИВАНОВА', avatarId: 'owl' });
+  const duplicate = await post('join', { name: 'АННА ИВАНОВА', avatarId: 'dragon' });
   assert.deepEqual(duplicate, first);
   assert.deepEqual((await snapshot()).players, [{
     id: first.id, name: 'Анна Иванова', ready: false, avatarId: 'phoenix', color: '#e76f51'
@@ -474,3 +474,38 @@ for (const pack of ['polnoch', 'demo']) {
     }
   });
 }
+
+test('all player avatars use crisp pixel art and distinct image files', async t => {
+  const { request } = await launch(t, 'demo');
+  const ids = [
+    'gnome',
+    'winter-wizard',
+    'elf',
+    'dragon',
+    'owl',
+    'innkeeper',
+    'bard',
+    'knight',
+    'cat',
+    'fox',
+    'raven',
+    'alchemist',
+    'snowman',
+    'nutcracker',
+    'gingerbread',
+    'star-fairy',
+    'deer',
+    'goblin',
+    'phoenix',
+    'tavern-ghost'
+  ];
+  const images = await Promise.all(ids.map(async id => {
+    const response = await request('/core/assets/avatars/' + id + '.svg');
+    assert.equal(response.status, 200, id);
+    const source = await response.text();
+    assert.match(source, /shape-rendering="crispEdges"/, id);
+    assert.match(source, /viewBox="0 0 16 16"/, id);
+    return source;
+  }));
+  assert.equal(new Set(images).size, ids.length);
+});

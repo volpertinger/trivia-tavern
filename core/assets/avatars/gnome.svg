@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="gnome tavern avatar">
-<defs><linearGradient id="coat" x2="0" y2="1"><stop stop-color="#c95743"/><stop offset="1" stop-color="#263242"/></linearGradient></defs>
-<path d="M17 128 Q19 91 48 87 L64 94 80 87 Q109 91 111 128Z" fill="url(#coat)" stroke="#253040" stroke-width="4"/>
-<path d="M47 82 L46 96 64 110 82 96 81 82Z" fill="#edc79f" stroke="#513d34" stroke-width="3"/>
-<path d="M35 51 Q35 29 64 28 Q93 29 93 51 L89 72 Q84 89 64 91 Q44 89 39 72Z" fill="#f0c59b" stroke="#513d34" stroke-width="3"/>
-<path d="M45 58 Q51 53 57 58 M71 58 Q77 53 83 58" fill="none" stroke="#6e9b74" stroke-width="6" stroke-linecap="round"/>
-<circle cx="51" cy="64" r="3" fill="#47352f"/><circle cx="77" cy="64" r="3" fill="#47352f"/>
-<path d="M62 64 Q59 72 65 74" fill="none" stroke="#bd866c" stroke-width="3" stroke-linecap="round"/>
-<path d="M55 81 Q64 85 73 81" fill="none" stroke="#9b514e" stroke-width="3" stroke-linecap="round"/>
-<path d="M40 74 Q64 88 88 74 Q85 111 64 113 Q43 109 40 74Z" fill="#eee3ce" stroke="#543d33" stroke-width="3"/><path d="M50 91 Q64 96 78 91" fill="none" stroke="#b99d7d" stroke-width="3" stroke-linecap="round"/><path d="M25 48 Q26 13 64 8 Q102 13 103 48 L84 37 64 25 44 37Z" fill="#f6d36b" stroke="#513d34" stroke-width="4" stroke-linejoin="round"/>
-<circle cx="64" cy="29" r="5" fill="#fff2c4"/><circle cx="64" cy="29" r="2" fill="#c95743"/>
-<path d="M45 99 L64 111 83 99" fill="none" stroke="#f4d9a4" stroke-width="3"/>
-<circle cx="64" cy="112" r="4" fill="#f6d36b" stroke="#f7dfab" stroke-width="2"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#ffb347" d="M3 1h10v2h2v10h-2v2H3v-2H1V3h2z"/><path fill="#fff8e8" d="M4 2h2v1H4zM2 5h1v2H2zm11 7h1v2h-2v-1h1z"/><path fill="#493d60" d="M3 14h3v1H3z"/><path fill="#74452c" d="M6 1h4v1h2v2h1v3H3V4h1V2h2z"/><path fill="#ffcf91" d="M5 6h6v5H5z"/><path fill="#fff0cf" d="M4 10h8v3h-2v2H6v-2H4z"/><path fill="#49312e" d="M6 7h1v1H6zm4 0h1v1h-1z"/><path fill="#e97454" d="M7 9h2v1H7z"/></svg>
