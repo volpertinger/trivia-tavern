@@ -170,7 +170,6 @@ if (!window.quizStage?.isScreen) {
     el('undo').disabled = !current.history.length;
 
     if (state.mode === 'quiz') {
-      board = rounds[current.roundIndex || 0]?.topics || rounds[0]?.topics || [];
       if (bankMode) board = rounds[current.roundIndex || 0]?.topics || rounds[0]?.topics || board;
       const activeRound = bankMode ? effectiveRound(rounds[current.roundIndex || 0]) : null;
       const activeCards = bankMode ? activeRound?.topics.flatMap(topic => topic.cards) || [] : cards;
@@ -192,11 +191,12 @@ if (!window.quizStage?.isScreen) {
       grid.style.setProperty('--rows', Math.max(...board.map(column => column.cards.length)));
       el('game').querySelectorAll('[data-card]').forEach(button => button.onclick = () => openQuiz(Number(button.dataset.card)));
       el('final').onclick = current.final ? showResults : openFinal;
-      if (bankMode && el('next-round')) el('next-round').onclick = () => {
-        stage.play('round-transition');
+      if (bankMode && el('next-round')) el('next-round').onclick = async event => {
+        event.currentTarget.disabled = true;
         current.roundIndex = (current.roundIndex || 0) + 1;
         board = rounds[current.roundIndex].topics;
         save();
+        await showRoundIntro('round-transition');
         render();
       };
       el('progress').textContent = 'Раунд '+((current.roundIndex || 0)+1)+' из '+rounds.length+' · сыграно '+playedInRound+' из '+activeCards.length;
@@ -425,7 +425,11 @@ if (!window.quizStage?.isScreen) {
     el('close').onclick = close;
   }
 
-  function openQuiz(id) {
+  async function openQuiz(id) {
+    const quiz = state.games.quiz;
+    if (stage && quiz.introShownRound !== (quiz.roundIndex || 0)) {
+      await showRoundIntro();
+    }
     const card = cards[id];
     stage?.play('quiz');
     if (card.special?.type === 'cat') {
@@ -830,40 +834,45 @@ if (!window.quizStage?.isScreen) {
     el('close').onclick = close;
   }
 
-  function showIntro() {
+  function showIntro(roundIndex, music = 'intro') {
     const slideMs = bankMode ? 2200 : 3500;
-    const topics = bankMode
-      ? rounds.flatMap(round => effectiveRound(round).topics.map(topic => ({
-          title: effectiveRound(round).title + ' · ' + topic.name,
+    const round = bankMode ? effectiveRound(rounds[roundIndex]) : null;
+    const topics = round
+      ? round.topics.map(topic => ({
+          title: round.title + ' · ' + topic.name,
           cover: { src: topic.illustration, alt: topic.name }
-        })))
+        }))
       : board.map(({ title, cover }) => ({ title, cover }));
-    intro = { startedAt: Date.now(), slideMs, topics };
+    if (!topics.length) return;
 
-    stage.play('intro');
+    intro = { startedAt: Date.now(), slideMs, topics };
+    stage.play(music);
     publish();
-    open(heading('Темы викторины') + '<div id="intro-preview"></div>' +
-      '<button id="skip-intro" class="primary">Перейти к игре</button>');
+    open(heading('Темы викторины') + '<div id="intro-preview"></div>');
+    dialog.oncancel = event => event.preventDefault();
     const preview = el('intro-preview');
     const showSlide = () => stage.renderIntro(preview, intro);
     showSlide();
 
     return new Promise(resolve => {
       const slides = setInterval(showSlide, 150);
-      const end = setTimeout(finish, slideMs * topics.length);
-      function finish() {
+      setTimeout(() => {
         clearInterval(slides);
-        clearTimeout(end);
         dialog.oncancel = null;
         dialog.close();
         resolve();
-      }
-      dialog.oncancel = event => {
-        event.preventDefault();
-        finish();
-      };
-      el('skip-intro').onclick = finish;
+      }, slideMs * topics.length);
     });
+  }
+
+  async function showRoundIntro(music) {
+    if (!stage) return;
+    const quiz = state.games.quiz;
+    const roundIndex = quiz.roundIndex || 0;
+    await showIntro(roundIndex, music);
+    quiz.introShownRound = roundIndex;
+    save();
+    finishIntro();
   }
 
   function finishIntro() {
@@ -902,10 +911,7 @@ if (!window.quizStage?.isScreen) {
     if (!confirm('Сбросить счёт и задания выбранной игры?')) return;
     state.games[state.mode] = fresh(state.names.length);
     save();
-    if (stage) {
-      await showIntro();
-      finishIntro();
-    }
+    if (state.mode === 'quiz') await showRoundIntro();
     render();
   };
   document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => {
@@ -926,7 +932,7 @@ if (!window.quizStage?.isScreen) {
     start.onclick = async () => {
       starting = true;
       start.disabled = true;
-      if (stage) await showIntro();
+      if (stage) await showIntro(0);
       if (loaded) return;
       if (await room.command('start')) return;
       starting = false;
@@ -955,7 +961,10 @@ if (!window.quizStage?.isScreen) {
       if (state.roomId !== view.roomId) {
         state = { roomId: view.roomId, mode: 'quiz', names, games: freshGames(names.length) };
       }
-      if (intro) finishIntro();
+      if (intro) {
+        state.games.quiz.introShownRound = 0;
+        finishIntro();
+      }
       room.command('clear');
       el('lobby').hidden = true;
       el('host-game').hidden = false;
@@ -968,8 +977,7 @@ if (!window.quizStage?.isScreen) {
     introButton.setAttribute('aria-haspopup', 'dialog');
     el('audience-window').after(introButton);
     introButton.onclick = async () => {
-      await showIntro();
-      finishIntro();
+      await showRoundIntro();
       publish();
     };
   }
