@@ -63,7 +63,7 @@ const gameContent = {
   lists,
   finalClue,
   scoring: {
-    auction: { maxStake: 700, deductOnMiss: true },
+    auction: { maxStake: 1500, deductOnMiss: true },
     final: { maxStake: null, deductOnMiss: true }
   }
 };
