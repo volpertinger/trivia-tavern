@@ -1,0 +1,200 @@
+'use strict';
+
+const http = require('node:http');
+const os = require('node:os');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+
+const port = Number(process.env.PORT || 3000);
+const hostKey = randomUUID();
+const roomId = randomUUID();
+const players = [];
+const streams = new Set();
+const pack = '/games/polnoch/';
+const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/qrcode.js',
+  pack + 'theme.css', pack + 'screen.html', pack + 'player.html']);
+const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', pack + 'index.html', pack + 'content.js']);
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg' };
+let started = false;
+let display = null;
+let question = null;
+let lastMiss = null;
+let answerTimer;
+
+const interfaces = Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) =>
+  addresses.filter(address => address.family === 'IPv4' && !address.internal)
+    .map(address => ({ name, ip: address.address })));
+const lan = process.env.TRIVIA_IP ||
+  interfaces.find(({ name }) => /wi.fi|wireless|беспровод/i.test(name))?.ip ||
+  interfaces.find(({ name }) => /ethernet|^en|^eth/i.test(name) && !/vEthernet|virtual/i.test(name))?.ip ||
+  interfaces[0]?.ip || '127.0.0.1';
+const joinUrl = () => 'http://' + lan + ':' + server.address().port + '/';
+const authorized = req => String(req.headers.cookie || '').split(/;\s*/).includes('triviaHost=' + hostKey);
+const participant = token => players.find(player => player.token === token);
+
+function snapshot() {
+  return {
+    roomId, started, joinUrl: joinUrl(), display, lastMiss, now: Date.now(),
+    players: players.map(({ id, name, ready }) => ({ id, name, ready })),
+    question: question && {
+      id: question.id, eligible: question.eligible, tried: question.tried, active: question.active,
+      deadline: question.deadline, remaining: question.remaining,
+      answerDeadline: question.answerDeadline, closed: question.closed
+    }
+  };
+}
+
+function broadcast() {
+  const data = 'data: ' + JSON.stringify(snapshot()) + '\n\n';
+  for (const stream of streams) stream.write(data);
+}
+
+function endAttempt(correct, timeout = false) {
+  clearTimeout(answerTimer);
+  const id = question.active;
+  question.active = null;
+  question.answerDeadline = null;
+  if (correct) {
+    question.closed = true;
+    question.deadline = null;
+    return;
+  }
+  question.tried.push(id);
+  lastMiss = { question: question.id, id, timeout };
+  question.closed = question.eligible.every(player => question.tried.includes(player));
+  question.deadline = question.closed ? null : Date.now() + question.remaining;
+}
+
+function command(action, payload) {
+  if (action === 'publish') {
+    display = payload.view;
+    return true;
+  }
+  if (action === 'start') {
+    if (started || players.length < 2 || players.some(player => !player.ready)) return false;
+    started = true;
+    return true;
+  }
+  if (!started) return false;
+  if (action === 'question') {
+    if (!Array.isArray(payload.eligible) || !payload.eligible.length ||
+      payload.eligible.some(id => !players[id]) || payload.seconds !== 20) return false;
+    clearTimeout(answerTimer);
+    lastMiss = null;
+    question = { id: payload.id, eligible: payload.eligible, tried: [], active: null, closed: false,
+      remaining: 0, deadline: Date.now() + payload.seconds * 1000, answerDeadline: null };
+    return true;
+  }
+  if (action === 'clear') {
+    clearTimeout(answerTimer);
+    question = null;
+    lastMiss = null;
+    return true;
+  }
+  if (action === 'skip' && question?.id === payload.id && question.active === null && !question.closed) {
+    question.closed = true;
+    question.deadline = null;
+    return true;
+  }
+  if (action === 'judge' && question?.id === payload.id && question.active !== null &&
+    question.active === payload.player && Date.now() < question.answerDeadline && typeof payload.correct === 'boolean') {
+    endAttempt(payload.correct);
+    return true;
+  }
+  return false;
+}
+
+function json(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+async function body(req) {
+  if (req.headers['content-type'] !== 'application/json') throw new Error('JSON required');
+  let text = '';
+  for await (const chunk of req) {
+    text += chunk;
+    if (text.length > 48_000) throw new Error('Request too large');
+  }
+  return JSON.parse(text);
+}
+
+function playerAction(action, data) {
+  if (action === 'join') {
+    const name = typeof data.name === 'string' ? data.name.trim().replace(/\s+/g, ' ') : '';
+    if (started || !name || name.length > 28 || players.length >= 12 ||
+      players.some(player => player.name.toLowerCase() === name.toLowerCase())) return null;
+    const player = { id: players.length, name, token: randomUUID(), ready: false };
+    players.push(player);
+    return { token: player.token, id: player.id };
+  }
+  const player = participant(data.token);
+  if (!player) return null;
+  if (action === 'ready' && !started) {
+    player.ready = data.ready === true;
+    return {};
+  }
+  if (action !== 'buzz' || !question || question.closed || question.active !== null ||
+    question.id !== data.id || !question.eligible.includes(player.id) || question.tried.includes(player.id)) return null;
+  const now = Date.now();
+  if (now >= question.deadline) return null;
+  question.remaining = question.deadline - now;
+  question.deadline = null;
+  question.active = player.id;
+  question.answerDeadline = now + 10_000;
+  answerTimer = setTimeout(() => {
+    endAttempt(false, true);
+    broadcast();
+  }, 10_000);
+  return {};
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const route = url.pathname;
+    if (req.method === 'GET' && route === '/host') {
+      if (url.searchParams.get('key') !== hostKey) return json(res, 403, {});
+      res.writeHead(303, { Location: pack + 'index.html?room=1',
+        'Set-Cookie': 'triviaHost=' + hostKey + '; Path=/; HttpOnly; SameSite=Strict' });
+      return res.end();
+    }
+    if (req.method === 'GET' && route === '/api/events') {
+      if (streams.size >= 64) return json(res, 503, {});
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+      res.write('data: ' + JSON.stringify(snapshot()) + '\n\n');
+      streams.add(res);
+      const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 15_000);
+      res.on('close', () => { clearInterval(heartbeat); streams.delete(res); });
+      return;
+    }
+    if (req.method === 'POST' && route.startsWith('/api/')) {
+      if (route === '/api/host' && !authorized(req)) return json(res, 403, {});
+      const data = await body(req);
+      const result = route === '/api/host' ? (command(data.action, data) ? {} : null) :
+        playerAction(route.slice('/api/'.length), data);
+      if (!result) return json(res, 409, {});
+      json(res, 200, result);
+      broadcast();
+      return;
+    }
+    const file = route === '/' ? pack + 'player.html' : route;
+    const asset = /^\/games\/polnoch\/assets\/\d{1,2}\.jpg$/.test(file);
+    if (req.method !== 'GET' || !(asset || publicFiles.has(file) || (hostFiles.has(file) && authorized(req)))) {
+      return json(res, 404, {});
+    }
+    const contents = await fs.readFile(path.join(__dirname, file.slice(1)));
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)], 'Cache-Control': asset ? 'public, max-age=3600' : 'no-store' });
+    res.end(contents);
+  } catch {
+    if (!res.headersSent) json(res, 400, {});
+    else res.end();
+  }
+});
+
+server.listen(port, '0.0.0.0', () => {
+  console.log('Ведущий: http://127.0.0.1:' + server.address().port + '/host?key=' + hostKey);
+  console.log('Игроки: ' + joinUrl());
+});
