@@ -359,6 +359,7 @@ window.quizStage = (() => {
         music?.setPlaylist(enabledTracks);
         if (activeRound && !muted && !music?.playing && enabledTracks.length) play(activeRound);
         if (latest) publish(latest);
+        window.dispatchEvent(new Event('trivia-appearance-change'));
       };
       fill();
       updatePreview();

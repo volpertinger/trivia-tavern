@@ -148,3 +148,11 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
   .intro-slide { animation: intro-appear .32s ease-out; }
   @keyframes intro-appear { from { opacity: .35; } to { opacity: 1; } }
 }
+
+
+.round-title {
+  margin: .5rem 0 1rem;
+  text-align: center;
+  font-size: clamp(1.35rem, 2.5vw, 2.2rem);
+  letter-spacing: .03em;
+}

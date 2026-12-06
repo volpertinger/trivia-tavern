@@ -123,15 +123,28 @@ if (!window.quizStage?.isScreen) {
   const playerIndices = () => state.names.map((_, index) => index);
   const save = () => { try { localStorage.setItem(key,JSON.stringify(state)); } catch {} };
 
+  function effectiveRound(round) {
+    if (!round || !bankMode) return round;
+    try {
+      const appearance = JSON.parse(localStorage.getItem('trivia-tavern:appearance'));
+      if (appearance?._explicitBackground) return {
+        ...round, background: appearance.background,
+        title: window.TriviaQuestionBank.roundTitle(appearance.background, round.number)
+      };
+    } catch {}
+    return round;
+  }
+
   function publish() {
     if (!stage) return;
     const current = game();
+    const active = effectiveRound(rounds[current.roundIndex || 0]);
     stage.publish({
       title: packTitle, mode: state.mode, scene, intro, chooser: current.chooser, finished: current.final,
       scores: current.scores.map((score, index) => [name(index), score]),
-      roundTitle: state.mode === 'quiz' ? (rounds[game().roundIndex || 0]?.title || undefined) : undefined,
-      roundNumber: state.mode === 'quiz' ? (game().roundIndex || 0) + 1 : undefined,
-      roundBackground: state.mode === 'quiz' ? rounds[game().roundIndex || 0]?.background : undefined,
+      roundTitle: state.mode === 'quiz' ? (active?.title || undefined) : undefined,
+      roundNumber: state.mode === 'quiz' ? (current.roundIndex || 0) + 1 : undefined,
+      roundBackground: state.mode === 'quiz' ? active?.background : undefined,
       board: state.mode === 'quiz' ? board.map(column => ({
         title: column.title,
         cover: column.cover,
@@ -157,7 +170,7 @@ if (!window.quizStage?.isScreen) {
     if (state.mode === 'quiz') {
       board = rounds[current.roundIndex || 0]?.topics || rounds[0]?.topics || [];
       if (bankMode) board = rounds[current.roundIndex || 0]?.topics || rounds[0]?.topics || board;
-      const activeRound = bankMode ? rounds[current.roundIndex || 0] : null;
+      const activeRound = bankMode ? effectiveRound(rounds[current.roundIndex || 0]) : null;
       const activeCards = bankMode ? activeRound?.topics.flatMap(topic => topic.cards) || [] : cards;
       const playedInRound = activeCards.filter(card => current.played.includes(card.id)).length;
       el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
@@ -920,6 +933,7 @@ if (!window.quizStage?.isScreen) {
     });
   }
   if (bankMode) activateRounds(rounds);
+  window.addEventListener('trivia-appearance-change', render);
   render();
   if (bankMode && !questionSetup) openQuestionSetup();
 }

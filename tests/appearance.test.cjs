@@ -125,6 +125,13 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
     const bytes = Buffer.from(await response.arrayBuffer());
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
   }
+  const bank = JSON.parse(read('games/polnoch/questions/bank.json'));
+  for (const topic of bank.topics) {
+    const response = await fetch(origin + '/games/polnoch/' + topic.illustration);
+    assert.equal(response.status, 200, topic.id);
+    assert.equal(response.headers.get('content-type'), 'image/svg+xml', topic.id);
+    assert.match(await response.text(), /<svg/);
+  }
   const missing = await fetch(origin + '/games/polnoch/media/topics/absent.webp');
   assert.equal(missing.status, 404);
 });
