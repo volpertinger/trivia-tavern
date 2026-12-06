@@ -104,7 +104,7 @@ window.quizStage = (() => {
       const title = el('join-title');
       title.textContent = inGame ? 'Переподключение к игре' : 'Присоединяйтесь к игре';
       const ready = el('stage-ready');
-      ready.textContent = inGame ? 'Откройте QR-код в том же браузере или введите свой код переподключения.' :
+      ready.textContent = inGame ? 'Откройте QR-код в том же браузере или укажите имя, под которым входили в игру.' :
         'Готовы ' + online.players.filter(player => player.ready).length + ' из ' + online.players.length;
       const previewing = Boolean(online.display?.intro);
       joinPanel.hidden = previewing || (inGame && !showingJoin);
