@@ -21,6 +21,11 @@
     <p id="status" aria-live="polite"></p>
     <button id="ready" class="primary" hidden>Готов</button>
     <button id="buzz" class="primary" hidden>Хочу ответить</button>
+    <form id="bid-form" class="stake" hidden>
+      <label for="bid">Ставка</label>
+      <input id="bid" type="number" min="0" step="1" value="0" required>
+      <button class="primary">Подать ставку</button>
+    </form>
   </section>
   <p id="error" role="alert"></p>
 </main>

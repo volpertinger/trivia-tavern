@@ -111,7 +111,13 @@ function snapshot() {
     question: question && {
       id: question.id, eligible: question.eligible, tried: question.tried, active: question.active,
       deadline: question.deadline, remaining: question.remaining,
-      answerDeadline: question.answerDeadline, closed: question.closed
+      answerDeadline: question.answerDeadline, closed: question.closed,
+      auction: question.auction ? {
+        bidding: question.bidding,
+        submitted: players.map(player => Object.hasOwn(question.bids, player.id)),
+        maxStakes: question.maxStakes,
+        stakes: question.bidding ? null : players.map(player => question.bids[player.id] ?? 0)
+      } : null
     }
   };
 }
@@ -133,6 +139,18 @@ function endAttempt(correct) {
   question.tried.push(id);
   lastMiss = { question: question.id, id };
   question.closed = question.eligible.every(player => question.tried.includes(player));
+  if (question.auction) {
+    const next = question.eligible.find(playerId => !question.tried.includes(playerId));
+    if (next === undefined) {
+      question.closed = true;
+      question.deadline = null;
+    } else {
+      question.active = next;
+      question.answerDeadline = Date.now() + settings.answerSeconds * 1000;
+      question.deadline = null;
+    }
+    return;
+  }
   question.deadline = question.closed ? null : Date.now() + question.remaining;
 }
 
@@ -155,8 +173,31 @@ function command(action, payload) {
     if (!Array.isArray(payload.eligible) || !payload.eligible.length ||
       payload.eligible.some(id => !players[id])) return false;
     lastMiss = null;
-    question = { id: payload.id, eligible: payload.eligible, tried: [], active: null, closed: false,
-      remaining: 0, deadline: Date.now() + settings.questionSeconds * 1000, answerDeadline: null };
+    const auction = payload.auction === true;
+    const maxStakes = payload.maxStakes;
+    if (auction && (!Array.isArray(maxStakes) || maxStakes.length !== players.length ||
+      maxStakes.some(value => !Number.isSafeInteger(value) || value < 0))) return false;
+    question = {
+      id: payload.id, eligible: [...payload.eligible], tried: [], active: null, closed: false,
+      remaining: 0, deadline: auction ? null : Date.now() + settings.questionSeconds * 1000,
+      answerDeadline: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null
+    };
+    return true;
+  }
+  if (action === 'auction-close' && question?.id === payload.id && question.auction && question.bidding) {
+    question.eligible = Object.entries(question.bids)
+      .filter(([, stake]) => stake > 0)
+      .sort(([playerA, stakeA], [playerB, stakeB]) => stakeB - stakeA || Number(playerA) - Number(playerB))
+      .map(([playerId]) => Number(playerId));
+    question.bidding = false;
+    if (question.eligible.length) {
+      question.active = question.eligible[0];
+      question.answerDeadline = Date.now() + settings.answerSeconds * 1000;
+      question.deadline = null;
+    } else {
+      question.closed = true;
+      question.deadline = null;
+    }
     return true;
   }
   if (action === 'clear') {
@@ -217,8 +258,16 @@ function playerAction(action, data) {
     player.ready = data.ready === true;
     return {};
   }
-  if (action !== 'buzz' || !question || question.closed || question.active !== null ||
-    question.id !== data.id || !question.eligible.includes(player.id) || question.tried.includes(player.id)) return null;
+  if (action === 'bid') {
+    if (!question?.auction || !question.bidding || question.id !== data.id ||
+      Object.hasOwn(question.bids, player.id) || !Number.isSafeInteger(data.stake) ||
+      data.stake < 0 || data.stake > question.maxStakes[player.id]) return null;
+    question.bids[player.id] = data.stake;
+    return {};
+  }
+  if (action !== 'buzz' || !question || question.auction && question.bidding ||
+    question.closed || question.active !== null || question.id !== data.id ||
+    !question.eligible.includes(player.id) || question.tried.includes(player.id)) return null;
   const now = Date.now();
   question.remaining = Math.max(0, question.deadline - now);
   question.deadline = null;

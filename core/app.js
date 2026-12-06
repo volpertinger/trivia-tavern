@@ -284,7 +284,7 @@ if (!window.quizStage?.isScreen) {
     adjudicate(card, label, recipient === null ? playerIndices() : [recipient], card.price);
   }
 
-  function adjudicate(card, label, eligible, points, miss = 0) {
+  function adjudicate(card, label, eligible, points, miss = 0, sharedQuestionId = null, roomQuestionStarted = false, stakeAmounts = null) {
     const image = media.quiz?.[card.id];
     const attempted = new Set();
     let selected = null;
@@ -303,7 +303,7 @@ if (!window.quizStage?.isScreen) {
     present(label, card.question, image);
     const activeScene = scene;
     const noAnswer = el('no-answer');
-    const questionId = room ? Date.now().toString(36) + Math.random().toString(36).slice(2) : undefined;
+    const questionId = room ? (sharedQuestionId ?? Date.now().toString(36) + Math.random().toString(36).slice(2)) : undefined;
     scene.questionId = questionId;
     const responders = [...body.querySelectorAll('[data-respond]')];
     function status(message) {
@@ -353,7 +353,7 @@ if (!window.quizStage?.isScreen) {
     function correctAnswer() {
       if (selected === null || done) return;
       winner = selected;
-      deltas[winner] = points;
+      deltas[winner] = stakeAmounts ? stakeAmounts[winner] : points;
       status(name(winner) + ' · верно. Следующую тему выбирает ' + name(winner));
       finish();
     }
@@ -361,9 +361,10 @@ if (!window.quizStage?.isScreen) {
       if (selected === null || done) return;
       const previous = selected;
       attempted.add(previous);
+      if (stakeAmounts && auctionRules.deductOnMiss) deltas[previous] = -stakeAmounts[previous];
       selected = null;
       if (attempted.size === eligible.length) {
-        deltas[previous] = -miss;
+        if (!stakeAmounts) deltas[previous] = -miss;
         status(name(previous) + ' · неверно');
         finish();
         return;
@@ -389,7 +390,9 @@ if (!window.quizStage?.isScreen) {
       if (!mainExpired || selected !== null || done) return;
       if (room && !await room.command('skip', { id: questionId })) return;
       if (scene !== activeScene) return;
-      deltas[eligible[0]] = -miss;
+      if (stakeAmounts && auctionRules.deductOnMiss) {
+        for (const index of eligible) if (!attempted.has(index)) deltas[index] = -stakeAmounts[index];
+      } else if (!stakeAmounts) deltas[eligible[0]] = -miss;
       status('Без верного ответа');
       finish();
     };
@@ -447,9 +450,11 @@ if (!window.quizStage?.isScreen) {
     });
     const interval = setInterval(paintClocks, 100);
     stopWatchingQuestion = () => { unsubscribe(); clearInterval(interval); };
-    room.command('question', { id: questionId, eligible }).then(opened => {
-      if (!opened && scene?.questionId === questionId) close();
-    });
+    if (!roomQuestionStarted) {
+      room.command('question', { id: questionId, eligible }).then(opened => {
+        if (!opened && scene?.questionId === questionId) close();
+      });
+    }
   }
 
   function questionMarkup(question, image) {
@@ -487,20 +492,84 @@ if (!window.quizStage?.isScreen) {
 
   function openAuction(card) {
     const label = 'Аукцион · ' + (card.special.topic ?? card.title);
-    collectStakes(escapeText(label), 'Игроки записывают ставки тайно. Ноль означает пас. Отвечает игрок с наибольшей ставкой.', auctionRules, stakes => {
-      if (stakes.every(stake => stake === 0)) {
-        openRegular(card);
-        return;
-      }
-      const highest = Math.max(...stakes);
-      const leaders = playerIndices().filter(index => stakes[index] === highest);
-      if (leaders.length > 1) {
-        el('stake-note').textContent = 'Наибольшие ставки равны. Проведите повторные торги.';
-        return;
-      }
-      const stake = stakes[leaders[0]];
-      adjudicate(card, label + ' · ставка ' + stake, leaders, stake, auctionRules.deductOnMiss ? stake : 0);
+    if (!room) {
+      collectStakes(escapeText(label), 'Игроки записывают ставки тайно. Ноль означает пас. Отвечает игрок с наибольшей ставкой.', auctionRules, stakes => {
+        if (stakes.every(stake => stake === 0)) {
+          adjudicate(card, label, [], 0);
+          return;
+        }
+        const order = playerIndices().filter(index => stakes[index] > 0)
+          .sort((a, b) => stakes[b] - stakes[a] || a - b);
+        const stake = stakes[order[0]];
+        adjudicate(card, label, order, stake, auctionRules.deductOnMiss ? stake : 0, null, false, stakes);
+      });
+      return;
+    }
+
+    const questionId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const maxStakes = game().scores.map(score =>
+      Math.min(Math.max(score, 0), auctionRules.maxStake ?? Infinity));
+    open(heading(escapeText(label)) +
+      '<p>Введите ставку на своём устройстве. Ноль означает пас.</p>' +
+      '<ul id="bid-readiness" aria-live="polite"></ul>' +
+      '<div class="row"><button id="open-auction" class="primary" disabled>Открыть вопрос</button>' +
+      '<button id="close">Назад</button></div>');
+    const activeScene = scene;
+    scene = { label, question: 'Игроки делают ставки на своих устройствах', notice: 'Ведущий ожидает ставки' };
+    publish();
+    let shared;
+    const renderReadiness = question => {
+      if (!question?.auction) return;
+      shared = question;
+      el('bid-readiness').innerHTML = state.names.map((_, index) =>
+        '<li>' + player(index) + ': ' + (question.auction.submitted[index] ? 'ставка введена' : 'ожидаем ставку') +
+        (question.auction.stakes ? ' · ' + question.auction.stakes[index] + ' очков' : '') + '</li>').join('');
+      el('open-auction').disabled = !question.auction.bidding;
+    };
+    const unsubscribe = room.subscribe(view => {
+      if (view.question?.id === questionId) renderReadiness(view.question);
     });
+    stopWatchingQuestion = unsubscribe;
+    el('close').onclick = close;
+    room.command('question', { id: questionId, eligible: playerIndices(), auction: true, maxStakes })
+      .then(opened => {
+        if (!opened && scene?.label === label && scene.question === 'Игроки делают ставки на своих устройствах') close();
+      });
+
+    el('open-auction').onclick = async () => {
+      if (!shared?.auction?.bidding) return;
+      el('open-auction').disabled = true;
+      if (!await room.command('auction-close', { id: questionId })) {
+        el('open-auction').disabled = false;
+        return;
+      }
+      const finalQuestion = await new Promise(resolve => {
+        const stop = room.subscribe(view => {
+          if (view.question?.id === questionId && !view.question.auction?.bidding) {
+            stop();
+            resolve(view.question);
+          }
+        });
+      });
+      unsubscribe();
+      stopWatchingQuestion = null;
+      const order = finalQuestion.eligible;
+      const stakes = finalQuestion.auction.stakes;
+      if (!order.length) {
+        const image = media.quiz?.[card.id];
+        const deltas = state.names.map(() => 0);
+        scene = { label, question: card.question, image, notice: 'Никто не сделал положительную ставку' };
+        open(heading(escapeText(label)) + questionMarkup(card.question, image) + answerMarkup(card.answer, image) +
+          '<p>Никто не сделал положительную ставку. Право ответа не назначено.</p>' +
+          '<button id="commit" class="primary">К игровому полю</button>');
+        publish();
+        el('commit').onclick = () => commit(deltas, card.id, false, undefined);
+        return;
+      }
+      const firstStake = stakes[order[0]];
+      adjudicate(card, label, order, firstStake,
+        auctionRules.deductOnMiss ? firstStake : 0, questionId, true, stakes);
+    };
   }
 
   function openFinal() {
