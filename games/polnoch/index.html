@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Локальная игра</title>
+<link rel="stylesheet" href="../../core/styles.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<main class="wrap">
+  <header><h1 id="title"></h1><div class="row"><button id="rules">Правила</button><button id="fullscreen" hidden>На весь экран</button></div></header>
+  <nav class="tabs" aria-label="Игры">
+    <button data-mode="quiz" aria-pressed="true">Викторина</button>
+    <button data-mode="estimate" aria-pressed="false">Ближе к числу</button>
+    <button data-mode="list" aria-pressed="false">Всё по списку</button>
+  </nav>
+  <section id="scores" class="scores" aria-label="Счёт команд"></section>
+  <section id="game" aria-label="Игровое поле"></section>
+  <footer class="footer"><p id="progress"></p><div class="row"><button id="undo">Отменить ход</button><button id="reset">Сбросить игру</button></div></footer>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title"><div id="body" class="dialog-body"></div></dialog>
+<script src="content.js"></script>
+<script src="../../core/app.js"></script>
+</body>
+</html>
