@@ -9,13 +9,13 @@
 </head>
 <body>
 <main class="wrap">
-  <header><h1 id="title"></h1><div class="row"><button id="rules">Правила</button><button id="fullscreen" hidden>На весь экран</button></div></header>
+  <header><h1 id="title"></h1><div class="row"><button id="players">Игроки</button><button id="rules">Правила</button><button id="fullscreen" hidden>На весь экран</button></div></header>
   <nav class="tabs" aria-label="Игры">
     <button data-mode="quiz" aria-pressed="true">Викторина</button>
     <button data-mode="estimate" aria-pressed="false">Ближе к числу</button>
     <button data-mode="list" aria-pressed="false">Всё по списку</button>
   </nav>
-  <section id="scores" class="scores" aria-label="Счёт команд"></section>
+  <section id="scores" class="scores" aria-label="Личный счёт игроков"></section>
   <section id="game" aria-label="Игровое поле"></section>
   <footer class="footer"><p id="progress"></p><div class="row"><button id="undo">Отменить ход</button><button id="reset">Сбросить игру</button></div></footer>
 </main>
