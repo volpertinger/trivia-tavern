@@ -13,6 +13,7 @@ function player({ resume = async () => {}, locationProtocol = 'http:' } = {}) {
   const timers = new Set();
   const notes = [];
   const media = [];
+  const buses = [];
   let audio;
   class AudioContext {
     constructor() {
@@ -28,7 +29,10 @@ function player({ resume = async () => {}, locationProtocol = 'http:' } = {}) {
     createGain() {
       return {
         gain: { setTargetAtTime() {}, setValueAtTime() {}, exponentialRampToValueAtTime() {} },
-        connect(target) { return target; },
+        connect(target) {
+          if (target === audio.destination) buses.push(this);
+          return target;
+        },
         disconnect() {}
       };
     }
@@ -67,7 +71,7 @@ function player({ resume = async () => {}, locationProtocol = 'http:' } = {}) {
       for (const tick of timers) tick();
     }
   }
-  return { music, titles, notes, media, timers, advance };
+  return { music, titles, notes, media, buses, timers, advance };
 }
 
 test('offers the ten game scores and three licensed event cues', () => {
@@ -184,3 +188,24 @@ test('stopping cancels the queue and a pending start', async () => {
   assert.equal(timers.size, 0);
 });
 
+
+test('volume applies to current and future synthesized tracks and MP3 cues', async () => {
+  const { music, buses, media } = player();
+  music.setVolume(0.5);
+  await music.play('quiz');
+  assert.equal(buses.at(-1).gain.value, 0.135);
+  music.setVolume(0);
+  assert.equal(buses.at(-1).gain.value, 0);
+  assert.equal(music.playing, true);
+
+  await music.play('opening');
+  assert.equal(media[0].volume, 0);
+  music.setVolume(0.25);
+  assert.equal(media[0].volume, 0.12);
+  media[0].onended();
+  assert.equal(media[1].volume, 0.12);
+  music.setVolume(5);
+  assert.equal(media[1].volume, 0.48);
+  music.setVolume(NaN);
+  assert.equal(media[1].volume, 0.48);
+});

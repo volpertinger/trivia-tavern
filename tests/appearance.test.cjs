@@ -154,3 +154,61 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
   assert.equal(missing.status, 404);
 });
 
+
+test('room host removes the screen launcher while offline host can still open it', () => {
+  for (const online of [true, false]) {
+    let background;
+    let removed = false;
+    let opened;
+    const audience = { hidden: true, remove() { removed = true; } };
+    const controls = { 'audience-window': audience, 'audience-note': {}, sound: { before() {} } };
+    const window = {
+      quizRoom: online ? {} : null,
+      open(url) { opened = url; return {}; }
+    };
+    const document = {
+      getElementById: id => id === 'tavern-background' ? background : controls[id],
+      createElement: () => ({ style: {}, setAttribute() {} }),
+      body: { classList: { contains: () => false }, style: {}, toggleAttribute() {}, prepend: node => { background = node; } }
+    };
+    const location = { href: 'http://localhost/games/polnoch/index.html', protocol: 'http:', origin: 'http://localhost' };
+    const storage = { getItem: () => null };
+    compile(stage, ['window', 'document', 'location', 'localStorage', 'addEventListener', 'URL'])(
+      window, document, location, storage, () => {}, URL
+    );
+    window.quizStage.connect(() => 'quiz');
+    assert.equal(removed, online);
+    if (online) assert.equal(audience.onclick, undefined);
+    else {
+      assert.equal(audience.hidden, false);
+      audience.onclick();
+      assert.equal(opened, 'http://localhost/games/polnoch/screen.html');
+    }
+  }
+});
+
+test('text on photos has opaque surfaces and palette contrast meets 4.5:1', () => {
+  const css = read('core/styles.css');
+  assert.match(css, /\.stage-clue\s*\{[^}]*background: var\(--dialog\)/);
+  assert.match(css, /\.stage-header, \.stage-lobby[^{}]*\{[^}]*background: var\(--dialog\)/);
+  assert.match(css, /\.intro-title\s*\{[^}]*background: #[\da-f]{6};/i);
+  assert.doesNotMatch(css, /(?:button:disabled|\.stage-score\.missed|\.stage \.tile\.used)\s*\{[^}]*opacity:/);
+  const colors = source => Object.fromEntries([...source.matchAll(/--([\w-]+):\s*(#[\da-f]{6})(?![\da-f])/gi)].map(([, key, value]) => [key, value]));
+  const luminance = hex => hex.slice(1).match(/../g).map(value => {
+    const channel = parseInt(value, 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  function check(foreground, background) {
+    const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+    assert.ok((light + 0.05) / (dark + 0.05) >= 4.5, foreground + ' on ' + background);
+  }
+  for (const pack of ['demo', 'polnoch']) {
+    const palette = { ...colors(css), ...colors(read('games/' + pack + '/theme.css')) };
+    for (const ink of ['ink', 'muted', 'gold', 'mint', 'red']) check(palette[ink], palette.dialog);
+    check(palette.muted, palette.bg);
+    check(palette.ink, palette['stage-category'] ?? palette.raised);
+    check(palette['stage-tile-used-ink'] ?? palette.muted, palette['stage-tile-used-bg'] ?? palette.bg);
+  }
+  const [, intro] = css.match(/\.intro-title\s*\{([^}]+)}/);
+  check(intro.match(/color:\s*(#[\da-f]{6})/i)[1], intro.match(/background:\s*(#[\da-f]{6})/i)[1]);
+});

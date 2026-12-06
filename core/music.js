@@ -53,6 +53,17 @@ window.quizMusic = (() => {
   let title = '';
   let onChange;
   let cueAudio;
+  let volume = 1;
+  const scoreGain = 0.27;
+  const cueGain = 0.48;
+
+  function setVolume(value) {
+    if (!Number.isFinite(value)) return;
+    volume = Math.max(0, Math.min(1, value));
+    if (bus) bus.gain.value = scoreGain * volume;
+    if (cueAudio) cueAudio.volume = cueGain * volume;
+  }
+
   let scoreMode = 'quiz';
 
   function report(value) {
@@ -71,7 +82,7 @@ window.quizMusic = (() => {
 
   function connectBus() {
     bus = audio.createGain();
-    bus.gain.value = 0.27;
+    bus.gain.value = scoreGain * volume;
     bus.connect(audio.destination);
   }
 
@@ -188,7 +199,7 @@ window.quizMusic = (() => {
     report(cues[mode].title);
     try {
       cueAudio = new window.Audio(cues[mode].src);
-      cueAudio.volume = 0.48;
+      cueAudio.volume = cueGain * volume;
       cueAudio.onended = () => {
         if (request !== generation) return;
         current = undefined;
@@ -286,6 +297,6 @@ window.quizMusic = (() => {
     startTrack();
   }
 
-  return { play, stop, skip, setPlaylist, catalog, set onChange(listener) { onChange = listener; }, get playing() { return Boolean(current); } };
+  return { play, stop, skip, setPlaylist, setVolume, catalog, set onChange(listener) { onChange = listener; }, get playing() { return Boolean(current); } };
 })();
 

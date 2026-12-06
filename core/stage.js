@@ -257,6 +257,14 @@ window.quizStage = (() => {
 
   const appearanceKey = 'trivia-tavern:appearance';
   const musicKey = 'trivia-tavern:music-playlist';
+  const volumeKey = 'trivia-tavern:music-volume';
+  let volume = 100;
+  try {
+    const saved = JSON.parse(localStorage.getItem(volumeKey));
+    if (Number.isInteger(saved) && saved >= 0 && saved <= 100) volume = saved;
+  } catch {}
+  music?.setVolume(volume / 100);
+
   const catalog = music?.catalog ?? [];
   let enabledTracks = catalog.map(track => track.id);
   try {
@@ -306,20 +314,25 @@ window.quizStage = (() => {
       if (!screen || event.source !== screen || (origin !== '*' && event.origin !== origin)) return;
       if (event.data?.channel === channel && event.data.type === 'ready' && latest) publish(latest);
     });
-    el('audience-window').onclick = () => {
-      if (screen && !screen.closed) {
-        screen.focus();
-        return;
-      }
-      const url = new URL('screen.html', location.href);
-      if (room) url.searchParams.set('room', '1');
-      screen = window.open(url.href, '_blank', 'popup,width=1280,height=800');
-      el('audience-note').textContent = screen ? '' : 'Разрешите всплывающие окна и нажмите ещё раз.';
-    };
+    const audienceButton = el('audience-window');
+    if (room) {
+      audienceButton.remove();
+    } else {
+      audienceButton.hidden = false;
+      audienceButton.onclick = () => {
+        if (screen && !screen.closed) {
+          screen.focus();
+          return;
+        }
+        const url = new URL('screen.html', location.href);
+        screen = window.open(url.href, '_blank', 'popup,width=1280,height=800');
+        el('audience-note').textContent = screen ? '' : 'Разрешите всплывающие окна и нажмите ещё раз.';
+      };
+    }
     const settings = document.createElement('button');
     settings.textContent = 'Оформление';
     settings.setAttribute('aria-haspopup', 'dialog');
-    el('audience-window').after(settings);
+    el('sound').before(settings);
     settings.onclick = () => {
       const panel = document.createElement('dialog');
       panel.className = 'appearance-dialog';
@@ -331,7 +344,8 @@ window.quizStage = (() => {
         '<label>Размытие <output for="background-blur"></output><input id="background-blur" name="backgroundBlur" type="range" min="0" max="20"></label>' +
         '<label><input name="showTopicCovers" type="checkbox"> Обложки на игровом поле</label>' +
         '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов у ведущего</label>' +
-        (catalog.length ? '<fieldset class="appearance-music"><legend>Музыка в игре</legend><p>Включённые композиции будут звучать по очереди.</p><div class="music-track-list">' +
+        (catalog.length ? '<fieldset class="appearance-music"><legend>Музыка в игре</legend>' +
+          '<label>Громкость <output for="music-volume"></output><input id="music-volume" name="musicVolume" type="range" min="0" max="100"></label><p>Включённые композиции будут звучать по очереди.</p><div class="music-track-list">' +
           catalog.map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') +
           '</div></fieldset>' : '') +
         '<div class="row"><button type="button" data-reset>Сбросить</button><button class="primary">Готово</button></div></form>';
@@ -340,6 +354,14 @@ window.quizStage = (() => {
       const preview = panel.querySelector('.appearance-preview');
       const dimValue = form.querySelector('output[for="background-dim"]');
       const blurValue = form.querySelector('output[for="background-blur"]');
+      const volumeInput = form.elements.musicVolume;
+      const volumeValue = form.querySelector('output[for="music-volume"]');
+      const updateVolume = () => {
+        if (!volumeInput) return;
+        volumeValue.value = volume + '%';
+        music.setVolume(volume / 100);
+        try { localStorage.setItem(volumeKey, JSON.stringify(volume)); } catch {}
+      };
       const updatePreview = () => {
         const shade = 'rgba(0,0,0,' + appearance.backgroundDim + ')';
         preview.style.backgroundImage = 'linear-gradient(' + shade + ',' + shade + '), url("' + backgroundUrl(appearance.background) + '")';
@@ -348,6 +370,10 @@ window.quizStage = (() => {
         blurValue.value = appearance.backgroundBlur + ' px';
       };
       const fill = () => {
+        if (volumeInput) {
+          volumeInput.value = volume;
+          volumeValue.value = volume + '%';
+        }
         form.elements.background.value = appearance.background;
         form.elements.backgroundDim.value = appearance.backgroundDim * 100;
         form.elements.backgroundBlur.value = appearance.backgroundBlur;
@@ -370,7 +396,12 @@ window.quizStage = (() => {
       fill();
       updatePreview();
       form.elements.background.onchange = () => { explicitBackground = true; update(); };
-      form.oninput = () => {
+      form.oninput = event => {
+        if (event.target === volumeInput) {
+          volume = volumeInput.valueAsNumber;
+          updateVolume();
+          return;
+        }
         appearance = normalize({ background: form.elements.background.value, backgroundDim: Number(form.elements.backgroundDim.value) / 100, backgroundBlur: Number(form.elements.backgroundBlur.value), showTopicCovers: form.elements.showTopicCovers.checked, showAnswerImages: form.elements.showAnswerImages.checked });
         enabledTracks = Array.from(form.querySelectorAll('input[name="musicTrack"]:checked'), input => input.value);
         update();
@@ -379,7 +410,9 @@ window.quizStage = (() => {
         appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
         explicitBackground = false;
         enabledTracks = catalog.map(track => track.id);
+        volume = 100;
         fill();
+        updateVolume();
         update();
       };
       panel.onclose = () => panel.remove();
