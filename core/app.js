@@ -1,15 +1,19 @@
 'use strict';
 
 {
-  const { id: packId, revision, title: packTitle, titleHighlight, quiz, estimates, lists, finalClue } = gameContent;
+  const { id: packId, revision, title: packTitle, titleHighlight, quiz, estimates, lists, finalClue, scoring = {} } = gameContent;
   const key = `party-games:${packId}:v${revision}`;
+  const stakeDefaults = { maxStake: null, deductOnMiss: true };
+  const auctionRules = { ...stakeDefaults, ...scoring.auction };
+  const finalRules = { ...stakeDefaults, ...scoring.final };
   let nextCardId = 0;
   const board = quiz.map(([title, cards]) => ({
     title,
-    cards: cards.map(([question, answer], row) => ({
+    cards: cards.map(([question, answer, special], row) => ({
       id: nextCardId++,
       question,
       answer,
+      special,
       price: (row + 1) * 100
     }))
   }));
@@ -74,6 +78,7 @@
 
   function open(content) {
     clearInterval(timerId);
+    dialog.oncancel = null;
     body.innerHTML = content;
     if (!dialog.open) dialog.showModal();
     body.querySelector('h2')?.focus();
@@ -127,41 +132,121 @@
   }
 
   function openQuiz(id) {
-    const { title, question, answer, price } = cards[id];
-    const deltas = [0,0];
-    open(heading(escapeText(title)+' · '+price)+'<div class="question">'+escapeText(question)+'</div>'+timerMarkup()+'<div id="answer" class="answer" hidden>'+escapeText(answer)+'</div>'+
-      '<div class="scoring">'+deltas.map((_,index) => '<div class="row"><strong>'+team(index)+'</strong><button class="negative" data-score="'+index+':-1">−'+price+'</button><button data-score="'+index+':0">0</button><button class="positive" data-score="'+index+':1">+'+price+'</button><span id="delta-'+index+'">0</span></div>').join('')+'</div>'+actions('Завершить вопрос'));
-    timing(20,'answer');
-    body.querySelectorAll('[data-score]').forEach(button => button.onclick = () => {
-      const [index,multiplier] = button.dataset.score.split(':').map(Number);
-      deltas[index] = multiplier*price;
-      el('delta-'+index).textContent = deltas[index]>0 ? '+'+deltas[index] : deltas[index];
-    });
-    el('commit').onclick = () => commit(deltas,id);
-    el('close').onclick = close;
+    const card = cards[id];
+    if (card.special?.type === 'cat') {
+      const label = 'Кот в мешке · ' + card.price;
+      open(heading(label) + '<p>Какая команда выбрала плитку? Вопрос достанется её соперникам.</p>' +
+        '<div class="row">' + [0, 1].map(index => '<button data-chooser="' + index + '">' + team(index) + '</button>').join('') +
+        '<button id="close">Назад</button></div>');
+      body.querySelectorAll('[data-chooser]').forEach(button => {
+        button.onclick = () => openRegular(card, 1 - Number(button.dataset.chooser));
+      });
+      el('close').onclick = close;
+      return;
+    }
+    if (card.special?.type === 'auction') {
+      openAuction(card);
+      return;
+    }
+    openRegular(card);
   }
 
-  function openFinal() {
-    const maxima = game().scores.map(score => Math.max(score,0));
-    open(heading('Финал · '+escapeText(finalClue[0]))+'<p>Команды записывают ставки тайно. Соберите их, внесите в поля и откройте вопрос.</p><form id="stakes" class="stake">'+
-      maxima.map((max,index) => '<label>'+team(index)+' (0–'+max+') <input aria-label="Ставка команды '+(index+1)+'" name="stake'+index+'" type="number" required value="0" min="0" max="'+max+'" step="1"></label>').join('')+
-      '<div class="row"><button class="primary">Открыть вопрос</button><button id="close" type="button">Назад</button></div></form>');
+  function openRegular(card, recipient = null) {
+    const prefix = recipient === null ? '' : 'Кот в мешке · ';
+    const label = prefix + escapeText(card.special?.topic ?? card.title) + ' · ' + card.price;
+    const eligible = recipient === null ? [0, 1] : [recipient];
+    const recipientNotice = recipient === null ? '' : '<p>Отвечает ' + team(recipient) + '.</p>';
+    open(heading(label) + recipientNotice + questionMarkup(card.question) + '<div id="answer" hidden>' +
+      answerMarkup(card.answer) + '<fieldset class="row"><legend>Кому начислить очки</legend>' +
+      eligible.map(index => '<label><input type="radio" name="winner" value="' + index + '"> ' + team(index) + ' (+' + card.price + ')</label>').join('') +
+      '<label><input type="radio" name="winner" value="-1" checked> Никому</label></fieldset>' +
+      actions('Завершить вопрос') + '</div><button id="leave-question">Назад</button>');
+    timing(20, 'answer');
+    el('commit').onclick = () => {
+      const winner = Number(body.querySelector('[name="winner"]:checked').value);
+      commit([0, 1].map(index => index === winner ? card.price : 0), card.id);
+    };
+    el('close').onclick = close;
+    el('leave-question').onclick = close;
+    const reveal = el('reveal').onclick;
+    el('reveal').onclick = () => {
+      reveal();
+      el('leave-question').hidden = true;
+    };
+  }
+
+  function questionMarkup(question) {
+    return '<div class="question">' + escapeText(question) + '</div>' + timerMarkup();
+  }
+
+  function answerMarkup(answer) {
+    return '<div class="answer">' + escapeText(answer) + '</div>';
+  }
+
+  function collectStakes(label, prompt, rules, onSubmit) {
+    const maxima = game().scores.map(score => Math.min(Math.max(score, 0), rules.maxStake ?? Infinity));
+    const consequence = rules.deductOnMiss
+      ? 'За ошибку или пропуск ставка списывается.'
+      : 'За ошибку или пропуск начисляется 0.';
+    open(heading(label) + '<p>' + prompt + '</p><p>' + consequence + '</p><form id="stakes" class="stake">' +
+      maxima.map((max, index) => '<label>' + team(index) + ' (0–' + max + ') <input aria-label="Ставка команды ' +
+        (index + 1) + '" name="stake' + index + '" type="number" required value="0" min="0" max="' + max + '" step="1"></label>').join('') +
+      '<p id="stake-note" role="status"></p><div class="row"><button class="primary">Открыть вопрос</button>' +
+      '<button id="close" type="button">Назад</button></div></form>');
     el('close').onclick = close;
     el('stakes').onsubmit = event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
-      finalQuestion(maxima.map((_,index) => Number(data.get('stake'+index))));
+      const stakes = maxima.map((_, index) => Number(data.get('stake' + index)));
+      if (stakes.some((stake, index) => !Number.isInteger(stake) || stake < 0 || stake > maxima[index])) return;
+      onSubmit(stakes);
     };
   }
-  function finalQuestion(stakes) {
-    open(heading('Финал · '+escapeText(finalClue[0]))+'<div class="question">'+escapeText(finalClue[1])+'</div>'+timerMarkup()+
-      '<div id="answer" hidden><div class="answer">'+escapeText(finalClue[2])+'</div><p>Отметьте команды, ответившие верно.</p><div class="row">'+stakes.map((stake,index) => '<label><input type="checkbox" id="right-'+index+'"> '+team(index)+' ('+stake+')</label>').join('')+'</div>'+actions('Подвести итоги')+'</div>');
-    timing(30,'answer');
+
+  function openAuction(card) {
+    const label = 'Аукцион · ' + escapeText(card.special.topic ?? card.title);
+    collectStakes(label, 'Команды записывают ставки тайно. Ноль означает пас. Отвечает команда с большей ставкой.', auctionRules, stakes => {
+      if (stakes.every(stake => stake === 0)) {
+        openRegular(card);
+        return;
+      }
+      if (stakes[0] === stakes[1]) {
+        el('stake-note').textContent = 'Ставки равны. Попросите команды изменить ставки или спасовать.';
+        return;
+      }
+      openStakeQuestion(label, card.question, card.answer, stakes[0] > stakes[1] ? [0] : [1], stakes, auctionRules, card.id);
+    });
+  }
+
+  function openFinal() {
+    const label = 'Финал · ' + escapeText(finalClue[0]);
+    collectStakes(label, 'Команды записывают ставки тайно. Соберите их, внесите в поля и откройте вопрос.', finalRules, stakes => {
+      openStakeQuestion(label, finalClue[1], finalClue[2], [0, 1], stakes, finalRules, null);
+    });
+  }
+
+  function openStakeQuestion(label, question, answer, participants, stakes, rules, cardId) {
+    const final = cardId === null;
+    const prompt = participants.length === 1
+      ? 'Отвечает ' + team(participants[0]) + '. Ставка — ' + stakes[participants[0]] + '.'
+      : 'Обе команды записывают свои ответы до сигнала.';
+    open(heading(label) + '<p>' + prompt + '</p>' + questionMarkup(question) +
+      '<div id="answer" hidden>' + answerMarkup(answer) + '<p>Отметьте верные ответы.</p><div class="row">' +
+      participants.map(index => '<label><input type="checkbox" id="right-' + index + '"> ' +
+        team(index) + ' (' + stakes[index] + ')</label>').join('') +
+      '</div><button class="primary" id="commit">' + (final ? 'Подвести итоги' : 'Записать результат') + '</button></div>');
+    dialog.oncancel = event => event.preventDefault();
+    timing(final ? 30 : 20, 'answer');
     el('commit').onclick = () => {
-      commit(stakes.map((stake,index) => el('right-'+index).checked ? stake : -stake),null,true);
-      showResults();
+      const deltas = [0, 0];
+      for (const index of participants) {
+        const stake = stakes[index];
+        if (el('right-' + index).checked) deltas[index] = stake;
+        else if (rules.deductOnMiss) deltas[index] = -stake;
+      }
+      commit(deltas, cardId, final);
+      if (final) showResults();
     };
-    el('close').onclick = close;
   }
 
   function openEstimate(index) {
@@ -200,8 +285,11 @@
   el('rules').onclick = () => {
     open(heading('Как играть')+'<ul class="rules">'+
       '<li>Разделитесь на две команды и выберите ведущего. Названия команд редактируются прямо на табло.</li>'+
-      '<li><b>Викторина.</b> Команды по очереди выбирают клетку. После чтения вопроса любой игрок может подать условный сигнал, например поднять руку. Ведущий даёт слово первой команде. За правильный ответ начислите стоимость вопроса, за неверный вычтите её и дайте второй команде одну попытку. Если команда промолчала, оставьте 0. Покажите ответ после попыток, затем завершите вопрос.</li>'+
-      '<li><b>Финал.</b> Откройте его в любой момент. Сначала команды тайно записывают ставки, затем обе письменно отвечают на вопрос. Верный ответ прибавляет ставку, неверный вычитает. При нулевом или отрицательном счёте ставка равна нулю.</li>'+
+      '<li><b>Викторина.</b> Команды по очереди выбирают клетку. После чтения вопроса любой игрок может подать условный сигнал, например поднять руку. Ведущий даёт слово первой команде. За правильный ответ начислите стоимость вопроса, за неверный ответ или пропуск начислите 0. После ошибки соперники получают одну попытку. Все ответы открытые. Покажите ответ после попыток, затем завершите вопрос.</li>'+
+      '<li><b>Кот в мешке.</b> Команда, открывшая плитку, передаёт вопрос соперникам. Только они могут ответить и заработать цену плитки.</li>'+
+      '<li><b>Аукцион.</b> Команды делают тайные ставки до открытия вопроса. Отвечает команда с большей ставкой. При равных положительных ставках повторите торги. Если обе команды пасуют, разыграйте плитку как обычный вопрос.</li>'+
+      '<li><b>Финал.</b> Откройте его в любой момент. Сначала команды тайно записывают ставки, затем обе письменно отвечают на вопрос.</li>'+
+      '<li><b>Ставки.</b> Ставка ограничена текущим счётом и лимитом режима. За верный ответ прибавляется ставка. За ошибку или пропуск ставка списывается только там, где это включено в настройках набора.</li>'+
       '<li><b>Ближе к числу.</b> Команды пишут по одному целому неотрицательному числу. Ближайший ответ приносит одно очко. При одинаковой разнице очко получают обе команды.</li>'+
       '<li><b>Всё по списку.</b> Команды записывают до шести слов за 35 секунд. Ведущий открывает список и отмечает совпадения, включая однозначные синонимы. Повторы считаются один раз.</li>'+
       '<li>В каждой игре свой счёт. Таймер визуальный. Ведущий запускает его после чтения и объявляет окончание времени. «Отменить ход» возвращает последний завершённый вопрос или финал.</li>'+
