@@ -194,13 +194,13 @@ test('auction bids are private until reveal and choose bidders by descending sta
   view = await snapshot();
   assert.deepEqual(view.question.eligible, [second.id, first.id]);
   assert.deepEqual(view.question.auction.stakes, [200, 500]);
-  await post('buzz', { id, token: second.token });
-  assert.equal((await snapshot()).question.active, second.id);
+  assert.equal(view.question.active, second.id);
+  await post('buzz', { id, token: first.token }, 409);
   await post('host', { action: 'judge', id, player: second.id, correct: false });
   view = await snapshot();
   assert.deepEqual(view.question.tried, [second.id]);
-  await post('buzz', { id, token: first.token });
-  assert.equal((await snapshot()).question.active, first.id);
+  assert.equal(view.question.active, first.id);
+  await post('buzz', { id, token: second.token }, 409);
   await post('host', { action: 'judge', id, player: first.id, correct: true });
   view = await snapshot();
   assert.equal(view.question.closed, true);
