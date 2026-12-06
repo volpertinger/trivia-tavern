@@ -218,7 +218,10 @@ test('button assignment rejects stale, ineligible, duplicate, and out-of-turn ac
 
   const [first, second, third] = players;
   const id = 'button-corners';
+  await post('host', { action: 'question', id: '', eligible: [first.id, third.id] }, 409);
+  await post('host', { action: 'question', id: 'duplicate-eligible', eligible: [first.id, first.id] }, 409);
   await post('host', { action: 'question', id, eligible: [first.id, third.id] });
+  await post('host', { action: 'question', id: 'overlapping-question', eligible: [first.id] }, 409);
   await post('buzz', { id: 'stale-question', token: first.token }, 409);
   await post('buzz', { id, token: second.token }, 409);
   await post('buzz', { id, token: 'unknown-token' }, 409);
