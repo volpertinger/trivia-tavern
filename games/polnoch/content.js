@@ -56,7 +56,15 @@ const finalClue = ['Январь', 'В честь какого римского 
 // Each image is a generated photographic illustration for its question.
 const photo = (number, alt) => ({ src: 'assets/' + number + '.jpg', alt });
 const gallery = (first, captions) => captions.map((alt, index) => photo(first + index, alt));
+const cover = (name, alt) => ({ src: 'media/topics/' + name + '.webp', alt });
 const media = {
+  topics: [
+    cover('world', 'Праздничное путешествие вокруг света'),
+    cover('cinema', 'Винтажный кинопроектор в праздничном свете'),
+    cover('facts', 'Викторианский кабинет редкостей'),
+    cover('food', 'Праздничный зимний стол с угощениями'),
+    cover('logic', 'Винтажная мастерская головоломок')
+  ],
   quiz: gallery(1, [
     'Часовая башня и фейерверк', 'Кусок праздничного пирога', 'Праздничный шар над толпой',
     'Факельное шествие', 'Зимний заплыв', 'Игрушечные машинки и ловушки под ёлкой',

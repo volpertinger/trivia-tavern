@@ -1,30 +1,152 @@
-name: Windows portable ZIP
+name: CI and releases
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    paths:
-      - '.github/workflows/windows.yml'
-      - 'windows/**'
-      - 'core/**'
-      - 'games/**'
-      - 'server.js'
-      - 'README.md'
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  APP_VERSION: 0.1.${{ github.run_number }}
+
 jobs:
-  build:
-    runs-on: windows-latest
+  test:
+    name: Tests (Node.js ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: [22, 24]
     steps:
-      - uses: actions/checkout@v4
-      - name: Build portable ZIP
-        shell: pwsh
-        run: ./windows/build.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v6
         with:
-          name: TriviaTavern-Windows-x64
-          path: dist/TriviaTavern-Windows-x64.zip
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2025
+          - arch: arm64
+            runner: windows-11-arm
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build installer and portable ZIP
+        shell: pwsh
+        run: ./windows/build.ps1 -Architecture ${{ matrix.arch }} -Version $env:APP_VERSION -Installer
+      - name: Check the portable package
+        shell: pwsh
+        run: |
+          $directory = Join-Path $env:RUNNER_TEMP 'trivia-portable'
+          Expand-Archive -LiteralPath 'dist/TriviaTavern-Windows-${{ matrix.arch }}.zip' -DestinationPath $directory
+          $package = Join-Path $directory 'TriviaTavern'
+          $launcher = Get-Item -LiteralPath (Join-Path $package 'TriviaTavern.exe')
+          if ($launcher.VersionInfo.ProductVersion -ne $env:APP_VERSION) { throw 'Launcher version does not match the build.' }
+          & (Join-Path $package 'runtime/node.exe') .github/scripts/smoke.cjs $package '${{ matrix.arch }}'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: TriviaTavern-Windows-${{ matrix.arch }}
+          path: |
+            dist/TriviaTavern-Windows-${{ matrix.arch }}.zip
+            dist/TriviaTavern-Windows-${{ matrix.arch }}-Setup.exe
           if-no-files-found: error
           compression-level: 0
+          overwrite: true
+
+  unix:
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: Linux, os: linux, arch: x64, runner: ubuntu-24.04 }
+          - { platform: Linux, os: linux, arch: arm64, runner: ubuntu-24.04-arm }
+          - { platform: macOS, os: darwin, arch: x64, runner: macos-15-intel }
+          - { platform: macOS, os: darwin, arch: arm64, runner: macos-15 }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and check portable archive
+        shell: bash
+        run: |
+          bash .github/scripts/build-unix.sh '${{ matrix.os }}' '${{ matrix.arch }}' '${{ matrix.platform }}'
+          directory="$RUNNER_TEMP/trivia-portable"
+          mkdir -p "$directory"
+          tar -xzf 'dist/TriviaTavern-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz' -C "$directory"
+          package="$directory/TriviaTavern"
+          test -x "$package/trivia-tavern"
+          "$package/runtime/node" .github/scripts/smoke.cjs "$package" '${{ matrix.arch }}' "$package/trivia-tavern"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: TriviaTavern-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist/TriviaTavern-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  release:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [windows, unix]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: TriviaTavern-*
+          path: dist
+          merge-multiple: true
+      - name: Verify assets and publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="v$APP_VERSION"
+          cd dist
+          assets=(TriviaTavern-{Windows-{x64,arm64}{.zip,-Setup.exe},{Linux,macOS}-{x64,arm64}.tar.gz})
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+
+          release=$(gh release view "$tag" --json databaseId,isDraft,targetCommitish 2>/dev/null || true)
+          if [[ -n "$release" ]]; then
+            if [[ $(jq -r .isDraft <<< "$release") == false ]]; then
+              actual=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)
+              test "$actual" = "$GITHUB_SHA"
+              gh release view "$tag" --json url --jq .url
+              exit 0
+            fi
+            test "$(jq -r .targetCommitish <<< "$release")" = "$GITHUB_SHA"
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Trivia Tavern $tag" --generate-notes
+            release=$(gh release view "$tag" --json databaseId)
+          fi
+
+          gh release upload "$tag" "${assets[@]}" SHA256SUMS.txt --clobber
+          release_id=$(jq -r .databaseId <<< "$release")
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" \
+            -F draft=false -f make_latest=legacy --jq .html_url

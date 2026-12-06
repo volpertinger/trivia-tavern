@@ -16,7 +16,7 @@ const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player
   pack + 'theme.css', pack + 'screen.html', pack + 'player.html']);
 const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', pack + 'index.html', pack + 'content.js']);
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg' };
+  '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 let started = false;
 let display = null;
 let question = null;
@@ -181,7 +181,9 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const file = route === '/' ? pack + 'player.html' : route;
-    const asset = /^\/games\/polnoch\/assets\/\d{1,2}\.jpg$/.test(file);
+    const asset = /^\/games\/polnoch\/assets\/\d{1,2}\.jpg$/.test(file) ||
+      /^\/core\/assets\/backgrounds\/(?:classic|winter|travelers|royal|magic)\.webp$/.test(file) ||
+      /^\/games\/polnoch\/media\/topics\/(?:world|cinema|facts|food|logic)\.webp$/.test(file);
     if (req.method !== 'GET' || !(asset || publicFiles.has(file) || (hostFiles.has(file) && authorized(req)))) {
       return json(res, 404, {});
     }
