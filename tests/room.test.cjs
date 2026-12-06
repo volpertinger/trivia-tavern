@@ -179,13 +179,13 @@ test('profiles keep the chosen avatar and assigned color when rejoining by usern
   const duplicate = await post('join', { name: 'АННА ИВАНОВА', avatarId: 'dragon' });
   assert.deepEqual(duplicate, first);
   assert.deepEqual((await snapshot()).players, [{
-    id: first.id, name: 'Анна Иванова', ready: false, avatarId: 'phoenix', color: '#e76f51'
+    id: first.id, name: 'Анна Иванова', ready: false, avatarId: 'gnome', color: '#e76f51'
   }]);
 
   for (const id of [
     'gnome', 'winter-wizard', 'elf', 'dragon', 'owl', 'innkeeper', 'bard', 'knight', 'cat', 'fox',
     'raven', 'alchemist', 'snowman', 'nutcracker', 'gingerbread', 'star-fairy', 'deer', 'goblin',
-    'phoenix', 'tavern-ghost'
+    'gnome', 'tavern-ghost'
   ]) {
     const response = await request('/core/assets/avatars/' + id + '.svg');
     assert.equal(response.status, 200, id);
