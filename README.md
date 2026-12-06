@@ -1,9 +1,9 @@
 # Trivia Tavern
 
 [![CI/CD в main](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml/badge.svg?branch=main&event=push)](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml?query=branch%3Amain+event%3Apush)
-[![Тесты последнего выпуска](https://github.com/volpertinger/trivia-tavern/releases/latest/download/badge-tests.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
-[![Покрытие строк JavaScript](https://github.com/volpertinger/trivia-tavern/releases/latest/download/badge-coverage.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json)
-[![Последний выпуск](https://github.com/volpertinger/trivia-tavern/releases/latest/download/badge-version.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
+[![Тесты последнего выпуска](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-tests.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
+[![Покрытие строк JavaScript](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-coverage.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json)
+[![Последний выпуск](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-version.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
 
 > **Дисклеймер.** Этот проект сделан через ИИ-агента. Местами код, вопросы и формулировки могут выглядеть как нейрослоп.
 

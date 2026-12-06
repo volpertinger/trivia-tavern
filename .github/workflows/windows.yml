@@ -174,3 +174,37 @@ jobs:
           release_id=$(jq -r .databaseId <<< "$release")
           gh api --method PATCH "repos/$GH_REPO/releases/$release_id" \
             -F draft=false -f make_latest=legacy --jq .html_url
+      - name: Publish README badges
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git --hostname github.com
+          badge_directory=$(mktemp -d)
+          git init --quiet --initial-branch=ci-badges "$badge_directory"
+          git -C "$badge_directory" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C "$badge_directory" config user.name 'github-actions[bot]'
+          git -C "$badge_directory" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            if git -C "$badge_directory" ls-remote --exit-code origin refs/heads/ci-badges >/dev/null; then
+              git -C "$badge_directory" fetch --quiet --depth=1 origin refs/heads/ci-badges
+              git -C "$badge_directory" switch --quiet --detach FETCH_HEAD
+              current=$(cat "$badge_directory/VERSION")
+              # Older overlapping runs must never replace badges from a newer release.
+              newest=$(printf '%s\n' "$current" "$APP_VERSION" | sort -V | tail -n 1)
+              if [[ "$newest" != "$APP_VERSION" ]]; then exit 0; fi
+            else
+              status=$?
+              if [[ "$status" != 2 ]]; then exit "$status"; fi
+            fi
+
+            cp dist/badge-{tests,coverage,version}.svg "$badge_directory/"
+            printf '%s\n' "$APP_VERSION" > "$badge_directory/VERSION"
+            git -C "$badge_directory" add VERSION badge-{tests,coverage,version}.svg
+            if git -C "$badge_directory" diff --cached --quiet; then exit 0; fi
+            git -C "$badge_directory" commit --quiet -m "Update badges for v$APP_VERSION"
+            if git -C "$badge_directory" push origin HEAD:refs/heads/ci-badges; then exit 0; fi
+          done
+          echo 'Could not publish README badges after three attempts.' >&2
+          exit 1
