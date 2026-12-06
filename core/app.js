@@ -7,7 +7,8 @@ if (!window.quizStage?.isScreen) {
   const auctionRules = { ...stakeDefaults, ...scoring.auction };
   const finalRules = { ...stakeDefaults, ...scoring.final };
   let nextCardId = 0;
-  const board = quiz.map(([title, cards]) => ({
+  const board = quiz.map(([title, cards], index) => ({
+    cover: media.topics?.[index],
     title,
     cards: cards.map(([question, answer, special], row) => ({
       id: nextCardId++,
@@ -64,6 +65,7 @@ if (!window.quizStage?.isScreen) {
       scores: current.scores.map((score, index) => [name(index), score]),
       board: state.mode === 'quiz' ? board.map(column => ({
         title: column.title,
+        cover: column.cover,
         prices: column.cards.map(card => current.played.includes(card.id) ? null : card.price)
       })) : null,
       progress: el('progress').textContent
@@ -71,7 +73,8 @@ if (!window.quizStage?.isScreen) {
   }
 
   function present(label, question, image, notice = '') {
-    scene = { label, question, image, notice };
+    const answerImage = image && media.answers?.[image.src];
+    scene = { label, question, image, answerImage, notice };
     publish();
   }
 
