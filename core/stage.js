@@ -37,6 +37,18 @@ window.quizStage = (() => {
   }
   const rounds = { quiz: 'Викторина', estimate: 'Ближе к числу', list: 'Всё по списку' };
 
+  function renderIntro(container, intro, now = Date.now()) {
+    const index = Math.max(0, Math.min(intro.topics.length - 1, Math.floor((now - intro.startedAt) / intro.slideMs)));
+    const key = intro.startedAt + ':' + index;
+    if (container.firstElementChild?.dataset.introSlide === key) return;
+
+    const { title, cover } = intro.topics[index];
+    const photo = cover?.src ? '<img class="intro-photo" src="' + escape(cover.src) +
+      '" alt="' + escape(cover.alt) + '">' : '';
+    container.innerHTML = '<article class="intro-slide" data-intro-slide="' + key + '">' + photo +
+      '<h2 class="intro-title">' + escape(title) + '</h2></article>';
+  }
+
   if (document.body.classList.contains('audience')) {
     const main = el('stage-main');
     const fullscreen = el('stage-fullscreen');
@@ -94,14 +106,16 @@ window.quizStage = (() => {
       const ready = el('stage-ready');
       ready.textContent = inGame ? 'Откройте QR-код в том же браузере или введите свой код переподключения.' :
         'Готовы ' + online.players.filter(player => player.ready).length + ' из ' + online.players.length;
-      joinPanel.hidden = inGame && !showingJoin;
+      const previewing = Boolean(online.display?.intro);
+      joinPanel.hidden = previewing || (inGame && !showingJoin);
       main.hidden = !joinPanel.hidden;
-      joinToggle.hidden = !inGame || !online.joinAddresses.length;
+      joinToggle.hidden = previewing || !inGame || !online.joinAddresses.length;
       joinToggle.textContent = showingJoin ? 'Скрыть QR-код' : 'Показать QR-код';
       joinToggle.setAttribute('aria-expanded', String(showingJoin));
     }
 
     function lobby() {
+      previous = undefined;
       applyAppearance(online.display?.appearance);
       el('stage-round').textContent = 'Сбор игроков';
       el('stage-scores').innerHTML = online.players.map(player =>
@@ -112,6 +126,15 @@ window.quizStage = (() => {
     function render(view) {
       if (!view) return;
       applyAppearance(view.appearance);
+      if (view.intro) {
+        if (previous !== 'intro') {
+          previous = 'intro';
+          el('stage-round').textContent = 'Темы викторины';
+          el('stage-scores').innerHTML = '';
+        }
+        renderIntro(main, view.intro, Date.now() + offset);
+        return;
+      }
       const { mode, scene, scores, board, finished, progress, chooser } = view;
       const appearance = normalize(view.appearance);
       const { clock, ratio, ...clue } = scene || {};
@@ -201,15 +224,21 @@ window.quizStage = (() => {
         online = JSON.parse(event.data);
         offset = online.now - Date.now();
         renderJoin();
-        if (online.started) render(online.display);
+        if (online.display?.intro || online.started) render(online.display);
         else lobby();
       };
-      setInterval(() => { if (online?.started) render(online.display); }, 150);
+      setInterval(() => {
+        if (online && (online.display?.intro || online.started)) render(online.display);
+      }, 150);
     } else {
+      let slideTimer;
       addEventListener('message', event => {
         if (!opener || event.source !== opener || (origin !== '*' && event.origin !== origin)) return;
         if (event.data?.channel === channel && event.data.type === 'view') {
-          render(event.data.payload);
+          const view = event.data.payload;
+          clearInterval(slideTimer);
+          render(view);
+          if (view?.intro) slideTimer = setInterval(() => render(view), 150);
         }
       });
       send(opener, 'ready');
@@ -274,7 +303,7 @@ window.quizStage = (() => {
         '</select></label><div class="appearance-preview" aria-hidden="true"></div>' +
         '<label>Затемнение <output for="background-dim"></output><input id="background-dim" name="backgroundDim" type="range" min="0" max="90" step="5"></label>' +
         '<label>Размытие <output for="background-blur"></output><input id="background-blur" name="backgroundBlur" type="range" min="0" max="20"></label>' +
-        '<label><input name="showTopicCovers" type="checkbox"> Обложки тем</label>' +
+        '<label><input name="showTopicCovers" type="checkbox"> Обложки на игровом поле</label>' +
         '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации ответов у ведущего</label>' +
         '<div class="row"><button type="button" data-reset>Сбросить</button><button class="primary">Готово</button></div></form>';
       document.body.append(panel);
@@ -332,5 +361,5 @@ window.quizStage = (() => {
     }
   }
 
-  return { connect, play, publish, get showAnswerImages() { return appearance.showAnswerImages; } };
+  return { connect, play, publish, renderIntro, get showAnswerImages() { return appearance.showAnswerImages; } };
 })();
