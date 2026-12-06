@@ -209,7 +209,6 @@ test('auction bids are private until reveal and choose bidders by descending sta
   assert.equal(view.question.active, null);
 });
 
-
 test('button assignment rejects stale, ineligible, duplicate, and out-of-turn actions', { timeout: 10_000 }, async t => {
   const { post, snapshot } = await launch(t, 'demo');
   const players = await Promise.all(['Анна', 'Борис', 'Вера'].map(name => post('join', { name })));
@@ -379,6 +378,41 @@ test('settings control the room player limits and server timers', { timeout: 10_
   const answering = await snapshot();
   const answerTime = answering.question.answerDeadline - answering.now;
   assert.ok(answerTime > 1_000 && answerTime <= 2_000);
+});
+
+test('host can change room settings before start and cannot change them after start', { timeout: 10_000 }, async t => {
+  const directory = await settingsFixture(t, '{}');
+  const { post, snapshot } = await launch(t, 'demo', undefined, directory);
+  const first = await post('join', { name: 'Player One' });
+  const second = await post('join', { name: 'Player Two' });
+  const updated = {
+    minPlayers: 2, maxPlayers: 4, questionSeconds: 45, answerSeconds: 8,
+    estimateSeconds: 25, listSeconds: 35, finalSeconds: 40
+  };
+
+  await post('host', { action: 'settings', settings: updated });
+  assert.deepEqual((await snapshot()).settings, updated);
+  await post('host', { action: 'settings', settings: { ...updated, minPlayers: 5, maxPlayers: 4 } }, 409);
+  await post('host', { action: 'settings', settings: { ...updated, maxPlayers: 1 } }, 409);
+  await post('host', { action: 'settings', settings: { ...updated, extraSetting: 1 } }, 409);
+
+  await post('ready', { token: first.token, ready: true });
+  await post('ready', { token: second.token, ready: true });
+  await post('host', { action: 'start' });
+  await post('host', { action: 'settings', settings: updated }, 409);
+  assert.deepEqual((await snapshot()).settings, updated);
+});
+
+test('host cannot lower the maximum below the number of joined players', { timeout: 10_000 }, async t => {
+  const directory = await settingsFixture(t, '{}');
+  const { post, snapshot } = await launch(t, 'demo', undefined, directory);
+  await post('join', { name: 'Player One' });
+  await post('join', { name: 'Player Two' });
+  await post('host', { action: 'settings', settings: {
+    minPlayers: 2, maxPlayers: 1, questionSeconds: 20, answerSeconds: 10,
+    estimateSeconds: 25, listSeconds: 35, finalSeconds: 30
+  } }, 409);
+  assert.equal((await snapshot()).settings.maxPlayers, 12);
 });
 
 test('invalid settings report the offending limit before startup', { timeout: 10_000 }, async t => {

@@ -13,6 +13,19 @@ const defaultSettings = Object.freeze({
 });
 let settings;
 
+function validateRuntimeSettings(configured) {
+  if (!configured || typeof configured !== 'object' || Array.isArray(configured)) throw new Error('Settings must be a JSON object');
+  const result = { ...defaultSettings };
+  for (const [key, value] of Object.entries(configured)) {
+    if (!Object.hasOwn(defaultSettings, key)) throw new Error('Unknown setting: ' + key);
+    const [min, max] = key.endsWith('Players') ? [2, 32] : [1, 600];
+    if (!Number.isInteger(value) || value < min || value > max) throw new Error('Invalid value for ' + key);
+    result[key] = value;
+  }
+  if (result.minPlayers > result.maxPlayers) throw new Error('minPlayers cannot exceed maxPlayers');
+  return result;
+}
+
 async function loadSettings() {
   const source = await fs.readFile(settingsFile, 'utf8').catch(error => {
     if (error.code === 'ENOENT') return null;
@@ -166,6 +179,18 @@ function command(action, payload) {
   if (action === 'start') {
     if (started || players.length < settings.minPlayers || players.some(player => !player.ready)) return false;
     started = true;
+    return true;
+  }
+  if (action === 'settings') {
+    if (started || !payload.settings) return false;
+    let nextSettings;
+    try {
+      nextSettings = validateRuntimeSettings(payload.settings);
+    } catch {
+      return false;
+    }
+    if (nextSettings.maxPlayers < players.length) return false;
+    settings = nextSettings;
     return true;
   }
   if (!started) return false;
