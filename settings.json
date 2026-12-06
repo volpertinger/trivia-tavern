@@ -7,9 +7,5 @@
 
   "answerSeconds": 10,
 
-  "estimateSeconds": 25,
-
-  "listSeconds": 35,
-
   "finalSeconds": 30
 }

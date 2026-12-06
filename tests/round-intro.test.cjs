@@ -34,7 +34,7 @@ function fixture({ bankMode = true, roundIndex = 0 } = {}) {
     { play: track => music.push(track), renderIntro: (_, value) => { intro = value; } },
     () => {}, value => { markup = value; }, value => value, dialog, () => ({}),
     () => 1, id => assert.equal(id, 1), (callback, delay) => { timer = { callback, delay }; },
-    { mode: 'quiz', games: { quiz } }, () => { saved = true; }
+    { games: { quiz } }, () => { saved = true; }
   );
   return { ...controller, dialog, music, quiz, get intro() { return intro; },
     get markup() { return markup; }, get timer() { return timer; },

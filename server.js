@@ -9,7 +9,7 @@ const { randomUUID } = require('node:crypto');
 const settingsFile = path.join(__dirname, 'settings.json');
 const defaultSettings = Object.freeze({
   minPlayers: 2, maxPlayers: 12, questionSeconds: 20, answerSeconds: 10,
-  estimateSeconds: 25, listSeconds: 35, finalSeconds: 30,
+  finalSeconds: 30,
 });
 let settings;
 
@@ -46,6 +46,8 @@ async function loadSettings() {
   }
   const result = { ...defaultSettings };
   for (const [key, value] of Object.entries(configured)) {
+    // Installers preserve settings files from earlier releases.
+    if (key === 'estimateSeconds' || key === 'listSeconds') continue;
     if (!Object.hasOwn(defaultSettings, key)) throw new Error('неизвестный параметр ' + JSON.stringify(key));
     const [min, max] = key.endsWith('Players') ? [2, 32] : [1, 600];
     if (!Number.isInteger(value) || value < min || value > max) {
@@ -93,6 +95,7 @@ function isPublicImage(file) {
   if (file.startsWith('/core/assets/avatars/')) {
     return avatarIds.some(id => file === '/core/assets/avatars/' + id + '.svg');
   }
+  if (/^\/question-bank\/media\/topics\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file)) return true;
   if (file.startsWith(pack)) {
     return /^(?:assets|media)\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file.slice(pack.length));
   }

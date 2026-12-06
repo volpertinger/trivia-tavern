@@ -1,7 +1,7 @@
 'use strict';
 
 if (!window.quizStage?.isScreen) {
-  const { id: packId, revision, title: packTitle, titleHighlight, quiz, estimates, lists, finalClue, media = {}, scoring = {} } = gameContent;
+  const { id: packId, revision, title: packTitle, titleHighlight, quiz, finalClue, media = {}, scoring = {} } = gameContent;
   const key = `party-games:${packId}:v${revision}:${window.quizRoom ? 'room' : 'individual'}`;
   const stakeDefaults = { maxStake: null, deductOnMiss: true };
   const auctionRules = { ...stakeDefaults, ...scoring.auction };
@@ -84,15 +84,16 @@ if (!window.quizStage?.isScreen) {
   }
   const minPlayers = 2;
   const maxPlayers = 12;
-  let settings = { questionSeconds: 20, answerSeconds: 10, estimateSeconds: 25, listSeconds: 35, finalSeconds: 30 };
+  let settings = { questionSeconds: 20, answerSeconds: 10, finalSeconds: 30 };
   const clockText = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const defaultName = index => 'Игрок ' + (index + 1);
   const fresh = count => ({ scores: Array(count).fill(0), played: [], final: false, history: [], roundIndex: 0 });
-  const freshGames = count => ({ quiz: fresh(count), estimate: fresh(count), list: fresh(count) });
-  let state = { mode: 'quiz', names: [defaultName(0), defaultName(1)], games: freshGames(minPlayers) };
+  let state = { names: [defaultName(0), defaultName(1)], games: { quiz: fresh(minPlayers) } };
   try {
     const saved = JSON.parse(localStorage.getItem(key));
-    if (saved?.games?.[saved.mode] && Array.isArray(saved.names)) state = saved;
+    if (saved?.games?.quiz && Array.isArray(saved.names)) {
+      state = { roomId: saved.roomId, names: saved.names, games: { quiz: saved.games.quiz } };
+    }
   } catch {}
 
   const el = id => document.getElementById(id);
@@ -105,7 +106,7 @@ if (!window.quizStage?.isScreen) {
   let stopWatchingQuestion;
   const stage = window.quizStage;
   const room = window.quizRoom;
-  const game = () => state.games[state.mode];
+  const game = () => state.games.quiz;
   const escapeText = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   document.title = packTitle;
   const title = el('title');
@@ -142,16 +143,16 @@ if (!window.quizStage?.isScreen) {
     const current = game();
     const active = effectiveRound(rounds[current.roundIndex || 0]);
     stage.publish({
-      title: packTitle, mode: state.mode, scene, intro, chooser: current.chooser, finished: current.final,
+      title: packTitle, scene, intro, chooser: current.chooser, finished: current.final,
       scores: current.scores.map((score, index) => [name(index), score]),
-      roundTitle: state.mode === 'quiz' ? (active?.title || undefined) : undefined,
-      roundNumber: state.mode === 'quiz' ? (current.roundIndex || 0) + 1 : undefined,
-      roundBackground: state.mode === 'quiz' ? active?.background : undefined,
-      board: state.mode === 'quiz' ? board.map(column => ({
+      roundTitle: active?.title,
+      roundNumber: (current.roundIndex || 0) + 1,
+      roundBackground: active?.background,
+      board: board.map(column => ({
         title: column.title,
         cover: column.cover,
         prices: column.cards.map(card => current.played.includes(card.id) ? null : card.price)
-      })) : null,
+      })),
       progress: el('progress').textContent
     });
   }
@@ -163,52 +164,41 @@ if (!window.quizStage?.isScreen) {
 
   function render() {
     const current = game();
-    document.querySelectorAll('[data-mode]').forEach(button => button.setAttribute('aria-pressed',button.dataset.mode === state.mode));
-    el('scores').innerHTML = current.scores.map((score,index) => '<div class="player'+(state.mode === 'quiz' && index === current.chooser && !current.final ? ' choosing' : '')+'"><input aria-label="Имя игрока '+(index+1)+'" maxlength="28" value="'+escapeText(state.names[index])+'"><output>'+score+'</output></div>').join('');
+    el('scores').innerHTML = current.scores.map((score,index) => '<div class="player'+(index === current.chooser && !current.final ? ' choosing' : '')+'"><input aria-label="Имя игрока '+(index+1)+'" maxlength="28" value="'+escapeText(state.names[index])+'"><output>'+score+'</output></div>').join('');
     el('scores').querySelectorAll('input').forEach((input,index) => input.oninput = () => { state.names[index] = input.value; save(); publish(); });
     if (room) el('scores').querySelectorAll('input').forEach(input => { input.readOnly = true; });
     el('undo').disabled = !current.history.length;
 
-    if (state.mode === 'quiz') {
-      if (bankMode) board = rounds[current.roundIndex || 0]?.topics || rounds[0]?.topics || board;
-      const activeRound = bankMode ? effectiveRound(rounds[current.roundIndex || 0]) : null;
-      const activeCards = bankMode ? activeRound?.topics.flatMap(topic => topic.cards) || [] : cards;
-      const playedInRound = activeCards.filter(card => current.played.includes(card.id)).length;
-      el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
-        '<div class="column"><div class="category">' +
-        (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="' + escapeText(cover.alt || '') + '">' : '') +
-        escapeText(title) + '</div>' + columnCards.map(({ id, price }) => {
-          const used = current.played.includes(id);
-          return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>'+(used?'✓':price)+'</button>';
-        }).join('')+'</div>'
-      ).join('') + '</div><div class="footer"><p class="turn" id="turn"></p>' +
-        (bankMode && playedInRound === 25 && (current.roundIndex || 0) < rounds.length - 1 ? '<button id="next-round">Следующий раунд</button>' : '') +
-        '<button class="primary" id="final">'+(current.final?'Итоги':'Финал со ставками')+'</button></div>';
-      el('turn').textContent = current.final ? 'Викторина завершена' : Number.isInteger(current.chooser)
-        ? 'Тему выбирает ' + name(current.chooser) : 'Выберите тему и стоимость вопроса';
-      const grid = el('game').querySelector('.board');
-      grid.style.setProperty('--columns', board.length);
-      grid.style.setProperty('--rows', Math.max(...board.map(column => column.cards.length)));
-      el('game').querySelectorAll('[data-card]').forEach(button => button.onclick = () => openQuiz(Number(button.dataset.card)));
-      el('final').onclick = current.final ? showResults : openFinal;
-      if (bankMode && el('next-round')) el('next-round').onclick = async event => {
-        event.currentTarget.disabled = true;
-        current.roundIndex = (current.roundIndex || 0) + 1;
-        board = rounds[current.roundIndex].topics;
-        save();
-        await showRoundIntro('round-transition');
-        render();
-      };
-      el('progress').textContent = 'Раунд '+((current.roundIndex || 0)+1)+' из '+rounds.length+' · сыграно '+playedInRound+' из '+activeCards.length;
-      publish();
-      return;
-    }
-    const numeric = state.mode === 'estimate';
-    const total = numeric ? estimates.length : lists.length;
-    const index = current.played.length;
-    el('game').innerHTML = '<div class="panel"><h2>'+(numeric?'Ближе к числу':'Всё по списку')+'</h2><p>'+(numeric?'Каждый игрок записывает свою оценку. Очко получает тот, кто ближе к правильному числу.':'Игроки самостоятельно записывают слова из списка ведущего. За каждое совпадение — очко.')+'</p><button class="primary" id="next">'+(index<total?'Открыть задание':'Итоги')+'</button></div>';
-    el('next').onclick = index >= total ? showResults : numeric ? () => openEstimate(index) : () => openList(index);
-    el('progress').textContent = 'Сыграно '+index+' из '+total;
+    if (bankMode) board = rounds[current.roundIndex || 0]?.topics || rounds[0]?.topics || board;
+    const activeRound = bankMode ? effectiveRound(rounds[current.roundIndex || 0]) : null;
+    const activeCards = bankMode ? activeRound?.topics.flatMap(topic => topic.cards) || [] : cards;
+    const playedInRound = activeCards.filter(card => current.played.includes(card.id)).length;
+    el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
+      '<div class="column"><div class="category">' +
+      (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="' + escapeText(cover.alt || '') + '">' : '') +
+      escapeText(title) + '</div>' + columnCards.map(({ id, price }) => {
+        const used = current.played.includes(id);
+        return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>'+(used?'✓':price)+'</button>';
+      }).join('')+'</div>'
+    ).join('') + '</div><div class="footer"><p class="turn" id="turn"></p>' +
+      (bankMode && playedInRound === 25 && (current.roundIndex || 0) < rounds.length - 1 ? '<button id="next-round">Следующий раунд</button>' : '') +
+      '<button class="primary" id="final">'+(current.final?'Итоги':'Финал со ставками')+'</button></div>';
+    el('turn').textContent = current.final ? 'Викторина завершена' : Number.isInteger(current.chooser)
+      ? 'Тему выбирает ' + name(current.chooser) : 'Выберите тему и стоимость вопроса';
+    const grid = el('game').querySelector('.board');
+    grid.style.setProperty('--columns', board.length);
+    grid.style.setProperty('--rows', Math.max(...board.map(column => column.cards.length)));
+    el('game').querySelectorAll('[data-card]').forEach(button => button.onclick = () => openQuiz(Number(button.dataset.card)));
+    el('final').onclick = current.final ? showResults : openFinal;
+    if (bankMode && el('next-round')) el('next-round').onclick = async event => {
+      event.currentTarget.disabled = true;
+      current.roundIndex = (current.roundIndex || 0) + 1;
+      board = rounds[current.roundIndex].topics;
+      save();
+      await showRoundIntro('round-transition');
+      render();
+    };
+    el('progress').textContent = 'Раунд '+((current.roundIndex || 0)+1)+' из '+rounds.length+' · сыграно '+playedInRound+' из '+activeCards.length;
     publish();
   }
 
@@ -217,7 +207,6 @@ if (!window.quizStage?.isScreen) {
     const fields = [
       ['minPlayers', 'Минимум игроков', 2, 32], ['maxPlayers', 'Максимум игроков', 2, 32],
       ['questionSeconds', 'Таймер вопроса, секунд', 1, 600], ['answerSeconds', 'Таймер ответа, секунд', 1, 600],
-      ['estimateSeconds', 'Таймер «Ближе к делу», секунд', 1, 600], ['listSeconds', 'Таймер «Что в списке», секунд', 1, 600],
       ['finalSeconds', 'Таймер финала, секунд', 1, 600]
     ];
     open(heading('Настройки игры') + '<p>Значения действуют для этой игры. При следующем запуске загрузятся настройки из settings.json.</p>' +
@@ -388,9 +377,6 @@ if (!window.quizStage?.isScreen) {
     close();
     render();
   }
-  function actions(label) {
-    return '<div class="row"><button class="primary" id="commit">'+label+'</button><button id="close">Назад</button></div>';
-  }
 
   function openPlayers() {
     const count = state.names.length;
@@ -404,10 +390,10 @@ if (!window.quizStage?.isScreen) {
       const newCount = Number(new FormData(event.currentTarget).get('count'));
       if (!Number.isInteger(newCount) || newCount < minPlayers || newCount > maxPlayers) return;
       if (count !== newCount) {
-        const inProgress = Object.values(state.games).some(mode => mode.played.length || mode.final);
-        if (inProgress && !confirm('Изменение числа игроков начнёт новую партию во всех режимах. Продолжить?')) return;
+        const inProgress = game().played.length || game().final;
+        if (inProgress && !confirm('Изменение числа игроков начнёт новую партию. Продолжить?')) return;
         state.names = Array.from({ length: newCount }, (_, index) => state.names[index] ?? defaultName(index));
-        state.games = freshGames(newCount);
+        state.games.quiz = fresh(newCount);
         save();
         render();
       }
@@ -786,42 +772,6 @@ if (!window.quizStage?.isScreen) {
     };
   }
 
-  function openEstimate(index) {
-    const [clue,answer,explanation] = estimates[index];
-    const image = media.estimate?.[index];
-    stage?.play('estimate');
-    const solution = answer.toLocaleString('ru-RU') + ' · ' + explanation;
-    open(heading('Ближе к числу')+questionMarkup(clue,image)+answerMarkup(solution,image)+'<p>Введите по одному числу от каждого игрока.</p><form id="guesses" class="stake">'+
-      playerIndices().map(index => '<label>'+player(index)+' <input aria-label="Ответ игрока '+(index+1)+'" name="guess'+index+'" type="number" required min="0" max="999999999" step="1"></label>').join('')+
-      '<div class="row"><button class="primary">Сравнить ответы</button><button id="close" type="button">Назад</button></div></form>');
-    el('close').onclick = close;
-    present('Ближе к числу', clue, image, 'Запишите число');
-    startTimer(settings.estimateSeconds);
-    el('guesses').onsubmit = event => {
-      event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const distances = playerIndices().map(index => Math.abs(Number(data.get('guess'+index))-answer));
-      const points = distances.map(distance => Number(distance===Math.min(...distances)));
-      open(heading('Ближе к числу')+'<div class="question">'+answer.toLocaleString('ru-RU')+'</div><div class="answer">'+escapeText(explanation)+'</div><p>'+points.map((point,index) => player(index)+' · +'+point+' (разница '+distances[index].toLocaleString('ru-RU')+')').join(' / ')+'</p>'+actions('Записать результат'));
-      present('Ближе к числу', clue, image);
-      el('commit').onclick = () => commit(points,index);
-      el('close').onclick = close;
-    };
-  }
-
-  function openList(index) {
-    const [clue,words] = lists[index];
-    const image = media.list?.[index];
-    stage?.play('list');
-    open(heading('Всё по списку')+questionMarkup(clue,image)+answerMarkup(words.join(' · '),image)+'<p>Запишите до шести вариантов. После сигнала сдайте листки ведущему.</p><button id="reveal">Оценить ответы</button>'+
-      '<div id="answer" hidden>'+playerIndices().map(index => '<section><p class="tag">'+player(index)+'</p><div class="checklist">'+words.map(word => '<label><input type="checkbox" data-player="'+index+'"> '+escapeText(word)+'</label>').join('')+'</div></section>').join('')+actions('Записать результат')+'</div>');
-    present('Всё по списку', clue, image, 'Запишите до шести вариантов');
-    startTimer(settings.listSeconds);
-    el('reveal').onclick = openJudgments;
-    el('commit').onclick = () => commit(playerIndices().map(index => body.querySelectorAll('[data-player="'+index+'"]:checked').length),index);
-    el('close').onclick = close;
-  }
-
   function showResults() {
     const scores = game().scores;
     const ranking = playerIndices().sort((a, b) => scores[b] - scores[a]);
@@ -877,7 +827,7 @@ if (!window.quizStage?.isScreen) {
 
   function finishIntro() {
     intro = undefined;
-    stage.play(state.mode);
+    stage.play('quiz');
   }
 
   el('players').onclick = openPlayers;
@@ -894,8 +844,6 @@ if (!window.quizStage?.isScreen) {
       '<li><b>Аукцион.</b> Игроки делают тайные ставки до открытия вопроса. Игроки с положительными ставками отвечают по убыванию ставки. При равенстве первым отвечает игрок с меньшим номером. После ошибки отвечает следующий в очереди. Если все пасуют, право ответа никому не назначается.</li>'+
       '<li><b>Финал.</b> Откройте его в любой момент. Все игроки тайно записывают свои ставки, затем письменно отвечают на вопрос.</li>'+
       '<li><b>Ставки.</b> Ставка ограничена текущим счётом и лимитом режима. За верный ответ прибавляется ставка. За ошибку или пропуск ставка списывается только там, где это включено в настройках набора.</li>'+
-      '<li><b>Ближе к числу.</b> Игроки пишут по одному целому неотрицательному числу. Очко получают все, чьи ответы одинаково близки к правильному числу и ближе остальных.</li>'+
-      '<li><b>Всё по списку.</b> Игроки записывают до шести слов за 35 секунд. Ведущий открывает список и отмечает совпадения, включая однозначные синонимы. Повторы считаются один раз.</li>'+
       '<li>В каждой игре свой счёт. Таймер запускается при появлении вопроса. «Отменить ход» возвращает последний завершённый вопрос или финал.</li>'+
       '</ul><button id="close">К игре</button>');
     el('close').onclick = close;
@@ -909,18 +857,12 @@ if (!window.quizStage?.isScreen) {
   };
   el('reset').onclick = async () => {
     if (!confirm('Сбросить счёт и задания выбранной игры?')) return;
-    state.games[state.mode] = fresh(state.names.length);
+    state.games.quiz = fresh(state.names.length);
     save();
-    if (state.mode === 'quiz') await showRoundIntro();
+    await showRoundIntro();
     render();
   };
-  document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => {
-    state.mode = button.dataset.mode;
-    stage?.play(state.mode);
-    save();
-    render();
-  });
-  stage?.connect(() => state.mode);
+  stage?.connect();
   if (room) {
     el('players').hidden = true;
     el('lobby').hidden = false;
@@ -959,7 +901,7 @@ if (!window.quizStage?.isScreen) {
       loaded = true;
       const names = view.players.map(player => player.name);
       if (state.roomId !== view.roomId) {
-        state = { roomId: view.roomId, mode: 'quiz', names, games: freshGames(names.length) };
+        state = { roomId: view.roomId, names, games: { quiz: fresh(names.length) } };
       }
       if (intro) {
         state.games.quiz.introShownRound = 0;

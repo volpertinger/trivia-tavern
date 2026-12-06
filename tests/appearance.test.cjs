@@ -41,11 +41,9 @@ const { spawn } = require('node:child_process');
 
 test('every question declares a photo and answer art points to separate files', () => {
   const content = compile(contentFile, [], '\nreturn gameContent;')();
-  const { quiz, estimates, lists, media } = content;
+  const { quiz, media } = content;
   assert.equal(media.quiz.length, quiz.flatMap(([, cards]) => cards).length);
-  assert.equal(media.estimate.length, estimates.length);
-  assert.equal(media.list.length, lists.length);
-  const photos = [...media.quiz, ...media.estimate, ...media.list, media.final];
+  const photos = [...media.quiz, media.final];
   for (const photo of photos) {
     assert.match(photo.src, /^assets\/\d{1,2}\.jpg$/);
     assert.ok(photo.alt);
@@ -143,14 +141,16 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
     assert.equal(response.headers.get('content-type'), 'audio/mpeg');
     assert.ok((await response.arrayBuffer()).byteLength > 1000);
   }
-  const bank = JSON.parse(read('games/polnoch/questions/bank.json'));
+  const bank = JSON.parse(read('question-bank/bank.json'));
   for (const topic of bank.topics) {
-    const response = await fetch(origin + '/games/polnoch/' + topic.illustration);
+    const response = await fetch(origin + '/question-bank/' + topic.illustration);
     assert.equal(response.status, 200, topic.id);
     assert.equal(response.headers.get('content-type'), 'image/svg+xml', topic.id);
     assert.match(await response.text(), /<svg/);
   }
-  const missing = await fetch(origin + '/games/polnoch/media/topics/absent.webp');
+  assert.equal((await fetch(origin + '/question-bank/bank.json')).status, 404);
+  assert.equal((await fetch(origin + '/question-bank/additional-questions.json')).status, 404);
+  const missing = await fetch(origin + '/question-bank/media/topics/absent.webp');
   assert.equal(missing.status, 404);
 });
 

@@ -21,7 +21,7 @@ curl --fail --silent --show-error --location --retry 3 "$distribution/SHASUMS256
 
 package="$temporary/TriviaTavern"
 mkdir -p "$package/runtime" dist
-cp -R core games server.js settings.json README.md "$package/"
+cp -R core games question-bank server.js settings.json README.md "$package/"
 cp "$temporary/node-$version-$os-$arch/bin/node" "$temporary/node-$version-$os-$arch/LICENSE" "$package/runtime/"
 cat > "$package/trivia-tavern" <<'LAUNCHER'
 #!/bin/sh

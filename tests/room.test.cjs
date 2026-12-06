@@ -381,10 +381,10 @@ async function settingsFixture(t, source) {
 
 test('settings control the room player limits and server timers', { timeout: 10_000 }, async t => {
   const custom = { minPlayers: 3, maxPlayers: 3, questionSeconds: 65, answerSeconds: 2, finalSeconds: 90 };
-  const directory = await settingsFixture(t, '\uFEFF' + JSON.stringify(custom));
+  const directory = await settingsFixture(t, '\uFEFF' + JSON.stringify({ ...custom, estimateSeconds: 25, listSeconds: 35 }));
   const { post, snapshot, request } = await launch(t, 'demo', undefined, directory);
   const lobby = await snapshot();
-  assert.deepEqual(lobby.settings, { estimateSeconds: 25, listSeconds: 35, ...custom });
+  assert.deepEqual(lobby.settings, custom);
   assert.equal((await request('/settings.json')).status, 404);
 
   const first = await post('join', { name: 'Анна' });
@@ -414,7 +414,7 @@ test('host can change room settings before start and cannot change them after st
   const second = await post('join', { name: 'Player Two' });
   const updated = {
     minPlayers: 2, maxPlayers: 4, questionSeconds: 45, answerSeconds: 8,
-    estimateSeconds: 25, listSeconds: 35, finalSeconds: 40
+    finalSeconds: 40
   };
 
   await post('host', { action: 'settings', settings: updated });
@@ -437,7 +437,7 @@ test('host cannot lower the maximum below the number of joined players', { timeo
   await post('join', { name: 'Player Two' });
   await post('host', { action: 'settings', settings: {
     minPlayers: 2, maxPlayers: 1, questionSeconds: 20, answerSeconds: 10,
-    estimateSeconds: 25, listSeconds: 35, finalSeconds: 30
+    finalSeconds: 30
   } }, 409);
   assert.equal((await snapshot()).settings.maxPlayers, 12);
 });
@@ -462,7 +462,7 @@ for (const pack of ['polnoch', 'demo']) {
     const source = await readFile(filename, 'utf8');
     const { media } = compileFunction(source + '\nreturn gameContent;', [], { filename })();
     const images = [
-      ...media.quiz, ...media.estimate, ...media.list, media.final,
+      ...media.quiz, media.final,
       ...(media.topics ?? []), ...Object.values(media.answers ?? {}),
     ];
     for (const { src } of images) {

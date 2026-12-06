@@ -52,6 +52,13 @@ async function smoke() {
     assert.equal(panel.status, 200);
     await panel.text();
 
+    const sharedCover = await fetch(new URL('/question-bank/media/topics/world.svg', player), {
+      signal: AbortSignal.timeout(5_000),
+    });
+    assert.equal(sharedCover.status, 200);
+    assert.equal(sharedCover.headers.get('content-type'), 'image/svg+xml');
+    assert.match(await sharedCover.text(), /<svg/);
+
     for (const asset of ['/core/assets/backgrounds/winter.webp', '/games/polnoch/media/topics/world.webp']) {
       const image = await fetch(new URL(asset, player), { signal: AbortSignal.timeout(5_000) });
       assert.equal(image.status, 200, asset);

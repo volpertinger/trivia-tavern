@@ -35,7 +35,6 @@ window.quizStage = (() => {
     layer.style.backgroundImage = 'linear-gradient(' + shade + ',' + shade + '), url("' + backgroundUrl(a.background) + '")';
     layer.style.filter = 'blur(' + a.backgroundBlur + 'px)';
   }
-  const rounds = { quiz: 'Викторина', estimate: 'Ближе к числу', list: 'Всё по списку' };
 
   function renderIntro(container, intro, now = Date.now()) {
     const index = Math.max(0, Math.min(intro.topics.length - 1, Math.floor((now - intro.startedAt) / intro.slideMs)));
@@ -135,18 +134,18 @@ window.quizStage = (() => {
         renderIntro(main, view.intro, Date.now() + offset);
         return;
       }
-      const { mode, scene, scores, board, finished, progress, chooser } = view;
+      const { scene, scores, board, finished, progress, chooser } = view;
       const appearance = normalize(view.appearance);
       const { clock, ratio, ...clue } = scene || {};
       const question = scene?.questionId && online?.question?.id === scene.questionId ? online.question : null;
       const active = question?.active;
-      const key = JSON.stringify([mode, scene && clue, scores, board, finished, progress, chooser, active, question?.tried, appearance]);
+      const key = JSON.stringify([scene && clue, scores, board, finished, progress, chooser, active, question?.tried, appearance]);
       if (key !== previous) {
         previous = key;
-        el('stage-round').textContent = view.roundTitle || rounds[mode];
+        el('stage-round').textContent = view.roundTitle || 'Викторина';
         el('stage-scores').innerHTML = scores.map(([name, score], index) => {
           const state = active === index ? ' answering' : question?.tried.includes(index) ? ' missed' :
-            !scene && mode === 'quiz' && !finished && chooser === index ? ' choosing' : '';
+            !scene && !finished && chooser === index ? ' choosing' : '';
           return '<div class="stage-score' + state + '"><span>' + escape(name) + '</span><strong>' +
             escape(score) + '</strong></div>';
         }).join('');
@@ -309,7 +308,7 @@ window.quizStage = (() => {
     music.play(round === 'intro' ? 'opening' : round);
   }
 
-  function connect(currentMode) {
+  function connect() {
     addEventListener('message', event => {
       if (!screen || event.source !== screen || (origin !== '*' && event.origin !== origin)) return;
       if (event.data?.channel === channel && event.data.type === 'ready' && latest) publish(latest);
@@ -432,7 +431,7 @@ window.quizStage = (() => {
       sound.onclick = () => {
         muted = music.playing;
         if (muted) music.stop();
-        else play(activeRound || currentMode());
+        else play(activeRound || 'quiz');
       };
       if (nextTrack) nextTrack.onclick = () => music.skip();
     }
