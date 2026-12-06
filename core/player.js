@@ -8,7 +8,6 @@
   let identity;
   let busy = false;
   let offset = 0;
-  let recoveryOpenedForRoom;
   const storageKey = 'polnoch-player';
   const join = el('join');
   join.insertAdjacentHTML('afterend', '<details id="recovery" class="panel" hidden><summary>Переподключиться</summary>' +
@@ -34,22 +33,15 @@
     if (!view) return;
     const player = identity?.roomId === view.roomId && view.players[identity.id];
     const full = view.players.length >= view.settings.maxPlayers;
-    join.hidden = Boolean(player) || view.started || full;
+    join.hidden = Boolean(player);
     join.querySelector('button').disabled = !connected || busy;
-    el('recovery').hidden = Boolean(player);
-    el('reconnect').querySelector('button').disabled = !connected || busy;
-    if (!player && view.started && recoveryOpenedForRoom !== view.roomId) {
-      el('recovery').open = true;
-      recoveryOpenedForRoom = view.roomId;
-    }
+    join.querySelector('button').textContent = view.started ? 'Вернуться в игру' : 'Присоединиться';
     el('controls').hidden = !player;
     el('connection').textContent = !connected ? 'Связь потеряна. Переподключаемся…' :
-      !player && view.started ? 'Игра уже началась. Введите свой код, чтобы вернуться.' :
-        !player && full ? 'Все места заняты' : '';
+      !player && view.started ? 'Игра уже началась. Укажите имя, которое вводили при входе.' :
+        !player && full ? 'Все места заняты. Чтобы вернуться, укажите своё имя.' : '';
     if (!player) return;
     el('identity').textContent = player.name;
-    const code = el('player-code');
-    if (code.value !== identity.token) code.value = identity.token;
     el('ready').hidden = view.started;
     el('ready').disabled = !connected || busy;
     el('ready').textContent = player.ready ? 'Отменить готовность' : 'Готов';
