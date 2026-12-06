@@ -56,7 +56,7 @@ if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(packId)) {
 }
 
 const pack = '/games/' + packId + '/';
-const packFiles = ['index.html', 'content.js', 'questions.js', 'question-sets.js', 'theme.css', 'screen.html', 'player.html'];
+const packFiles = ['index.html', 'content.js', 'theme.css', 'screen.html', 'player.html'];
 const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/qrcode.js',
   pack + 'theme.css', pack + 'screen.html', pack + 'player.html']);
 const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);

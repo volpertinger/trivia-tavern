@@ -22,7 +22,7 @@
       else topicIds.add(topic.id);
       if (typeof topic.name !== 'string' || !topic.name.trim()) errors.push(label + ': отсутствует название.');
       if (typeof topic.description !== 'string' || topic.description.length > 256) errors.push(label + ': описание должно содержать не более 256 символов.');
-      if (typeof topic.illustration !== 'string' || !topic.illustration.trim()) errors.push(label + ': укажите путь к картинке-иллюстрации.');
+      if (typeof topic.illustration !== 'string' || !topic.illustration.trim()) errors.push(label + ': укажите картинку-иллюстрацию темы.');
       if (!Array.isArray(topic.questions) || topic.questions.length < 5) {
         errors.push(label + ': нужно не менее пяти вопросов.');
         continue;

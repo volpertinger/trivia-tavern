@@ -59,8 +59,9 @@ test('prefers never asked questions and topics when preference is enabled', () =
   const rounds = generate(bank, 1, { history, preferUnasked: true, random: () => 0.99 });
   assert.deepEqual(rounds[0].topics.map(topic => topic.id).sort(), ['topic-5', 'topic-6', 'topic-7', 'topic-8', 'topic-9']);
   history['q-5-100-0'] = [{ result: 'correct' }];
-  const questions = rounds[0].topics.find(topic => topic.id === 'topic-5');
-  assert.ok(questions.questions.every(question => !history[question.id]?.length));
+  const rerun = generate(bank, 1, { history, preferUnasked: true, random: () => 0.99 });
+  const questions = rerun[0].topics.find(topic => topic.id === 'topic-5');
+  assert.equal(questions.questions[0].id, 'q-5-100-1');
 });
 
 test('titles follow each background and explicit backgrounds are honored', () => {
