@@ -47,3 +47,17 @@ test('a bank round gets an auction without replacing a card already marked speci
   assert.equal(result[1].topics[0].cards[0].special.type, 'auction');
   assert.equal(result[1].topics[0].cards[1].special, undefined);
 });
+
+
+test('a round finds another 500-point card when its preferred card is a Cat in the Bag', () => {
+  const start = source.indexOf('  function activateRounds(');
+  const end = source.indexOf('  if (bankMode)', start);
+  const build = compileFunction('let rounds, cards, board;' + source.slice(start, end) +
+    'return input => { activateRounds(input); return board; };', ['state'])({ games: { quiz: {} } });
+  const board = build([{ topics: [
+    { name: 'Кот', questions: [{ id: 'cat', value: 500, special: { type: 'cat' } }] },
+    { name: 'Обычная тема', questions: [{ id: 'regular', value: 500 }] }
+  ] }]);
+  assert.equal(board[0].cards[0].special.type, 'cat');
+  assert.equal(board[1].cards[0].special.type, 'auction');
+});

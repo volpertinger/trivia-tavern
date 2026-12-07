@@ -286,7 +286,8 @@ function command(action, payload) {
     return true;
   }
   if (action === 'skip' && question?.id === payload.id && question.active === null &&
-    !question.closed && Date.now() >= question.deadline) {
+    !question.closed && !question.auction && question.deadline !== null &&
+    Date.now() >= question.deadline) {
     question.closed = true;
     question.deadline = null;
     return true;

@@ -574,3 +574,42 @@ test('players submit final stakes and answers privately before the host reveals 
   assert.doesNotMatch(JSON.stringify(await snapshot()), /Private guess/);
   await post('final-answer', { id, token: second.token, answer: 'Too late' }, 409);
 });
+
+
+test('only a completed set of final answers can close a final after the timer', { timeout: 10_000 }, async t => {
+  const directory = await settingsFixture(t, '{"finalSeconds":1}');
+  const { post, snapshot } = await launch(t, 'demo', undefined, directory);
+  const players = [];
+  for (const name of ['First', 'Second']) {
+    const player = await post('join', { name });
+    await post('ready', { token: player.token, ready: true });
+    players.push(player);
+  }
+  await post('host', { action: 'start' });
+  const eligible = players.map(player => player.id);
+  const [first, second] = players;
+  const auction = 'pending-bids';
+  await post('host', { action: 'question', id: auction, auction: true, eligible, maxStakes: [200, 200] });
+  await post('bid', { id: auction, token: first.token, stake: 100 });
+  await post('host', { action: 'skip', id: auction }, 409);
+  await post('host', { action: 'auction-close', id: auction });
+  assert.equal((await snapshot()).question.active, first.id);
+  await post('host', { action: 'judge', id: auction, player: first.id, correct: true });
+
+  const id = 'timed-final';
+  await post('host', { action: 'question', id, final: true, eligible, maxStakes: [200, 200] });
+  for (const { token } of players) await post('bid', { id, token, stake: 0 });
+  await post('host', { action: 'auction-close', id });
+  await post('final-answer', { id, token: first.token, answer: 'First answer' });
+  const view = await snapshot();
+  await delay(Math.max(0, view.question.deadline - view.now) + 50);
+  const expired = await snapshot();
+  assert.ok(expired.now >= expired.question.deadline);
+  await post('host', { action: 'skip', id }, 409);
+  await post('host', { action: 'final-reveal', id }, 409);
+  assert.equal((await snapshot()).question.closed, false);
+  await post('final-answer', { id, token: second.token, answer: 'Late answer' });
+  await post('host', { action: 'final-reveal', id });
+  assert.deepEqual((await post('host', { action: 'final-review', id })).entries.map(entry => entry.answer),
+    ['First answer', 'Late answer']);
+});
