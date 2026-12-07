@@ -27,8 +27,14 @@
     </div>
     <div class="controller-details" tabindex="0" role="region" aria-label="Информация о вопросе">
       <p id="game-info" class="player-game-info"></p>
-      <p id="revealed-answer" class="answer" aria-live="polite" hidden></p>
       <p id="status" aria-live="polite"></p>
+      <p id="player-clock" class="player-clock" role="timer" aria-live="off" hidden></p>
+      <label class="read-question"><input id="read-question" type="checkbox"> Читать вопрос на телефоне</label>
+      <div id="player-prompt" hidden>
+        <p id="player-question"></p>
+        <img id="player-clue-photo" alt="" hidden>
+      </div>
+      <p id="revealed-answer" class="answer" aria-live="polite" hidden></p>
     </div>
     <div class="controller-actions">
       <button id="ready" class="primary" hidden>Готов</button>

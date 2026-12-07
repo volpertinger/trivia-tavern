@@ -33,7 +33,15 @@
         if (!question || typeof question.id !== 'string' || !question.id.trim()) errors.push(qLabel + ': отсутствует id.');
         else if (questionIds.has(question.id)) errors.push(qLabel + ': повторяется id вопроса ' + question.id + '.');
         else questionIds.add(question.id);
-        if (typeof question.question !== 'string' || !question.question.trim()) errors.push(qLabel + ': отсутствует текст вопроса.');
+        if (!question) continue;
+        const imageFirst = question.presentation === 'image';
+        if (question.presentation !== undefined && !imageFirst) errors.push(qLabel + ': неизвестный формат показа.');
+        if (typeof question.question !== 'string' || (!imageFirst && !question.question.trim())) errors.push(qLabel + ': отсутствует текст вопроса.');
+        if (imageFirst && (typeof question.image?.src !== 'string' ||
+          !/^media\/questions\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(question.image.src) ||
+          typeof question.image?.alt !== 'string' || !question.image.alt.trim())) {
+          errors.push(qLabel + ': для формата image нужны файл из media/questions и описание изображения.');
+        }
         if (typeof question.answer !== 'string' || !question.answer.trim()) errors.push(qLabel + ': отсутствует ответ.');
         const allowed = PRICE_BY_DIFFICULTY[question.difficulty];
         if (!allowed) errors.push(qLabel + ': difficulty должен быть easy, medium или hard.');

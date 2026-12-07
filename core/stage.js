@@ -119,7 +119,8 @@ window.quizStage = (() => {
       el('stage-round').textContent = 'Сбор игроков';
       el('stage-scores').innerHTML = online.players.map(player =>
         '<div class="stage-score' + (player.ready ? ' choosing' : '') + '"><span class="stage-player-name"><img class="stage-avatar" src="/core/assets/avatars/' + escape(player.avatarId) + '.svg" style="background-color:' + escape(player.color) + '" alt="">' + '<span class="stage-name" title="' + escape(player.name) + '">' + escape(player.name) + '</span>' +
-        '</span><strong>' + (player.ready ? '✓' : '…') + '</strong></div>').join('');
+        '</span><strong role="img" aria-label="' + (player.ready ? 'Готов' : 'Ждём готовности') + '">' +
+        (player.ready ? '✓' : '…') + '</strong></div>').join('');
     }
 
     function render(view) {
@@ -151,39 +152,53 @@ window.quizStage = (() => {
         el('stage-round').textContent = roundTitle && roundNumber && roundCount
           ? roundTitle.replace(/ · \d+$/, '') + ' · ' + roundNumber + ' из ' + roundCount
           : roundTitle || 'Викторина';
-        el('stage-scores').innerHTML = scores.map(([name, score], index) => {
+        el('stage-scores').innerHTML = (finished ? [] : scores).map(([name, score], index) => {
           const state = active === index ? ' answering' : question?.tried.includes(index) ? ' missed' :
             !scene && !finished && chooser === index ? ' choosing' : '';
           const profile = profiles[index];
           const avatar = profile ? '<img class="stage-avatar" src="/core/assets/avatars/' + escape(profile.avatarId) +
             '.svg" style="background-color:' + escape(profile.color) + '" alt="">' : '';
+          const role = state === ' answering' ? ['●', 'Отвечает'] : state === ' choosing' ? ['▸', 'Выбирает тему'] :
+            state === ' missed' ? ['×', 'Ответил неверно'] : null;
+          const marker = role ? '<span class="stage-role" role="img" aria-label="' + role[1] + '" title="' + role[1] + '">' + role[0] + '</span>' : '';
           return '<div class="stage-score' + state + '"><span class="stage-player-name">' +
-            avatar + '<span class="stage-name" title="' + escape(name) + '">' + escape(name) + '</span></span><strong>' +
+            marker + avatar + '<span class="stage-name" title="' + escape(name) + '">' + escape(name) + '</span></span><strong>' +
             escape(score) + '</strong></div>';
         }).join('');
-        if (scene) {
+        if (finished) {
+          const ranking = scores.slice().sort((a, b) => b[1] - a[1]);
+          let place = 0;
+          main.innerHTML = '<section class="stage-results"><h2>Итоги игры</h2><p class="result-winners">' +
+            escape(view.result) + '</p><ol aria-label="Итоговый рейтинг">' + ranking.map(([name, score], index) => {
+              if (index === 0 || ranking[index - 1][1] !== score) place = index + 1;
+              return '<li><span class="result-place">' + place + '-е</span><span class="result-name">' +
+                escape(name) + '</span><strong>' + escape(score) + '</strong></li>';
+            }).join('') + '</ol></section>';
+        } else if (scene) {
           const image = scene.image;
           const photo = image ? '<img class="clue-photo" src="' + escape(image.src) +
             '" alt="' + escape(image.alt) + '">' : '';
+          const layout = photo ? (scene.presentation === 'image' ? ' clue-image-first' : ' with-photo') : '';
+          const prompt = scene.question ? '<div class="question">' + escape(scene.question) + '</div>' : '';
+          const award = scene.answerRevealed && scores[scene.award?.player]
+            ? '<p class="stage-award">' + escape(scores[scene.award.player][0]) + ' · +' + escape(scene.award.points) + ' за вопрос</p>' : '';
           main.innerHTML = '<div class="stage-clue"><div class="stage-meta"><h2>' + escape(scene.label) +
-            '</h2><div class="stage-clocks"><span class="stage-frozen" hidden></span><strong class="timer" role="timer" hidden></strong></div></div><div class="clue' + (photo ? ' with-photo' : '') +
-            '"><div class="question">' + escape(scene.question) + '</div>' + photo + '</div>' +
+            '</h2><div class="stage-clocks"><span class="stage-frozen" hidden></span><strong class="timer" role="timer" hidden></strong></div></div><div class="clue' + layout + '">' + prompt + photo + '</div>' +
             (scene.answerRevealed === true ? '<section class="stage-answer answer"><h3>Верный ответ</h3>' +
-              escape(scene.answer) + '</section>' : '') +
+              escape(scene.answer) + award + '</section>' : '') +
             '<p class="stage-notice" role="status"></p></div>';
-        } else if (board && !finished) {
+        } else if (board) {
           main.innerHTML = '<p class="stage-notice">' + (scores[chooser]
             ? 'Тему выбирает ' + escape(scores[chooser][0])
             : 'Выберите тему и стоимость вопроса') + '</p><div class="board">' + board.map(column =>
               '<div class="column"><div class="category">' + (appearance.showTopicCovers && column.cover ? '<img class="topic-cover" src="' + escape(column.cover.src) + '" alt="">' : '') + '<span class="category-name" title="' + escape(column.title) + '">' + escape(column.title) + '</span></div>' +
               column.prices.map(price => '<div class="tile' + (price === null ? ' used' : '') + '">' +
-                (price === null ? '✓' : escape(price)) + '</div>').join('') + '</div>').join('') + '</div>';
+                (price === null ? '<span role="img" aria-label="Сыграно">✓</span>' : escape(price)) + '</div>').join('') + '</div>').join('') + '</div>';
           const grid = main.querySelector('.board');
           grid.style.setProperty('--columns', board.length);
           grid.style.setProperty('--rows', Math.max(...board.map(column => column.prices.length)));
         } else {
-          main.innerHTML = '<div class="stage-idle"><h2>' + (finished ? 'Викторина завершена' : 'Викторина') +
-            '</h2><p>' + escape(view.result || progress) + '</p></div>';
+          main.innerHTML = '<div class="stage-idle"><h2>Викторина</h2><p>' + escape(progress) + '</p></div>';
         }
       }
       const timer = main.querySelector('.timer');
@@ -278,7 +293,14 @@ window.quizStage = (() => {
     const saved = JSON.parse(localStorage.getItem(volumeKey));
     if (Number.isInteger(saved) && saved >= 0 && saved <= 100) volume = saved;
   } catch {}
-  music?.setVolume(volume / 100);
+  let answering = false;
+  const applyMusicVolume = () => music?.setVolume(volume / 100 * (answering ? .35 : 1));
+  function setAnswering(value) {
+    if (value === answering) return;
+    answering = value;
+    applyMusicVolume();
+  }
+  applyMusicVolume();
 
   const catalog = music?.catalog ?? [];
   let enabledTracks = catalog.map(track => track.id);
@@ -377,7 +399,7 @@ window.quizStage = (() => {
       const updateVolume = () => {
         if (!volumeInput) return;
         volumeValue.value = volume + '%';
-        music.setVolume(volume / 100);
+        applyMusicVolume();
         try { localStorage.setItem(volumeKey, JSON.stringify(volume)); } catch {}
       };
       const updatePreview = () => {
@@ -466,6 +488,6 @@ window.quizStage = (() => {
     } catch {}
   }
 
-  return { connect, play, publish, renderIntro, setHostAnswerVisibility, get showAnswerImages() { return appearance.showAnswerImages; }, get showAnswersToHost() { return appearance.showAnswersToHost; } };
+  return { connect, play, publish, renderIntro, setHostAnswerVisibility, setAnswering, get showAnswerImages() { return appearance.showAnswerImages; }, get showAnswersToHost() { return appearance.showAnswersToHost; } };
 })();
 

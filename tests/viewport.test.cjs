@@ -172,6 +172,23 @@ async function checkViewport(mode, url, width, height) {
       noPageScroll();
       visible('#stage-scores .stage-score:last-child', '#stage-scores');
       check(get('#stage-main').scrollHeight > get('#stage-main').clientHeight, 'long clue and answer cannot scroll');
+      const photo = { src: '/games/demo/media/everest.jpg', alt: 'Snowy mountain peaks' };
+      const photoScene = { ...scene, question: '', presentation: 'image', image: photo,
+        award: { player: 0, points: 150 }, answer: 'Everest' };
+      emit({ display: { ...display, scene: photoScene } });
+      visible('.clue-image-first .clue-photo');
+      check(!get('.stage-clue .question') && !get('.stage-award'), 'photo-only clue exposed text or award too early');
+      check(win.getComputedStyle(get('.clue-photo')).objectFit === 'contain', 'the frame is cropped');
+      emit({ display: { ...display, scene: { ...photoScene, answerRevealed: true } } });
+      check(get('.stage-award').textContent.includes('+150') && get('.stage-score strong').textContent === '0',
+        'pending award silently changed the settled scoreboard');
+      const tied = display.scores.map(([name, points], index) => [name, index < 2 ? 9999 : points]);
+      emit({ display: { ...display, finished: true, scores: tied, result: 'Ничья' } });
+      visible('.stage-results');
+      check(get('.stage-results li:nth-child(2) .result-place').textContent === '1-е' &&
+        get('.stage-results li:nth-child(3) .result-place').textContent === '3-е' &&
+        !get('.stage-clue'), 'final ranking mishandled equal scores or showed the old clue');
+      noPageScroll();
     } else {
       emit({});
       noPageScroll();
@@ -190,8 +207,20 @@ async function checkViewport(mode, url, width, height) {
       emit({ started: false, players: [{ ...players[0], ready: false }] });
       check(position('#ready') === ready, 'readiness label changed button position');
 
-      emit({ question });
+      const promptScene = { ...scene, image: { src: '/games/demo/media/everest.jpg', alt: 'Snowy mountain peaks' } };
+      emit({ question, display: { ...display, scene: promptScene } });
       const buzz = position('#buzz');
+      check(get('#player-prompt').hidden, 'mobile prompt is shown without opt-in');
+      get('#read-question').click();
+      check(!get('#player-prompt').hidden && get('#player-question').textContent === lengthy &&
+        get('#player-clue-photo').alt === promptScene.image.alt, 'opt-in reading omitted the public content');
+      check(win.localStorage.getItem('polnoch-player:read-question') === 'true' && position('#buzz') === buzz,
+        'reading preference was not saved or moved the button');
+      emit({ question: { ...question, active: 0, answerDeadline: Date.now() + 9000 }, display: { ...display, scene: promptScene } });
+      check(get('#status').textContent === 'Вы отвечаете' && !get('#player-clock').hidden &&
+        get('#player-clock').getAttribute('aria-live') === 'off', 'timer updates are mixed into the live status');
+      get('#read-question').click();
+      emit({ question });
       check(get('#status').textContent === 'Можно ответить', 'buzz availability is not explicit');
       visible('#buzz');
       emit({ question: { ...question, active: 1 }, display: { ...display, roundTitle: lengthy } });

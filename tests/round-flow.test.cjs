@@ -61,3 +61,19 @@ test('a round finds another 500-point card when its preferred card is a Cat in t
   assert.equal(board[0].cards[0].special.type, 'cat');
   assert.equal(board[1].cards[0].special.type, 'auction');
 });
+
+
+test('photo cards resolve shared media on every load without changing older image paths', () => {
+  const start = source.indexOf('  function activateRounds(');
+  const end = source.indexOf('  if (bankMode)', start);
+  const build = compileFunction('let rounds, cards, board;' + source.slice(start, end) +
+    'return input => { activateRounds(input); return board[0].cards; };', ['state'])({ games: { quiz: {} } });
+  const photo = { id: 'photo', value: 100, presentation: 'image', image: { src: 'media/questions/cinema.webp' } };
+  const legacy = { id: 'legacy', value: 200, image: { src: 'assets/1.jpg' } };
+  const rounds = [{ topics: [{ name: 'Кино', questions: [photo, legacy] }] }];
+  const paths = cards => cards.map(card => card.image.src);
+  const expected = ['../../question-bank/media/questions/cinema.webp', 'assets/1.jpg'];
+  assert.deepEqual(paths(build(rounds)), expected);
+  assert.deepEqual(paths(build(rounds)), expected);
+  assert.equal(photo.image.src, 'media/questions/cinema.webp');
+});

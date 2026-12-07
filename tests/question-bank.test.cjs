@@ -83,3 +83,21 @@ test('history persists question outcomes as device-local attempts', () => {
   assert.deepEqual(createHistoryStore(storage, 'broken').read(), {});
   assert.throws(() => store.record('question-1', 'wrong'), /correct или unanswered/);
 });
+
+
+test('an image-first clue supports an empty prompt and keeps its media through generation', () => {
+  const bank = fixture(5);
+  const card = bank.topics[0].questions[0];
+  Object.assign(card, { presentation: 'image', question: '',
+    image: { src: 'media/questions/film-100.webp', alt: 'A hallway with a blue door' } });
+  assert.deepEqual(validateBank(bank), []);
+  const round = generate(bank, 1)[0];
+  const generated = round.topics.flatMap(topic => topic.questions).find(question => question.id === card.id);
+  assert.equal(generated.presentation, 'image');
+  assert.equal(generated.question, '');
+  assert.deepEqual(generated.image, card.image);
+  card.image.alt = '';
+  assert.match(validateBank(bank).join(' '), /описание изображения/);
+  card.image = { src: '../private.webp', alt: 'A hallway' };
+  assert.match(validateBank(bank).join(' '), /файл из media\/questions/);
+});

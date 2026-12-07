@@ -224,3 +224,22 @@ test('answer rendering follows the saved host visibility preference', () => {
   assert.equal(markup(hidden, {}, String)('Секрет'), '');
   assert.match(markup(boot(null).appearance, {}, String)('Секрет'), /Секрет/);
 });
+
+
+test('live answering temporarily lowers the configured music volume and restores it', () => {
+  let layer;
+  const settings = { getItem: key => key.endsWith(':music-volume') ? '60' : null };
+  const volumes = [];
+  const window = { quizMusic: { setVolume: value => volumes.push(value), setPlaylist() {} } };
+  const document = {
+    getElementById: id => id === 'tavern-background' ? layer : null,
+    createElement: () => ({ style: {}, setAttribute() {} }),
+    body: { classList: { contains: () => false }, style: {}, toggleAttribute() {}, prepend: element => { layer = element; } },
+  };
+  compile(stage, ['window', 'document', 'location', 'localStorage', 'gameContent'])(window, document,
+    { protocol: 'http:', origin: 'http://localhost' }, settings, {});
+  window.quizStage.setAnswering(true);
+  window.quizStage.setAnswering(true);
+  window.quizStage.setAnswering(false);
+  assert.deepEqual(volumes, [.6, .6 * .35, .6]);
+});

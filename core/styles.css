@@ -351,6 +351,22 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
 .stage-main > .board { grid-row: 2; }
 .stage .intro-slide { min-height: min(62dvh, 48rem); }
 .stage .clue-photo { height: min(34dvh, 30vw); object-fit: contain; }
+.clue-image-first {
+  display: grid;
+  justify-items: center;
+  gap: .4rem;
+  min-width: 0;
+}
+.clue-image-first .question { text-align: center; font-size: clamp(1rem, 2.4vmin, 1.4rem); }
+.clue-image-first .clue-photo, .stage .clue-image-first .clue-photo {
+  width: 100%;
+  height: clamp(9rem, 51dvh, 37rem);
+  max-height: none;
+  aspect-ratio: auto;
+  object-fit: contain;
+  background: var(--bg);
+}
+.stage-clue:has(.stage-answer) .clue-image-first .clue-photo { height: clamp(7rem, 38dvh, 28rem); }
 .stage .stage-clue { min-width: 0; }
 .stage .question { font-size: clamp(1.12rem, min(3.4vw, 5dvh), 3.45rem); }
 .stage-meta h2 { min-width: 0; }
@@ -412,6 +428,41 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
 }
 #host-game .player input { padding: .3rem 0; }
 .stage-player-name { gap: .28rem; }
+.stage-role { flex: 0 0 auto; font-weight: 800; }
+.stage-award {
+  margin-top: .3rem;
+  font-weight: 800;
+  color: inherit;
+}
+.stage:has(.stage-results) .stage-main { grid-column: 1 / -1; }
+.stage-results {
+  justify-self: center;
+  width: min(100%, 47rem);
+  padding: clamp(.55rem, 2vmin, 1.35rem);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  background: var(--dialog);
+}
+.stage-results h2, .result-winners { text-align: center; }
+.result-winners {
+  margin-top: .3rem;
+  color: var(--gold);
+  font-weight: 800;
+  font-size: clamp(1rem, 2.8vmin, 1.5rem);
+}
+.stage-results ol { display: grid; gap: .2rem; margin: .55rem 0 0; padding: 0; list-style: none; }
+.stage-results li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  gap: .5rem;
+  align-items: center;
+  padding: .28rem .5rem;
+  border-radius: .45rem;
+  background: var(--card);
+}
+.stage-results li:first-child { border: 1px solid var(--gold); }
+.result-name { overflow-wrap: anywhere; }
+.result-place, .stage-results li strong { color: var(--mint); font-variant-numeric: tabular-nums; }
 .stage-name {
   min-width: 0;
   overflow: hidden;
@@ -552,6 +603,26 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
 .controller-details { min-height: 0; overflow: auto; overflow-wrap: anywhere; }
 .controller-details > * + * { margin-top: .35rem; }
 .controller-details #status { font-weight: 700; }
+.player-clock { font-variant-numeric: tabular-nums; color: var(--gold); }
+.controller-main .read-question {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  width: fit-content;
+  min-height: 44px;
+  padding: .15rem .3rem;
+  color: var(--muted);
+  font-size: .88rem;
+  cursor: pointer;
+}
+.controller-main #read-question { width: auto; min-height: 0; margin: 0; accent-color: var(--gold); }
+#player-prompt {
+  padding: .5rem;
+  border-radius: .55rem;
+  background: var(--raised);
+}
+#player-question { color: var(--ink); white-space: pre-line; }
+#player-clue-photo { width: 100%; max-height: 34dvh; object-fit: contain; }
 .controller-details #status:is([data-state="answering"], [data-state="available"]) { color: var(--gold); }
 .controller-details #status[data-state="accepted"] { color: var(--mint); }
 #bid-limit { display: block; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
@@ -617,4 +688,16 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
   .controller-main { grid-template-rows: auto 1.25rem minmax(0, 1fr) 1.25rem; }
   .question-actions #responders { max-height: 18dvh; }
   .question-actions #who-answers { height: 1.45em; }
+}
+
+
+/* The room artwork has more space between rounds. Play surfaces stay opaque. */
+.stage-lobby, .stage-results {
+  background: linear-gradient(145deg, var(--dialog) 65%, var(--card));
+  box-shadow: 0 0 2rem color-mix(in srgb, var(--gold) 11%, transparent);
+}
+.stage .intro-title { background: linear-gradient(var(--dialog), var(--bg)); }
+@media (prefers-reduced-motion: no-preference) {
+  .stage-lobby, .stage-results { animation: room-appear .2s ease-out; }
+  @keyframes room-appear { from { opacity: .6; } to { opacity: 1; } }
 }

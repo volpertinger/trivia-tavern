@@ -58,6 +58,9 @@ if (!window.quizStage?.isScreen) {
         cover: { src: topic.illustration, alt: topic.name },
         cards: topic.questions.map(question => {
           const card = { ...question, id: id++, questionId: question.id, title: topic.name, price: question.value };
+          if (question.presentation === 'image' && question.image?.src) {
+            card.image = { ...question.image, src: '../../question-bank/' + question.image.src };
+          }
           if (topicIndex === auctionTopic && card.price === 500 && !card.special) {
             card.special = { type: 'auction' };
           }
@@ -180,9 +183,9 @@ if (!window.quizStage?.isScreen) {
     }, hostAnswer ?? null);
   }
 
-  function present(label, question, image, notice = '', answer = null, questionId) {
+  function present(label, question, image, notice = '', answer = null, questionId, presentation) {
     hostAnswer = answer;
-    scene = { label, question, image, notice, questionId };
+    scene = { label, question, image, notice, questionId, presentation };
     publish();
   }
 
@@ -337,6 +340,7 @@ if (!window.quizStage?.isScreen) {
 
   function open(content) {
     stopTimer();
+    stage?.setAnswering?.(false);
     hostAnswer = null;
     dialog.oncancel = null;
     body.innerHTML = content;
@@ -345,6 +349,7 @@ if (!window.quizStage?.isScreen) {
   }
 
   function close() {
+    stage?.setAnswering?.(false);
     clearRoomQuestion();
     stopTimer();
     scene = undefined;
@@ -513,7 +518,7 @@ if (!window.quizStage?.isScreen) {
     let mainExpired = false;
     let questionCountdown;
     const deltas = state.names.map(() => 0);
-    openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, false),
+    openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, false, card.presentation),
       '<div class="question-status"><p id="who-answers" aria-live="polite"></p>' + timerMarkup() + '</div>' +
       answerMarkup(card.answer, image, true) +
       '<div class="attempts"><div class="row" id="responders">' +
@@ -522,7 +527,7 @@ if (!window.quizStage?.isScreen) {
       '<button id="incorrect">Неверно</button></div></div>' +
       '<div class="row question-navigation"><button id="no-answer" hidden>На вопрос не ответили</button><button id="finish-after-miss" hidden>Завершить вопрос</button><button id="leave-question">Назад</button>' +
       '<button id="commit" class="primary" hidden>К игровому полю</button></div>');
-    present(label, card.question, image, '', card.answer);
+    present(label, card.question, image, '', card.answer, undefined, card.presentation);
     const activeScene = scene;
     const noAnswer = el('no-answer');
     const finishAfterMiss = el('finish-after-miss');
@@ -547,6 +552,8 @@ if (!window.quizStage?.isScreen) {
     function finish() {
       if (done) return;
       done = true;
+      stage?.setAnswering?.(false);
+      if (Number.isInteger(winner)) scene.award = { player: winner, points: deltas[winner] };
       revealAnswer(card.answer);
       finishAfterMiss.hidden = true;
       try { questionHistory.record(card.questionId || String(card.id), Number.isInteger(winner) ? 'correct' : 'unanswered'); } catch {}
@@ -565,6 +572,7 @@ if (!window.quizStage?.isScreen) {
     }
     function giveTurn(index) {
       selected = index;
+      stage?.setAnswering?.(true);
       if (!room) {
         if (!stakeAmounts) {
           questionCountdown = countdown;
@@ -596,6 +604,7 @@ if (!window.quizStage?.isScreen) {
       attempted.add(previous);
       if (stakeAmounts && auctionRules.deductOnMiss) deltas[previous] = -stakeAmounts[previous];
       selected = null;
+      stage?.setAnswering?.(false);
       if (attempted.size === eligible.length) {
         if (!stakeAmounts) deltas[previous] = -miss;
         status(name(previous) + ' · неверно');
@@ -712,9 +721,10 @@ if (!window.quizStage?.isScreen) {
     }
   }
 
-  function questionMarkup(question, image, withTimer = true) {
-    return (withTimer ? timerMarkup() : '') + '<div class="clue' + (image ? ' with-photo' : '') + '"><div class="question">' +
-      escapeText(question) + '</div>' +
+  function questionMarkup(question, image, withTimer = true, presentation) {
+    const layout = image ? (presentation === 'image' ? ' clue-image-first' : ' with-photo') : '';
+    const prompt = question ? '<div class="question">' + escapeText(question) + '</div>' : '';
+    return (withTimer ? timerMarkup() : '') + '<div class="clue' + layout + '">' + prompt +
       (image ? '<img class="clue-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') + '</div>';
   }
 
@@ -807,11 +817,11 @@ if (!window.quizStage?.isScreen) {
         return;
       }
       const image = card.image || media.quiz?.[card.id];
-      openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image) + answerMarkup(card.answer, image) +
+      openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, true, card.presentation) + answerMarkup(card.answer, image) +
         '<p>Никто не сделал положительную ставку.</p>',
         '<button id="commit" class="primary">К игровому полю</button>');
       el('clock').hidden = true;
-      present(label, card.question, image, 'Все пропустили аукцион', card.answer, id);
+      present(label, card.question, image, 'Все пропустили аукцион', card.answer, id, card.presentation);
       revealAnswer();
       publish();
       el('commit').onclick = () => commit(state.names.map(() => 0), card.id);

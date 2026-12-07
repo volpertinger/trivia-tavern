@@ -98,7 +98,7 @@ function isPublicImage(file) {
   if (file.startsWith('/core/assets/avatars/')) {
     return avatarIds.some(id => file === '/core/assets/avatars/' + id + '.svg');
   }
-  if (/^\/question-bank\/media\/topics\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file)) return true;
+  if (/^\/question-bank\/media\/(?:topics|questions)\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file)) return true;
   if (file.startsWith(pack)) {
     return /^(?:assets|media)\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file.slice(pack.length));
   }

@@ -11,6 +11,13 @@
   let lastQuestionId;
   const storageKey = 'polnoch-player';
   const receiptKey = storageKey + ':receipt';
+  const readingKey = storageKey + ':read-question';
+  const reading = el('read-question');
+  try { reading.checked = localStorage.getItem(readingKey) === 'true'; } catch {}
+  reading.onchange = () => {
+    try { localStorage.setItem(readingKey, String(reading.checked)); } catch {}
+    render();
+  };
   let receipt;
   try { receipt = JSON.parse(sessionStorage.getItem(receiptKey)); } catch {}
   const join = el('join');
@@ -124,7 +131,13 @@
     el('ready').setAttribute('aria-pressed', String(player.ready));
     el('buzz').hidden = !view.started;
     if (!view.started) {
-      el('status').textContent = player.ready ? 'Вы готовы. Ждём ведущего.' : 'Нажмите, когда будете готовы.';
+      el('player-prompt').hidden = true;
+      el('player-clock').hidden = true;
+      if (gameInfo.textContent !== heading) gameInfo.textContent = heading;
+      const status = el('status');
+      const message = player.ready ? 'Вы готовы. Ждём ведущего.' : 'Нажмите, когда будете готовы.';
+      if (status.textContent !== message) status.textContent = message;
+      status.dataset.state = 'waiting';
       return;
     }
     const question = view.question;
@@ -162,6 +175,7 @@
       question.eligible.includes(player.id) && !question.tried.includes(player.id);
     el('buzz').disabled = !canBuzz || !connected || busy;
     let status = 'Ждём вопрос';
+    let clockText = '';
     if (bidding && eligible) {
       status = auction.submitted[player.id]
         ? 'Ставка принята' + (confirmation.bid === undefined ? '' : ' · ' + confirmation.bid)
@@ -171,12 +185,14 @@
       else if (final.submitted[player.id]) status = confirmation.passed ? 'Пас принят' : 'Ответ принят';
       else if (finalOpen) {
         const seconds = Math.max(0, Math.ceil((question.deadline - now) / 1000));
-        status = seconds ? 'До сигнала: ' + seconds + ' с' : 'Время вышло. Отправьте ответ или нажмите «Пас».';
+        status = seconds ? 'Введите ответ или выберите «Пас»' : 'Время вышло. Отправьте ответ или нажмите «Пас».';
+        if (seconds) clockText = 'До сигнала: ' + seconds + ' с';
       }
     } else if (question) {
       if (question.active === player.id) {
         const remaining = Math.ceil((question.answerDeadline - now) / 1000);
-        status = remaining > 0 ? 'Вы отвечаете · ' + remaining + ' с' : 'Время ответа вышло. Ждём решения ведущего.';
+        status = remaining > 0 ? 'Вы отвечаете' : 'Время ответа вышло. Ждём решения ведущего.';
+        if (remaining > 0) clockText = 'Осталось: ' + remaining + ' с';
       } else if (question.tried.includes(player.id)) status = 'Вы уже ответили на этот вопрос';
       else if (auction && question.eligible.includes(player.id)) status = 'Ожидайте своей очереди';
       else if (question.active !== null) status = 'Отвечает ' + view.players[question.active].name;
@@ -184,8 +200,23 @@
       else if (question.closed) status = 'Вопрос завершён';
       else status = 'Эта карточка адресована другому игроку';
     }
-    const prompt = finalOpen ? heading + ' — ' + scene.question : heading;
-    if (gameInfo.textContent !== prompt) gameInfo.textContent = prompt;
+    if (gameInfo.textContent !== heading) gameInfo.textContent = heading;
+    const prompt = el('player-prompt');
+    const questionText = el('player-question');
+    const photo = el('player-clue-photo');
+    const shownScene = !bidding && (reading.checked || finalOpen) && (!question || question.id === scene?.questionId) ? scene : null;
+    const promptText = shownScene?.question || '';
+    const promptImage = reading.checked ? shownScene?.image : null;
+    prompt.hidden = !promptText && !promptImage;
+    questionText.hidden = !promptText;
+    if (questionText.textContent !== promptText) questionText.textContent = promptText;
+    photo.hidden = !promptImage;
+    if (promptImage && photo.getAttribute('src') !== promptImage.src) photo.src = promptImage.src;
+    if (promptImage) photo.alt = promptImage.alt || '';
+    else if (photo.hasAttribute('src')) photo.removeAttribute('src');
+    const clock = el('player-clock');
+    clock.hidden = !clockText;
+    if (clock.textContent !== clockText) clock.textContent = clockText;
     if (display?.finished && display.result) status = display.result;
     else if (!question && scene?.question) status = scene.notice || 'Смотрите на общий экран';
     const statusElement = el('status');
