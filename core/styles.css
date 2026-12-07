@@ -210,7 +210,6 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
   grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
   grid-template-areas: "game scores" "footer scores";
   gap: .5rem .9rem;
-  align-items: start;
 }
 #host-game > #game { grid-area: game; min-width: 0; }
 #host-game > .footer { grid-area: footer; margin-top: 0; }
@@ -219,8 +218,6 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
   grid-template-columns: 1fr;
   gap: .2rem;
   margin: 0;
-  max-height: 65dvh;
-  overflow: auto;
   background: var(--card);
   border-radius: .65rem;
 }
@@ -230,41 +227,363 @@ dialog{width:min(950px,calc(100% - 1.6rem));max-height:calc(100% - 1.6rem);backg
 .wrap { padding: clamp(.6rem, 2vmin, 1.3rem); }
 .wrap > header { gap: .65rem; margin-bottom: .55rem; }
 .wrap h1 { font-size: clamp(2rem, 5vmin, 3.6rem); }
-#host-game .tile { min-height: clamp(1.75rem, 5.8dvh, 4rem); }
 #host-game .round-title { margin: .25rem 0 .5rem; }
 #host-game .topic-cover, .stage .topic-cover { height: clamp(1.25rem, 6dvh, 4rem); }
 .player-game-info { color: var(--gold); font-weight: 700; }
 .player-game-info:empty { display: none; }
 .stage-answer h3 { margin: 0 0 .25rem; }
 
-@media (min-width: 761px) {
-  .stage {
-    grid-template-columns: minmax(0, 1fr) minmax(11rem, 19vw);
-    grid-template-rows: auto minmax(0, 1fr);
-    padding: clamp(.7rem, 2vmin, 1.5rem);
-  }
-  .stage-header { grid-column: 1 / -1; }
-  .stage-main { grid-area: 2 / 1; }
-  .stage-scores {
-    grid-area: 2 / 2;
-    grid-template-columns: 1fr;
-    align-content: start;
-    overflow: auto;
-  }
-  .stage .intro-slide { min-height: clamp(12rem, 62dvh, 48rem); }
-}
-@media (max-width: 760px) {
-  #host-game {
-    grid-template-columns: 1fr;
-    grid-template-areas: "game" "footer" "scores";
-  }
-  #host-game > .scores {
-    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-    max-height: 24dvh;
-  }
-}
-
 #final-answer-form textarea { width: 100%; font: inherit; resize: vertical; }
 .final-judgments span { overflow-wrap: anywhere; min-width: 0; }
 
 .tile-kind { display: block; margin-top: .1rem; font: 700 .62rem/1 system-ui, sans-serif; }
+
+
+/* Keep the game shell in the viewport. Only the content panes can scroll. */
+body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
+.wrap:has(#host-game), .stage, .controller-main {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  min-width: 0;
+}
+
+.wrap:has(#host-game) {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+.wrap:has(#host-game) > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0;
+}
+.wrap:has(#host-game) > header, .stage-header { padding-top: 1.55rem; }
+.wrap > header .music-now-playing, .stage-header .music-now-playing {
+  top: .3rem;
+  padding: .12rem .45rem;
+  line-height: 1.2;
+}
+.wrap > header h1, .stage-header h1 {
+  min-width: 0;
+  font-size: clamp(1.4rem, 4.5vmin, 3.6rem);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wrap > header .row, #host-game > .footer .row {
+  display: grid;
+  gap: .3rem;
+}
+.wrap > header .row { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 7.25rem; }
+.wrap > header button, #host-game > .footer button, .stage-header button {
+  height: 2.6rem;
+  padding: .18rem .3rem;
+  font-size: .82rem;
+  line-height: 1.12;
+}
+.wrap > :is(#room-note, #audience-note) {
+  max-height: 2.5rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.wrap > #lobby { min-height: 0; overflow: auto; }
+
+#host-game {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+#host-game > #game {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+#host-game .board { grid-row: 2; }
+#host-game #game > .footer {
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9rem;
+  min-height: 2.9rem;
+  margin-top: .3rem;
+}
+#host-game > .footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#host-game > .footer .row { grid-template-columns: repeat(4, minmax(0, 6.3rem)); }
+#host-game :is(.footer, .round-title), .stage :is(.round-title, .stage-notice) {
+  margin: 0;
+  padding: .24rem .55rem;
+}
+#host-game :is(#turn, #progress), .stage-header #stage-round {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#host-game #final { height: 2.2rem; padding: .1rem .35rem; font-size: .85rem; }
+
+.stage {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: clamp(.4rem, 1.5vmin, 1.25rem);
+  gap: clamp(.35rem, 1.4vmin, 1.2rem);
+}
+.stage-header {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) repeat(2, 7.5rem);
+  gap: .35rem;
+}
+.stage-header #stage-fullscreen { grid-column: -2; }
+.stage-header button[aria-controls="stage-join"] { grid-column: -3; }
+.stage-main {
+  align-content: safe center;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.stage-main:has(> .board) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-content: stretch;
+  overflow: visible;
+}
+.stage-main > .board { grid-row: 3; }
+.stage .intro-slide { min-height: min(62dvh, 48rem); }
+.stage .clue-photo { height: min(34dvh, 30vw); object-fit: contain; }
+.stage .stage-clue { min-width: 0; }
+.stage .question { font-size: clamp(1.12rem, min(3.4vw, 5dvh), 3.45rem); }
+.stage-meta h2 { min-width: 0; }
+.stage .stage-notice { font-size: clamp(.85rem, 2.7vmin, 1.3rem); }
+
+:is(#host-game, .stage) .board {
+  min-height: 0;
+  grid-template-rows: minmax(0, 1.8fr) repeat(var(--rows), minmax(0, 1fr));
+  gap: clamp(.2rem, .9vmin, .65rem);
+}
+:is(#host-game, .stage) .column {
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  gap: inherit;
+  min-width: 0;
+}
+:is(#host-game, .stage) .category {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  padding: .16rem;
+  overflow: hidden;
+  font-size: clamp(.68rem, 2.3vmin, 1.25rem);
+  line-height: 1.1;
+}
+:is(#host-game, .stage) .category-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+:is(#host-game, .stage) .category .topic-cover {
+  flex: 0 1 50%;
+  min-height: 0;
+  height: auto;
+  max-height: 50%;
+  margin: 0 0 .13rem;
+}
+#host-game .tile, .stage .tile {
+  min-height: 0;
+  padding: 0;
+  font-size: clamp(.9rem, 4vmin, 2.6rem);
+}
+#host-game > .scores, .stage-scores {
+  min-height: 0;
+  align-content: start;
+  overflow: auto;
+  gap: .22rem;
+}
+#host-game > .scores { max-height: none; }
+.stage-scores:empty { display: none; }
+.stage-score, #host-game .player {
+  min-height: 0;
+  padding: .25rem .4rem;
+  font-size: clamp(.72rem, 2.25vmin, 1rem);
+  line-height: 1.15;
+}
+#host-game .player input { padding: .3rem 0; }
+.stage-player-name { gap: .28rem; }
+.stage-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage-avatar { width: clamp(1rem, 4.5vmin, 2.15rem); }
+.stage-score strong, #host-game .player output { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+#dialog:has(.question-actions) {
+  height: calc(100dvh - 1.5rem);
+  max-height: 48rem;
+  overflow: hidden;
+}
+.dialog-body:has(.question-actions) {
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: .55rem;
+}
+.question-content {
+  min-height: 0;
+  overflow: auto;
+  padding: .25rem;
+}
+.question-content > * + * { margin-top: .6rem; }
+.dialog-body > .question-actions { margin: 0; min-width: 0; }
+.question-actions #who-answers {
+  height: 2.9em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.question-actions #responders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  grid-auto-rows: 2.5rem;
+  max-height: min(22dvh, 8.7rem);
+  overflow: auto;
+  padding: .2rem;
+}
+.question-actions #responders button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: .2rem .35rem;
+}
+.question-actions #response-clock[hidden], .question-actions #judgment[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}
+.question-actions #response-clock { height: 2rem; }
+.question-actions #judgment { min-height: 2.5rem; }
+.question-actions button { padding: .3rem .5rem; }
+.final-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 10rem));
+}
+.final-controls button { height: 3.25rem; line-height: 1.1; }
+.final-controls :is(#reveal, #commit) { grid-area: 1 / 1; }
+.final-controls #cancel-final { grid-area: 1 / 2; }
+.question-navigation {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .3rem;
+  margin-top: .35rem;
+  min-height: 2.65rem;
+}
+.question-navigation #finish-after-miss { grid-column: 2; }
+.question-navigation #leave-question { grid-column: 3; }
+.question-navigation #commit { grid-column: 4; }
+
+.controller-main {
+  width: min(100%, 30rem);
+  margin: auto;
+  padding: clamp(.45rem, 2vmin, .9rem);
+  display: grid;
+  grid-template-rows: auto 2.4rem minmax(0, 1fr) 2.4rem;
+  gap: .22rem;
+}
+.controller-main > header { margin: 0; }
+.controller-main h1 { font-size: clamp(1.5rem, 7vmin, 2.9rem); }
+.controller-main > :is(#connection, #error) {
+  display: block;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: .83rem;
+  line-height: 1.25;
+}
+.controller-main > #error { grid-row: 4; }
+.controller-main .panel {
+  grid-row: 3;
+  min-height: 0;
+  margin: 0;
+  padding: clamp(.45rem, 2.5vmin, 1rem);
+  gap: .35rem;
+}
+.controller-main #join {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  align-items: start;
+}
+.controller-main .avatar-picker {
+  max-height: 100%;
+  overflow: auto;
+  padding: .2rem .35rem;
+}
+.controller-main .avatar-options { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .18rem; }
+.controller-main .avatar-choice { padding: .13rem; }
+.controller-main .avatar-choice img { width: min(100%, 2.85rem); margin: auto; }
+.controller-main #controls { grid-template-rows: auto minmax(0, 1fr) auto; }
+.controller-main .player-profile { gap: .5rem; }
+.controller-main .profile-avatar { width: 2.4rem; }
+.controller-main #identity { font-size: 1.15rem; }
+.controller-details { min-height: 0; overflow: auto; overflow-wrap: anywhere; }
+.controller-details > * + * { margin-top: .35rem; }
+.controller-actions { min-width: 0; }
+.controller-actions > button { width: 100%; }
+.controller-main button, .controller-main #buzz {
+  min-height: 44px;
+  padding: .25rem .55rem;
+  line-height: 1.1;
+}
+.controller-main #buzz { height: clamp(44px, 13dvh, 5rem); }
+.controller-main input:not([type="radio"]) { min-height: 44px; padding: .25rem .45rem; }
+.controller-main #bid-form { display: grid; grid-template-columns: auto minmax(3.5rem, 1fr) 8.25rem; gap: .35rem; align-items: center; }
+.controller-main #final-answer-form { display: grid; gap: .3rem; }
+.controller-main #final-answer-form textarea {
+  height: clamp(2.5rem, 12dvh, 5rem);
+  min-height: 0;
+  margin: 0;
+  resize: none;
+}
+.controller-main #final-answer-form .row { display: grid; grid-template-columns: 2fr 1fr; gap: .35rem; }
+
+@media (min-width: 761px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) minmax(11rem, 19vw);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .stage-header { grid-column: 1 / -1; }
+  .stage-main { grid-area: 2 / 1; }
+  .stage-scores { grid-area: 2 / 2; grid-template-columns: 1fr; }
+}
+@media (max-width: 1150px) {
+  .wrap:has(#host-game) > header { grid-template-columns: minmax(0, 1fr); }
+  .wrap > header .row { grid-auto-columns: minmax(0, 7rem); }
+}
+@media (max-width: 760px) {
+  #host-game {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "game" "footer" "scores";
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    gap: .3rem;
+  }
+  #host-game > .scores, .stage-scores {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 26dvh;
+  }
+  .stage-header { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 6.5rem)); }
+  .stage-header h1 { grid-column: 1 / -1; }
+  .stage-header button { height: 2rem; font-size: .73rem; }
+  .stage .clue-photo { height: min(24dvh, 40vw); }
+  .wrap > header .row {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #host-game > .footer { grid-template-columns: minmax(0, 1fr); }
+  #host-game > .footer .row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #host-game #game > .footer { grid-template-columns: minmax(0, 1fr) 8rem; }
+  #host-game .tile-kind { font-size: .54rem; }
+}
+@media (max-height: 480px) {
+  .controller-main { grid-template-rows: auto 1.25rem minmax(0, 1fr) 1.25rem; }
+  .question-actions #responders { max-height: 18dvh; }
+  .question-actions #who-answers { height: 1.45em; }
+}

@@ -1,0 +1,240 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { execFile } = require('node:child_process');
+const { existsSync } = require('node:fs');
+const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { createServer } = require('node:http');
+const { tmpdir } = require('node:os');
+const { extname, join } = require('node:path');
+const test = require('node:test');
+const { promisify } = require('node:util');
+
+const root = join(__dirname, '..');
+const run = promisify(execFile);
+const browser = process.env.TRIVIA_BROWSER || [
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+].find(existsSync);
+const inject = '<script>window.EventSource = class { constructor() { window.eventStream = this; } };</script>';
+const cases = [
+  ['host', '/games/polnoch/index.html?room&launcher', 1024, 576],
+  ['host', '/games/polnoch/index.html?room&launcher', 1280, 650],
+  ['offline', '/games/demo/index.html', 1024, 576],
+  ['stage', '/games/polnoch/screen.html?room', 1024, 576],
+  ['stage', '/games/polnoch/screen.html?room', 1280, 650],
+  ['stage', '/games/demo/screen.html?room', 360, 640],
+  ['phone', '/games/polnoch/player.html', 320, 568],
+  ['phone', '/games/demo/player.html', 390, 720],
+];
+
+async function checkViewport(mode, url, width, height) {
+  const frame = document.createElement('iframe');
+  frame.width = width;
+  frame.height = height;
+  frame.src = url;
+  await new Promise((resolve, reject) => {
+    frame.onload = resolve;
+    frame.onerror = reject;
+    document.body.append(frame);
+  });
+  try {
+    const win = frame.contentWindow;
+    let doc = win.document;
+    const get = selector => doc.querySelector(selector);
+    const check = (condition, message) => {
+      if (!condition) throw new Error(mode + ' ' + width + 'x' + height + ': ' + message);
+    };
+    const visible = (selector, container) => {
+      const node = get(selector);
+      const rect = node?.getBoundingClientRect();
+      const limit = container && get(container).getBoundingClientRect();
+      const inside = rect && rect.width > 0 && rect.height > 0
+        && rect.top >= -1 && rect.left >= -1 && rect.bottom <= height + 1 && rect.right <= width + 1
+        && (!limit || rect.top >= limit.top - 1 && rect.bottom <= limit.bottom + 1);
+      check(inside, selector + ' is outside its viewport: ' + JSON.stringify(rect));
+    };
+    const noPageScroll = () => check(doc.documentElement.scrollHeight <= height + 1
+      && doc.documentElement.scrollWidth <= width + 1, 'page scrolls');
+    const position = selector => {
+      const { x, y, width, height } = get(selector).getBoundingClientRect();
+      return [x, y, width, height].join(',');
+    };
+    const players = Array.from({ length: 10 }, (_, id) => ({
+      id, name: 'Длинное имя игрока номер ' + id, avatarId: 'gnome', color: '#225588', ready: true,
+    }));
+    const lengthy = 'Очень длинный текст, который переносится на отдельные строки. '.repeat(24);
+    const scene = { label: 'Финальный вопрос', question: lengthy, questionId: 'q' };
+    const display = {
+      roundTitle: 'Зимний раунд',
+      musicTitle: lengthy,
+      board: Array.from({ length: 5 }, () => ({
+        title: 'Тема', cover: { src: '/games/polnoch/media/topics/world.webp' }, prices: [100, 200, 300, 400, 500],
+      })),
+      scores: players.map(({ name }, id) => [name, id * 300]),
+    };
+    const initial = {
+      roomId: mode + width, now: Date.now(), started: true, players, display, joinAddresses: [],
+      settings: { minPlayers: 2, maxPlayers: 32, questionSeconds: 20, answerSeconds: 10, finalSeconds: 30 },
+    };
+    const emit = patch => win.eventStream.onmessage({ data: JSON.stringify({ ...initial, ...patch }) });
+    win.addEventListener('error', event => check(false, event.message));
+
+    if (mode === 'host' || mode === 'offline') {
+      if (mode === 'host') emit({});
+      noPageScroll();
+      visible('#scores .player:last-child', '#scores');
+      visible('#game .tile:last-child');
+      visible('#reset');
+      const tileBefore = position('#game .tile');
+      get('#game .category-name').textContent = lengthy;
+      check(position('#game .tile') === tileBefore, 'long category moved a tile');
+
+      const tile = [...doc.querySelectorAll('#game .tile')].find(node => node.textContent === '100');
+      tile.click();
+      if (!get('#leave-question')) await new Promise((resolve, reject) => {
+        const observer = new MutationObserver(() => {
+          if (!get('#leave-question')) return;
+          observer.disconnect();
+          clearTimeout(timeout);
+          resolve();
+        });
+        const timeout = setTimeout(() => {
+          observer.disconnect();
+          reject(new Error('Opening a regular question timed out'));
+        }, 13_000);
+        observer.observe(get('#dialog'), { childList: true, subtree: true });
+      });
+      visible('#leave-question');
+      if (mode === 'offline') visible('#responders button:first-child', '#responders');
+      const back = position('#leave-question');
+      const responder = position('#responders button:first-child');
+      get('.question').textContent = lengthy;
+      get('#who-answers').textContent = lengthy;
+      check(position('#leave-question') === back, 'long question or notice moved Back');
+      if (mode === 'offline') {
+        check(position('#responders button:first-child') === responder, 'long text moved a responder');
+        get('#responders button:first-child').click();
+        visible('#correct');
+        check(position('#leave-question') === back, 'judgment controls moved Back');
+        get('#correct').click();
+        get('#commit').click();
+        get('#final').click();
+        visible('[form="offline-stakes"]');
+        get('[form="offline-stakes"]').click();
+        visible('#reveal');
+        const reveal = position('#reveal');
+        const cancel = position('#cancel-final');
+        get('.question').textContent = lengthy;
+        check(position('#reveal') === reveal, 'long final question moved the reveal button');
+        get('#reveal').click();
+        visible('#commit');
+        check(position('#commit') === reveal && position('#cancel-final') === cancel,
+          'revealing the final answer moved its controls');
+      }
+      check(get('.question-content').scrollHeight > get('.question-content').clientHeight, 'long question cannot scroll');
+      noPageScroll();
+    } else if (mode === 'stage') {
+      emit({});
+      noPageScroll();
+      visible('#stage-scores .stage-score:last-child', '#stage-scores');
+      visible('.stage .tile:last-child');
+      const fullscreen = get('#stage-fullscreen');
+      const rect = fullscreen.getBoundingClientRect();
+      check(doc.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === fullscreen,
+        'the track label covers the fullscreen button');
+      const tileBefore = position('.stage .tile');
+      display.board[0].title = lengthy;
+      emit({});
+      check(position('.stage .tile') === tileBefore, 'long category moved a tile');
+      emit({ display: { ...display, scene: { ...scene, answerRevealed: true, answer: lengthy } } });
+      noPageScroll();
+      visible('#stage-scores .stage-score:last-child', '#stage-scores');
+      check(get('#stage-main').scrollHeight > get('#stage-main').clientHeight, 'long clue and answer cannot scroll');
+    } else {
+      emit({});
+      noPageScroll();
+      visible('#join button');
+      visible('#avatar-options > :last-child', '.avatar-picker');
+      win.localStorage.setItem('polnoch-player', JSON.stringify({ roomId: initial.roomId, id: 0 }));
+      await new Promise(resolve => {
+        frame.onload = resolve;
+        win.location.reload();
+      });
+      doc = win.document;
+      const question = { id: 'q', active: null, eligible: [0], tried: [], deadline: Date.now() + 20_000 };
+      emit({ started: false });
+      visible('#ready');
+      const ready = position('#ready');
+      emit({ started: false, players: [{ ...players[0], ready: false }] });
+      check(position('#ready') === ready, 'readiness label changed button position');
+
+      emit({ question });
+      const buzz = position('#buzz');
+      visible('#buzz');
+      emit({ question: { ...question, active: 1 }, display: { ...display, roundTitle: lengthy } });
+      check(position('#buzz') === buzz, 'long status moved the button');
+      noPageScroll();
+
+      emit({ question: { ...question, auction: { bidding: true, submitted: [], maxStakes: [1500] } } });
+      visible('#bid-form button');
+      emit({ question: { ...question, final: { submitted: [] } }, display: { ...display, scene } });
+      visible('#final-answer');
+      visible('#final-pass');
+      const pass = position('#final-pass');
+      const details = get('.controller-details');
+      check(details.scrollHeight > details.clientHeight, 'long final prompt cannot scroll');
+      emit({ question: { ...question, deadline: 0, final: { submitted: [] } }, display: { ...display, scene } });
+      check(position('#final-pass') === pass, 'expired timer moved the final buttons');
+      noPageScroll();
+
+      emit({ display: { ...display, scene: { ...scene, answerRevealed: true, answer: lengthy } } });
+      check(details.scrollHeight > details.clientHeight && !get('#revealed-answer').hidden, 'revealed answer is inaccessible');
+      noPageScroll();
+    }
+  } finally {
+    frame.remove();
+  }
+}
+
+test('game screens fit their viewports and dynamic text keeps controls in place', {
+  skip: !browser && !process.env.CI && 'Chrome, Chromium or Edge is needed for layout checks',
+  timeout: 40_000,
+}, async t => {
+  assert.ok(browser, 'Set TRIVIA_BROWSER to the Chromium executable');
+  const profile = await mkdtemp(join(tmpdir(), 'trivia-browser-'));
+  t.after(() => rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+  const fixture = '<!doctype html><meta charset="utf-8"><body><output id="result">pending</output><script>'
+    + 'const runCase = ' + checkViewport + ';'
+    + '(async () => { for (const entry of ' + JSON.stringify(cases) + ') await runCase(...entry); })()'
+    + '.then(() => result.textContent = "passed", error => result.textContent = error.stack);</script>';
+  const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+  const server = createServer(async (request, response) => {
+    const path = new URL(request.url, 'http://localhost').pathname;
+    try {
+      if (path === '/') {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(fixture);
+      } else if (path === '/api/host') {
+        response.writeHead(200).end('{}');
+      } else if (/^\/(?:core|games\/(?:demo|polnoch)|question-bank\/media)\/[\w./-]+$/.test(path) && !path.includes('..')) {
+        const data = await readFile(join(root, path));
+        const type = extname(path);
+        response.writeHead(200, { 'Content-Type': mime[type] || 'application/octet-stream' })
+          .end(type === '.html' ? data.toString().replace('</head>', inject + '</head>') : data);
+      } else {
+        response.writeHead(404).end();
+      }
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const { stdout } = await run(browser, [
+    '--headless', '--no-sandbox', '--disable-gpu', '--disable-background-networking',
+    '--user-data-dir=' + profile, '--virtual-time-budget=35000', '--dump-dom', 'http://127.0.0.1:' + server.address().port,
+  ], { timeout: 30_000, maxBuffer: 2_000_000 });
+  assert.equal(stdout.match(/<output id="result">([\s\S]*?)<\/output>/)?.[1], 'passed');
+});

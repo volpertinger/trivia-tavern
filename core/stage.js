@@ -118,7 +118,7 @@ window.quizStage = (() => {
       applyAppearance(online.display?.appearance);
       el('stage-round').textContent = 'Сбор игроков';
       el('stage-scores').innerHTML = online.players.map(player =>
-        '<div class="stage-score' + (player.ready ? ' choosing' : '') + '"><span class="stage-player-name"><img class="stage-avatar" src="/core/assets/avatars/' + escape(player.avatarId) + '.svg" style="background-color:' + escape(player.color) + '" alt="">' + escape(player.name) +
+        '<div class="stage-score' + (player.ready ? ' choosing' : '') + '"><span class="stage-player-name"><img class="stage-avatar" src="/core/assets/avatars/' + escape(player.avatarId) + '.svg" style="background-color:' + escape(player.color) + '" alt="">' + '<span class="stage-name" title="' + escape(player.name) + '">' + escape(player.name) + '</span>' +
         '</span><strong>' + (player.ready ? '✓' : '…') + '</strong></div>').join('');
     }
 
@@ -156,7 +156,7 @@ window.quizStage = (() => {
           const avatar = profile ? '<img class="stage-avatar" src="/core/assets/avatars/' + escape(profile.avatarId) +
             '.svg" style="background-color:' + escape(profile.color) + '" alt="">' : '';
           return '<div class="stage-score' + state + '"><span class="stage-player-name">' +
-            avatar + escape(name) + '</span><strong>' +
+            avatar + '<span class="stage-name" title="' + escape(name) + '">' + escape(name) + '</span></span><strong>' +
             escape(score) + '</strong></div>';
         }).join('');
         if (scene) {
@@ -173,7 +173,7 @@ window.quizStage = (() => {
           main.innerHTML = (view.roundTitle ? '<h2 class="round-title">' + escape(view.roundTitle) + '</h2>' : '') + '<p class="stage-notice">' + (scores[chooser]
             ? 'Тему выбирает ' + escape(scores[chooser][0])
             : 'Выберите тему и стоимость вопроса') + '</p><div class="board">' + board.map(column =>
-              '<div class="column"><div class="category">' + (appearance.showTopicCovers && column.cover ? '<img class="topic-cover" src="' + escape(column.cover.src) + '" alt="">' : '') + escape(column.title) + '</div>' +
+              '<div class="column"><div class="category">' + (appearance.showTopicCovers && column.cover ? '<img class="topic-cover" src="' + escape(column.cover.src) + '" alt="">' : '') + '<span class="category-name" title="' + escape(column.title) + '">' + escape(column.title) + '</span></div>' +
               column.prices.map(price => '<div class="tile' + (price === null ? ' used' : '') + '">' +
                 (price === null ? '✓' : escape(price)) + '</div>').join('') + '</div>').join('') + '</div>';
           const grid = main.querySelector('.board');
