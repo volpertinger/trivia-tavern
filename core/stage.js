@@ -139,16 +139,18 @@ window.quizStage = (() => {
         renderIntro(main, view.intro, Date.now() + offset);
         return;
       }
-      const { scene, scores, board, finished, progress, chooser } = view;
+      const { scene, scores, board, finished, progress, chooser, roundTitle, roundNumber, roundCount } = view;
       const appearance = normalize(view.appearance);
       const { clock, ratio, ...clue } = scene || {};
       const question = scene?.questionId && online?.question?.id === scene.questionId ? online.question : null;
       const active = question?.active;
       const profiles = online?.players || [];
-      const key = JSON.stringify([scene && clue, scores, board, finished, progress, chooser, view.result, profiles, active, question?.tried, appearance]);
+      const key = JSON.stringify([scene && clue, scores, board, finished, progress, chooser, roundTitle, roundNumber, roundCount, view.result, profiles, active, question?.tried, appearance]);
       if (key !== previous) {
         previous = key;
-        el('stage-round').textContent = view.roundTitle || 'Викторина';
+        el('stage-round').textContent = roundTitle && roundNumber && roundCount
+          ? roundTitle.replace(/ · \d+$/, '') + ' · ' + roundNumber + ' из ' + roundCount
+          : roundTitle || 'Викторина';
         el('stage-scores').innerHTML = scores.map(([name, score], index) => {
           const state = active === index ? ' answering' : question?.tried.includes(index) ? ' missed' :
             !scene && !finished && chooser === index ? ' choosing' : '';
@@ -170,7 +172,7 @@ window.quizStage = (() => {
               escape(scene.answer) + '</section>' : '') +
             '<p class="stage-notice" role="status"></p></div>';
         } else if (board && !finished) {
-          main.innerHTML = (view.roundTitle ? '<h2 class="round-title">' + escape(view.roundTitle) + '</h2>' : '') + '<p class="stage-notice">' + (scores[chooser]
+          main.innerHTML = '<p class="stage-notice">' + (scores[chooser]
             ? 'Тему выбирает ' + escape(scores[chooser][0])
             : 'Выберите тему и стоимость вопроса') + '</p><div class="board">' + board.map(column =>
               '<div class="column"><div class="category">' + (appearance.showTopicCovers && column.cover ? '<img class="topic-cover" src="' + escape(column.cover.src) + '" alt="">' : '') + '<span class="category-name" title="' + escape(column.title) + '">' + escape(column.title) + '</span></div>' +

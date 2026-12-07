@@ -68,7 +68,7 @@ async function checkViewport(mode, url, width, height) {
     const lengthy = 'Очень длинный текст, который переносится на отдельные строки. '.repeat(24);
     const scene = { label: 'Финальный вопрос', question: lengthy, questionId: 'q' };
     const display = {
-      roundTitle: 'Зимний раунд',
+      roundTitle: 'Зимний раунд · 2', roundNumber: 2, roundCount: 3,
       musicTitle: lengthy,
       board: Array.from({ length: 5 }, () => ({
         title: 'Тема', cover: { src: '/games/polnoch/media/topics/world.webp' }, prices: [100, 200, 300, 400, 500],
@@ -92,6 +92,13 @@ async function checkViewport(mode, url, width, height) {
       get('#game .category-name').textContent = lengthy;
       check(position('#game .tile') === tileBefore, 'long category moved a tile');
 
+      let openedQuestion;
+      const realFetch = win.fetch.bind(win);
+      win.fetch = (resource, options) => {
+        const command = options?.body && JSON.parse(options.body);
+        if (command?.action === 'question') openedQuestion = command.id;
+        return realFetch(resource, options);
+      };
       const tile = [...doc.querySelectorAll('#game .tile')].find(node => node.textContent === '100');
       tile.click();
       if (!get('#leave-question')) await new Promise((resolve, reject) => {
@@ -108,6 +115,15 @@ async function checkViewport(mode, url, width, height) {
         observer.observe(get('#dialog'), { childList: true, subtree: true });
       });
       visible('#leave-question');
+      visible('.question-actions .host-answer .answer');
+      if (mode === 'host') {
+        const now = Date.now();
+        emit({ now, question: { id: openedQuestion, active: 0, remaining: 18_000, answerDeadline: now + 8_500 } });
+        visible('.question-status #clock');
+        visible('#correct');
+        check(get('#dialog [role="timer"]').textContent === '0:09', 'clock still shows the question timer');
+        check(doc.querySelectorAll('#dialog [role="timer"]').length === 1, 'two timers compete in the host dialog');
+      }
       if (mode === 'offline') visible('#responders button:first-child', '#responders');
       const back = position('#leave-question');
       const responder = position('#responders button:first-child');
@@ -141,6 +157,9 @@ async function checkViewport(mode, url, width, height) {
       noPageScroll();
       visible('#stage-scores .stage-score:last-child', '#stage-scores');
       visible('.stage .tile:last-child');
+      check(get('#stage-round').textContent === 'Зимний раунд · 2 из 3' && !get('#stage-main .round-title'),
+        'round progress is duplicated or missing');
+      check(get('.stage-tools #stage-fullscreen'), 'screen tools are not grouped');
       const fullscreen = get('#stage-fullscreen');
       const rect = fullscreen.getBoundingClientRect();
       check(doc.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === fullscreen,
@@ -173,13 +192,36 @@ async function checkViewport(mode, url, width, height) {
 
       emit({ question });
       const buzz = position('#buzz');
+      check(get('#status').textContent === 'Можно ответить', 'buzz availability is not explicit');
       visible('#buzz');
       emit({ question: { ...question, active: 1 }, display: { ...display, roundTitle: lengthy } });
       check(position('#buzz') === buzz, 'long status moved the button');
       noPageScroll();
 
-      emit({ question: { ...question, auction: { bidding: true, submitted: [], maxStakes: [1500] } } });
+      const auction = { bidding: true, submitted: [], maxStakes: [1500] };
+      const submit = async (selector, action, update) => {
+        let sent;
+        const called = new Promise(resolve => {
+          win.fetch = async (url, options) => {
+            sent = [url, JSON.parse(options.body)];
+            resolve();
+            return { ok: true, json: async () => ({}) };
+          };
+        });
+        get(selector).click();
+        await called;
+        await new Promise(resolve => setTimeout(resolve, 25));
+        check(sent[0] === '/api/' + action, 'wrong submission endpoint');
+        emit(update);
+        return sent[1];
+      };
+      emit({ question: { ...question, auction } });
       visible('#bid-form button');
+      check(get('#bid-limit').textContent === '0–1500', 'stake limit is missing beside the input');
+      get('#bid').value = '100';
+      const stake = await submit('#bid-form button', 'bid', { question: { ...question, auction: { ...auction, submitted: [true] } } });
+      check(stake.stake === 100 && get('#status').textContent === 'Ставка принята · 100' && get('#bid-form').hidden,
+        'accepted stake was not confirmed');
       emit({ question: { ...question, final: { submitted: [] } }, display: { ...display, scene } });
       visible('#final-answer');
       visible('#final-pass');
@@ -189,6 +231,8 @@ async function checkViewport(mode, url, width, height) {
       emit({ question: { ...question, deadline: 0, final: { submitted: [] } }, display: { ...display, scene } });
       check(position('#final-pass') === pass, 'expired timer moved the final buttons');
       noPageScroll();
+      const passSent = await submit('#final-pass', 'final-answer', { question: { ...question, final: { submitted: [true] } }, display: { ...display, scene } });
+      check(passSent.answer === '' && get('#status').textContent === 'Пас принят', 'the player could not distinguish an accepted pass');
 
       emit({ display: { ...display, scene: { ...scene, answerRevealed: true, answer: lengthy } } });
       check(details.scrollHeight > details.clientHeight && !get('#revealed-answer').hidden, 'revealed answer is inaccessible');

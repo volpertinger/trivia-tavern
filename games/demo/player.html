@@ -34,8 +34,8 @@
       <button id="ready" class="primary" hidden>Готов</button>
       <button id="buzz" class="primary" hidden>Хочу ответить</button>
       <form id="bid-form" class="stake" hidden>
-        <label for="bid">Ставка</label>
-        <input id="bid" type="number" min="0" step="1" value="0" required>
+        <label for="bid">Ставка <span id="bid-limit"></span></label>
+        <input id="bid" inputmode="numeric" type="number" min="0" step="1" value="0" required>
         <button class="primary">Подать ставку</button>
       </form>
       <form id="final-answer-form" class="stake" hidden>

@@ -10,6 +10,9 @@
   let offset = 0;
   let lastQuestionId;
   const storageKey = 'polnoch-player';
+  const receiptKey = storageKey + ':receipt';
+  let receipt;
+  try { receipt = JSON.parse(sessionStorage.getItem(receiptKey)); } catch {}
   const join = el('join');
   const avatars = [
     ['gnome', 'Факел'],
@@ -67,6 +70,19 @@
     try { sessionStorage.setItem(storageKey, JSON.stringify(identity)); } catch {}
   }
 
+  function rememberReceipt(id, field, value) {
+    const owner = { roomId: identity.roomId, playerId: identity.id, questionId: id };
+    const previous = currentReceipt(id);
+    receipt = { ...previous, ...owner, [field]: value };
+    try { sessionStorage.setItem(receiptKey, JSON.stringify(receipt)); } catch {}
+    render();
+  }
+
+  function currentReceipt(id) {
+    return receipt?.roomId === identity.roomId && receipt.playerId === identity.id &&
+      receipt.questionId === id ? receipt : {};
+  }
+
   function render() {
     if (!view) return;
     const player = identity?.roomId === view.roomId && view.players[identity.id];
@@ -89,7 +105,7 @@
     el('identity').textContent = player.name;
     const display = view.display;
     const scene = display?.scene;
-    const heading = [display?.roundTitle, scene?.label || display?.board?.map(topic => topic.title).join(' · ')]
+    const heading = [display?.roundTitle, scene?.label]
       .filter(Boolean).join(' — ');
     const gameInfo = el('game-info');
     const answer = scene?.answerRevealed === true ? scene.answer : '';
@@ -120,20 +136,24 @@
     const bidInput = el('bid');
     const bidding = Boolean(auction?.bidding);
     const eligible = question?.eligible.includes(player.id);
+    const confirmation = currentReceipt(question?.id);
     if (question?.id !== lastQuestionId) {
       lastQuestionId = question?.id;
       bidInput.value = '0';
       finalInput.value = '';
     }
-    bidForm.hidden = !bidding || !eligible;
+    bidForm.hidden = !bidding || !eligible || Boolean(auction.submitted[player.id]);
     const finalOpen = final && eligible && !bidding && !question.closed && scene?.questionId === question.id;
     finalForm.hidden = !finalOpen || final.submitted[player.id];
     for (const field of finalForm.elements) field.disabled = !finalOpen || !connected || busy;
     el('buzz').hidden = !question || Boolean(auction) || question.closed || Boolean(answer);
-    if (bidding) {
+    if (bidding && eligible) {
       const submitted = auction.submitted[identity.id];
       const maxStake = auction.maxStakes[identity.id] ?? 0;
       bidInput.max = String(maxStake);
+      const limit = el('bid-limit');
+      const range = '0–' + maxStake;
+      if (limit.textContent !== range) limit.textContent = range;
       bidInput.disabled = submitted || !connected || busy;
       bidForm.querySelector('button').disabled = submitted || !connected || busy;
     }
@@ -143,11 +163,12 @@
     el('buzz').disabled = !canBuzz || !connected || busy;
     let status = 'Ждём вопрос';
     if (bidding && eligible) {
-      status = auction.submitted[player.id] ? 'Ставка введена. Ждём остальных игроков.' :
-        'Введите ставку от 0 до ' + auction.maxStakes[player.id] + '.';
+      status = auction.submitted[player.id]
+        ? 'Ставка принята' + (confirmation.bid === undefined ? '' : ' · ' + confirmation.bid)
+        : 'Сделайте ставку';
     } else if (final) {
       if (question.closed) status = 'Ведущий проверяет ответы';
-      else if (final.submitted[player.id]) status = 'Ответ принят. Ждём остальных игроков.';
+      else if (final.submitted[player.id]) status = confirmation.passed ? 'Пас принят' : 'Ответ принят';
       else if (finalOpen) {
         const seconds = Math.max(0, Math.ceil((question.deadline - now) / 1000));
         status = seconds ? 'До сигнала: ' + seconds + ' с' : 'Время вышло. Отправьте ответ или нажмите «Пас».';
@@ -159,7 +180,7 @@
       } else if (question.tried.includes(player.id)) status = 'Вы уже ответили на этот вопрос';
       else if (auction && question.eligible.includes(player.id)) status = 'Ожидайте своей очереди';
       else if (question.active !== null) status = 'Отвечает ' + view.players[question.active].name;
-      else if (canBuzz) status = question.deadline > now ? 'Вопрос открыт' : 'Время вышло. Ещё можно ответить.';
+      else if (canBuzz) status = question.deadline > now ? 'Можно ответить' : 'Время вышло. Ещё можно ответить.';
       else if (question.closed) status = 'Вопрос завершён';
       else status = 'Эта карточка адресована другому игроку';
     }
@@ -167,7 +188,10 @@
     if (gameInfo.textContent !== prompt) gameInfo.textContent = prompt;
     if (display?.finished && display.result) status = display.result;
     else if (!question && scene?.question) status = scene.notice || 'Смотрите на общий экран';
-    if (el('status').textContent !== status) el('status').textContent = status;
+    const statusElement = el('status');
+    if (statusElement.textContent !== status) statusElement.textContent = status;
+    statusElement.dataset.state = question?.active === player.id ? 'answering' :
+      canBuzz ? 'available' : status.endsWith('принят') || status.startsWith('Ставка принята') ? 'accepted' : 'waiting';
   }
 
   async function send(action, payload, failure) {
@@ -215,19 +239,24 @@
   };
   el('ready').onclick = () => send('ready', { ready: !view.players[identity.id].ready });
   el('buzz').onclick = () => send('buzz', { id: view.question?.id });
-  const submitFinalAnswer = answer => send('final-answer', { id: view.question?.id, answer },
-    'Ответ не принят. Проверьте состояние финала.');
+  async function submitFinalAnswer(answer) {
+    const id = view.question?.id;
+    const result = await send('final-answer', { id, answer }, 'Ответ не принят. Проверьте состояние финала.');
+    if (result) rememberReceipt(id, 'passed', !answer);
+  }
   el('final-answer-form').onsubmit = event => {
     event.preventDefault();
     const answer = el('final-answer').value.trim();
     if (answer) submitFinalAnswer(answer);
   };
   el('final-pass').onclick = () => submitFinalAnswer('');
-  el('bid-form').onsubmit = event => {
+  el('bid-form').onsubmit = async event => {
     event.preventDefault();
     const stake = Number(el('bid').value);
     if (!Number.isSafeInteger(stake) || stake < 0) return;
-    send('bid', { id: view.question?.id, stake }, 'Ставка не принята. Проверьте её значение.');
+    const id = view.question?.id;
+    const result = await send('bid', { id, stake }, 'Ставка не принята. Проверьте её значение.');
+    if (result) rememberReceipt(id, 'bid', stake);
   };
 }
 

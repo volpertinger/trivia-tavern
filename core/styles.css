@@ -331,11 +331,12 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
   gap: clamp(.35rem, 1.4vmin, 1.2rem);
 }
 .stage-header {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) repeat(2, 7.5rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
   gap: .35rem;
 }
-.stage-header #stage-fullscreen { grid-column: -2; }
-.stage-header button[aria-controls="stage-join"] { grid-column: -3; }
+.stage-header #stage-round { text-align: center; }
+.stage-tools { display: flex; justify-content: end; gap: .3rem; }
+.stage-tools button { width: 7.5rem; }
 .stage-main {
   align-content: safe center;
   min-height: 0;
@@ -343,11 +344,11 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
   overflow-wrap: anywhere;
 }
 .stage-main:has(> .board) {
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   align-content: stretch;
   overflow: visible;
 }
-.stage-main > .board { grid-row: 3; }
+.stage-main > .board { grid-row: 2; }
 .stage .intro-slide { min-height: min(62dvh, 48rem); }
 .stage .clue-photo { height: min(34dvh, 30vw); object-fit: contain; }
 .stage .stage-clue { min-width: 0; }
@@ -438,10 +439,34 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
 }
 .question-content > * + * { margin-top: .6rem; }
 .dialog-body > .question-actions { margin: 0; min-width: 0; }
-.question-actions #who-answers {
-  height: 2.9em;
+.question-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.85rem;
+}
+.question-status #who-answers {
+  max-height: 2.8em;
+  color: var(--gold);
+  font-weight: 750;
   overflow: auto;
   overflow-wrap: anywhere;
+}
+.question-status #clock { justify-self: end; }
+.host-answer-compact {
+  max-height: clamp(3.5rem, 14dvh, 7rem);
+  overflow: auto;
+  margin-bottom: .35rem;
+  padding: .35rem .55rem;
+  border-radius: .55rem;
+  background: var(--raised);
+}
+.host-answer-compact h3 { margin: 0; font-size: .8rem; }
+.host-answer-compact .answer {
+  margin: 0;
+  padding: 0;
+  font-size: clamp(.9rem, 2.2vmin, 1.2rem);
 }
 .question-actions #responders {
   display: grid;
@@ -458,12 +483,12 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
   white-space: nowrap;
   padding: .2rem .35rem;
 }
-.question-actions #response-clock[hidden], .question-actions #judgment[hidden] {
+.question-actions #judgment[hidden] {
   display: flex !important;
   visibility: hidden;
 }
-.question-actions #response-clock { height: 2rem; }
-.question-actions #judgment { min-height: 2.5rem; }
+.question-actions #judgment { min-height: 2.75rem; }
+.question-actions #judgment button { width: 7rem; min-height: 2.75rem; font-weight: 700; }
 .question-actions button { padding: .3rem .5rem; }
 .final-controls {
   display: grid;
@@ -526,6 +551,10 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
 .controller-main #identity { font-size: 1.15rem; }
 .controller-details { min-height: 0; overflow: auto; overflow-wrap: anywhere; }
 .controller-details > * + * { margin-top: .35rem; }
+.controller-details #status { font-weight: 700; }
+.controller-details #status:is([data-state="answering"], [data-state="available"]) { color: var(--gold); }
+.controller-details #status[data-state="accepted"] { color: var(--mint); }
+#bid-limit { display: block; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .controller-actions { min-width: 0; }
 .controller-actions > button { width: 100%; }
 .controller-main button, .controller-main #buzz {
@@ -569,8 +598,10 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
     grid-template-columns: repeat(3, minmax(0, 1fr));
     max-height: 26dvh;
   }
-  .stage-header { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 6.5rem)); }
+  .stage-header { grid-template-columns: minmax(0, 1fr) auto; }
   .stage-header h1 { grid-column: 1 / -1; }
+  .stage-header #stage-round { text-align: start; }
+  .stage-tools button { width: auto; min-width: 5rem; }
   .stage-header button { height: 2rem; font-size: .73rem; }
   .stage .clue-photo { height: min(24dvh, 40vw); }
   .wrap > header .row {

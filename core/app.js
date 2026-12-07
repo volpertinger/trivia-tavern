@@ -169,6 +169,7 @@ if (!window.quizStage?.isScreen) {
       scores: current.scores.map((score, index) => [name(index), score]),
       roundTitle: active?.title,
       roundNumber: (current.roundIndex || 0) + 1,
+      roundCount: bankMode ? rounds.length : undefined,
       roundBackground: active?.background,
       board: board.map(column => ({
         title: column.title,
@@ -406,9 +407,9 @@ if (!window.quizStage?.isScreen) {
         clearInterval(timerId);
       },
       resume() {
-        if (!remaining) return;
+        previous = undefined;
         deadline = Date.now() + remaining;
-        timerId = setInterval(tick, 100);
+        if (remaining) timerId = setInterval(tick, 100);
         tick();
       }
     };
@@ -510,10 +511,12 @@ if (!window.quizStage?.isScreen) {
     let winner;
     let done = false;
     let mainExpired = false;
+    let questionCountdown;
     const deltas = state.names.map(() => 0);
-    openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image) + answerMarkup(card.answer, image),
-      '<p id="response-clock" class="timer" hidden></p>' +
-      '<div class="attempts"><p id="who-answers" aria-live="polite"></p><div class="row" id="responders">' +
+    openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, false),
+      '<div class="question-status"><p id="who-answers" aria-live="polite"></p>' + timerMarkup() + '</div>' +
+      answerMarkup(card.answer, image, true) +
+      '<div class="attempts"><div class="row" id="responders">' +
       eligible.map(index => '<button data-respond="' + index + '">' + player(index) + '</button>').join('') +
       '</div><div class="row" id="judgment" hidden><button id="correct" class="primary">Верно</button>' +
       '<button id="incorrect">Неверно</button></div></div>' +
@@ -549,7 +552,6 @@ if (!window.quizStage?.isScreen) {
       try { questionHistory.record(card.questionId || String(card.id), Number.isInteger(winner) ? 'correct' : 'unanswered'); } catch {}
       el('responders').hidden = true;
       el('judgment').hidden = true;
-      el('response-clock').hidden = true;
       el('leave-question').hidden = true;
       noAnswer.hidden = true;
       stopTimer();
@@ -563,8 +565,14 @@ if (!window.quizStage?.isScreen) {
     }
     function giveTurn(index) {
       selected = index;
-      countdown?.pause();
-      if (countdown && !countdown.left()) mainExpired = true;
+      if (!room) {
+        if (!stakeAmounts) {
+          questionCountdown = countdown;
+          questionCountdown?.pause();
+          if (questionCountdown && !questionCountdown.left()) mainExpired = true;
+        }
+        startTimer(settings.answerSeconds, () => status('Время ответа вышло. Оцените ответ игрока ' + name(index)));
+      }
       status('Отвечает ' + name(selected));
       refresh();
       el('correct').focus();
@@ -596,11 +604,15 @@ if (!window.quizStage?.isScreen) {
       }
       status(name(previous) + ' · неверно. Кто отвечает дальше?');
       if (!room && stakeAmounts) {
+        stopTimer();
         giveTurn(eligible.find(index => !attempted.has(index)));
-        startTimer(settings.answerSeconds);
         return;
       }
-      countdown?.resume();
+      if (!room) {
+        stopTimer();
+        countdown = questionCountdown;
+        countdown?.resume();
+      }
       refresh();
       responders.find(button => !button.disabled)?.focus();
     }
@@ -643,7 +655,6 @@ if (!window.quizStage?.isScreen) {
     if (!room) {
       if (stakeAmounts) {
         giveTurn(eligible[0]);
-        startTimer(settings.answerSeconds);
         return;
       }
       startTimer(settings.questionSeconds, () => {
@@ -658,9 +669,8 @@ if (!window.quizStage?.isScreen) {
     let shared;
     let offset = 0;
     let lastProcessedMiss;
-    const responseClock = el('response-clock');
-    const mainClock = el('clock');
-    function paint(clock, seconds, limit) {
+    const clock = el('clock');
+    function paint(seconds, limit) {
       clock.textContent = clockText(seconds);
       clock.classList.toggle('expired', seconds === 0);
       clock.style.setProperty('--time-left', seconds / limit);
@@ -670,15 +680,14 @@ if (!window.quizStage?.isScreen) {
       const now = Date.now() + offset;
       const takingTurn = shared.active !== null;
       const left = Math.max(0, Math.ceil((takingTurn ? shared.remaining : shared.deadline - now) / 1000));
-      paint(mainClock, left, settings.questionSeconds);
+      if (!takingTurn) paint(left, settings.questionSeconds);
       mainExpired = !shared.closed && !left;
       noAnswer.hidden = !mainExpired || takingTurn || attempted.size > 0;
       const expiredNotice = 'Время вышло. Ещё можно ответить.';
       if (!takingTurn && mainExpired && el('who-answers').textContent !== expiredNotice) status(expiredNotice);
-      responseClock.hidden = !takingTurn;
       if (takingTurn) {
         const answerLeft = Math.max(0, Math.ceil((shared.answerDeadline - now) / 1000));
-        paint(responseClock, answerLeft, settings.answerSeconds);
+        paint(answerLeft, settings.answerSeconds);
         const message = 'Время ответа вышло. Оцените ответ игрока ' + name(shared.active);
         if (!answerLeft && el('who-answers').textContent !== message) status(message);
       }
@@ -703,16 +712,16 @@ if (!window.quizStage?.isScreen) {
     }
   }
 
-  function questionMarkup(question, image) {
-    return timerMarkup() + '<div class="clue' + (image ? ' with-photo' : '') + '"><div class="question">' +
+  function questionMarkup(question, image, withTimer = true) {
+    return (withTimer ? timerMarkup() : '') + '<div class="clue' + (image ? ' with-photo' : '') + '"><div class="question">' +
       escapeText(question) + '</div>' +
       (image ? '<img class="clue-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') + '</div>';
   }
 
-  function answerMarkup(answer, questionImage) {
+  function answerMarkup(answer, questionImage, compact = false) {
     if (stage && !stage.showAnswersToHost) return '';
     const image = stage?.showAnswerImages && questionImage && media.answers?.[questionImage.src];
-    return '<section class="host-answer"><h3>Правильный ответ</h3><div class="answer">' + escapeText(answer) + '</div>' +
+    return '<section class="host-answer' + (compact ? ' host-answer-compact' : '') + '"><h3>Правильный ответ</h3><div class="answer">' + escapeText(answer) + '</div>' +
       (image ? '<img class="host-answer-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') +
       '</section>';
   }
