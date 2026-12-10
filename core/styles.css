@@ -434,10 +434,20 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
   font-weight: 800;
   color: inherit;
 }
-.stage:has(.stage-results) .stage-main { grid-column: 1 / -1; }
+.stage:has(.stage-results) .stage-main {
+  grid-column: 1 / -1;
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
+  align-items: center;
+}
 .stage-results {
   justify-self: center;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
   width: min(100%, 47rem);
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
   padding: clamp(.55rem, 2vmin, 1.35rem);
   border: 1px solid var(--line);
   border-radius: .9rem;
@@ -449,8 +459,19 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
   color: var(--gold);
   font-weight: 800;
   font-size: clamp(1rem, 2.8vmin, 1.5rem);
+  max-height: 2.9em;
+  overflow: auto;
 }
-.stage-results ol { display: grid; gap: .2rem; margin: .55rem 0 0; padding: 0; list-style: none; }
+.stage-results ol {
+  display: grid;
+  align-content: start;
+  gap: .2rem;
+  min-height: 0;
+  margin: .55rem 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
 .stage-results li {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr) auto;
@@ -460,8 +481,14 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
   border-radius: .45rem;
   background: var(--card);
 }
+.stage-results li { font-size: clamp(.85rem, 2.4vmin, 1rem); }
 .stage-results li:first-child { border: 1px solid var(--gold); }
-.result-name { overflow-wrap: anywhere; }
+.result-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .result-place, .stage-results li strong { color: var(--mint); font-variant-numeric: tabular-nums; }
 .stage-name {
   min-width: 0;

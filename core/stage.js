@@ -169,9 +169,9 @@ window.quizStage = (() => {
           const ranking = scores.slice().sort((a, b) => b[1] - a[1]);
           let place = 0;
           main.innerHTML = '<section class="stage-results"><h2>Итоги игры</h2><p class="result-winners">' +
-            escape(view.result) + '</p><ol aria-label="Итоговый рейтинг">' + ranking.map(([name, score], index) => {
+            escape(view.result) + '</p><ol aria-label="Итоговый рейтинг" tabindex="0">' + ranking.map(([name, score], index) => {
               if (index === 0 || ranking[index - 1][1] !== score) place = index + 1;
-              return '<li><span class="result-place">' + place + '-е</span><span class="result-name">' +
+              return '<li><span class="result-place">' + place + '-е</span><span class="result-name" title="' + escape(name) + '">' +
                 escape(name) + '</span><strong>' + escape(score) + '</strong></li>';
             }).join('') + '</ol></section>';
         } else if (scene) {

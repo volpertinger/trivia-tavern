@@ -185,9 +185,18 @@ async function checkViewport(mode, url, width, height) {
       const tied = display.scores.map(([name, points], index) => [name, index < 2 ? 9999 : points]);
       emit({ display: { ...display, finished: true, scores: tied, result: 'Ничья' } });
       visible('.stage-results');
+      visible('.stage-results li:last-child', '.stage-results ol');
       check(get('.stage-results li:nth-child(2) .result-place').textContent === '1-е' &&
         get('.stage-results li:nth-child(3) .result-place').textContent === '3-е' &&
         !get('.stage-clue'), 'final ranking mishandled equal scores or showed the old clue');
+      noPageScroll();
+      const many = Array.from({ length: 32 }, (_, index) => ['Очень длинное имя игрока №' + index, 1500 - index]);
+      emit({ display: { ...display, finished: true, scores: many, result: 'Победитель — ' + lengthy } });
+      visible('.stage-results');
+      const ranking = get('.stage-results ol');
+      check(ranking.scrollHeight > ranking.clientHeight && ranking.tabIndex === 0, 'large ranking is not independently scrollable');
+      ranking.scrollTop = ranking.scrollHeight;
+      visible('.stage-results li:last-child', '.stage-results ol');
       noPageScroll();
     } else {
       emit({});
