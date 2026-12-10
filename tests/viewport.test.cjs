@@ -23,9 +23,8 @@ const cases = [
   ['host', '/games/polnoch/index.html?room&launcher', 1024, 576],
   ['host', '/games/polnoch/index.html?room&launcher', 1280, 650],
   ['offline', '/games/demo/index.html', 1024, 576],
-  ['stage', '/games/polnoch/screen.html?room', 1024, 576],
-  ['stage', '/games/polnoch/screen.html?room', 1280, 650],
-  ['stage', '/games/demo/screen.html?room', 360, 640],
+  ['ranking-10', '/games/demo/index.html', 360, 640],
+  ['ranking-32', '/games/demo/index.html', 1024, 576],
   ['phone', '/games/polnoch/player.html', 320, 568],
   ['phone', '/games/demo/player.html', 390, 720],
 ];
@@ -34,6 +33,14 @@ async function checkViewport(mode, url, width, height) {
   const frame = document.createElement('iframe');
   frame.width = width;
   frame.height = height;
+  if (mode.startsWith('ranking-')) {
+    const count = Number(mode.split('-')[1]);
+    const names = Array.from({ length: count }, (_, i) => 'Очень длинное имя игрока ' + i);
+    const scores = names.map((_, i) => i < 2 ? 9999 : 1000 - i);
+    localStorage.setItem('party-games:demo:v1:individual', JSON.stringify({
+      names, games: { quiz: { scores, played: [0], final: true, history: [], roundIndex: 0 } }
+    }));
+  }
   frame.src = url;
   await new Promise((resolve, reject) => {
     frame.onload = resolve;
@@ -115,7 +122,8 @@ async function checkViewport(mode, url, width, height) {
         observer.observe(get('#dialog'), { childList: true, subtree: true });
       });
       visible('#leave-question');
-      visible('.question-actions .host-answer .answer');
+      check(get('#dialog').getBoundingClientRect().right <= get('#scores').getBoundingClientRect().left + 1, 'shared question covers the scoreboard');
+      check(!get('.host-answer') && get('#revealed-clue').hidden, 'answer is exposed before judging');
       if (mode === 'host') {
         const now = Date.now();
         emit({ now, question: { id: openedQuestion, active: 0, remaining: 18_000, answerDeadline: now + 8_500 } });
@@ -125,6 +133,12 @@ async function checkViewport(mode, url, width, height) {
         check(doc.querySelectorAll('#dialog [role="timer"]').length === 1, 'two timers compete in the host dialog');
       }
       if (mode === 'offline') visible('#responders button:first-child', '#responders');
+      const clue = get('.clue');
+      if (clue.classList.contains('with-photo')) {
+        clue.classList.replace('with-photo', 'clue-image-first');
+        check(win.getComputedStyle(get('.clue-photo')).objectFit === 'contain', 'photo-only clue is cropped');
+        clue.classList.replace('clue-image-first', 'with-photo');
+      }
       const back = position('#leave-question');
       const responder = position('#responders button:first-child');
       get('.question').textContent = lengthy;
@@ -136,6 +150,8 @@ async function checkViewport(mode, url, width, height) {
         visible('#correct');
         check(position('#leave-question') === back, 'judgment controls moved Back');
         get('#correct').click();
+        visible('#revealed-clue');
+        check(get('#revealed-clue').textContent.includes('+100'), 'revealed award is missing');
         get('#commit').click();
         get('#final').click();
         visible('[form="offline-stakes"]');
@@ -152,51 +168,18 @@ async function checkViewport(mode, url, width, height) {
       }
       check(get('.question-content').scrollHeight > get('.question-content').clientHeight, 'long question cannot scroll');
       noPageScroll();
-    } else if (mode === 'stage') {
-      emit({});
-      noPageScroll();
-      visible('#stage-scores .stage-score:last-child', '#stage-scores');
-      visible('.stage .tile:last-child');
-      check(get('#stage-round').textContent === 'Зимний раунд · 2 из 3' && !get('#stage-main .round-title'),
-        'round progress is duplicated or missing');
-      check(get('.stage-tools #stage-fullscreen'), 'screen tools are not grouped');
-      const fullscreen = get('#stage-fullscreen');
-      const rect = fullscreen.getBoundingClientRect();
-      check(doc.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === fullscreen,
-        'the track label covers the fullscreen button');
-      const tileBefore = position('.stage .tile');
-      display.board[0].title = lengthy;
-      emit({});
-      check(position('.stage .tile') === tileBefore, 'long category moved a tile');
-      emit({ display: { ...display, scene: { ...scene, answerRevealed: true, answer: lengthy } } });
-      noPageScroll();
-      visible('#stage-scores .stage-score:last-child', '#stage-scores');
-      check(get('#stage-main').scrollHeight > get('#stage-main').clientHeight, 'long clue and answer cannot scroll');
-      const photo = { src: '/games/demo/media/everest.jpg', alt: 'Snowy mountain peaks' };
-      const photoScene = { ...scene, question: '', presentation: 'image', image: photo,
-        award: { player: 0, points: 150 }, answer: 'Everest' };
-      emit({ display: { ...display, scene: photoScene } });
-      visible('.clue-image-first .clue-photo');
-      check(!get('.stage-clue .question') && !get('.stage-award'), 'photo-only clue exposed text or award too early');
-      check(win.getComputedStyle(get('.clue-photo')).objectFit === 'contain', 'the frame is cropped');
-      emit({ display: { ...display, scene: { ...photoScene, answerRevealed: true } } });
-      check(get('.stage-award').textContent.includes('+150') && get('.stage-score strong').textContent === '0',
-        'pending award silently changed the settled scoreboard');
-      const tied = display.scores.map(([name, points], index) => [name, index < 2 ? 9999 : points]);
-      emit({ display: { ...display, finished: true, scores: tied, result: 'Ничья' } });
-      visible('.stage-results');
-      visible('.stage-results li:last-child', '.stage-results ol');
-      check(get('.stage-results li:nth-child(2) .result-place').textContent === '1-е' &&
-        get('.stage-results li:nth-child(3) .result-place').textContent === '3-е' &&
-        !get('.stage-clue'), 'final ranking mishandled equal scores or showed the old clue');
-      noPageScroll();
-      const many = Array.from({ length: 32 }, (_, index) => ['Очень длинное имя игрока №' + index, 1500 - index]);
-      emit({ display: { ...display, finished: true, scores: many, result: 'Победитель — ' + lengthy } });
+    } else if (mode.startsWith('ranking-')) {
+      get('#final').click();
       visible('.stage-results');
       const ranking = get('.stage-results ol');
-      check(ranking.scrollHeight > ranking.clientHeight && ranking.tabIndex === 0, 'large ranking is not independently scrollable');
-      ranking.scrollTop = ranking.scrollHeight;
+      check(get('.stage-results li:nth-child(2) .result-place').textContent === '1-е' &&
+        get('.stage-results li:nth-child(3) .result-place').textContent === '3-е', 'ranking mishandled equal scores');
+      if (mode === 'ranking-32') {
+        check(ranking.scrollHeight > ranking.clientHeight, 'large ranking is not scrollable');
+        ranking.scrollTop = ranking.scrollHeight;
+      }
       visible('.stage-results li:last-child', '.stage-results ol');
+      visible('#dialog #close');
       noPageScroll();
     } else {
       emit({});

@@ -20,7 +20,7 @@ function boot(saved, roundBackground){
  window.quizStage.publish({mode:'quiz', roundBackground});
  return {appearance:published.appearance,style:layer.style};
 }
-const defaults={background:'winter',backgroundDim:.45,backgroundBlur:0,showTopicCovers:true,showAnswerImages:true,showAnswersToHost:true};
+const defaults={background:'winter',backgroundDim:.45,backgroundBlur:0,showTopicCovers:true,showAnswerImages:true};
 test('default appearance',()=>assert.deepEqual(boot(null).appearance,defaults));
 test('previously saved background remains an explicit round override',()=>{
  const view=boot(JSON.stringify({background:'magic'}),'royal');
@@ -56,45 +56,10 @@ test('every question declares a photo and answer art points to separate files', 
   }
 });
 
-test('audience keeps answers private and honors appearance changes', () => {
-  const elements = new Map();
-  const element = () => ({ textContent: '', style: { setProperty() {} }, classList: { toggle() {} } });
-  const main = element();
-  Object.assign(main, { innerHTML: '', querySelector: selector =>
-    selector === '.timer' && !main.innerHTML.includes('stage-clue') ? null : element() });
-  elements.set('stage-main', main);
-  let listener;
-  const opener = { postMessage() {} };
-  const document = {
-    getElementById(id) {
-      if (id === 'tavern-background') return elements.get(id);
-      if (!elements.has(id)) elements.set(id, element());
-      return elements.get(id);
-    },
-    createElement: () => ({ ...element(), setAttribute() {} }),
-    body: { classList: { contains: () => true }, style: {}, toggleAttribute() {},
-      prepend: layer => elements.set(layer.id, layer) }
-  };
-  compile(stage, ['window', 'document', 'location', 'opener', 'addEventListener'])(
-    {}, document, { protocol: 'file:', search: '' }, opener, (_, callback) => listener = callback);
-  const image = { src: 'assets/21.jpg', alt: 'Часы' };
-  const answerImage = { src: 'media/answers/clock.webp', alt: 'Угол 0°' };
-  const scene = { image, answerImage, label: 'Логика', question: 'Какой угол?', notice: '' };
-  const view = { mode: 'quiz', scores: [], scene, appearance: defaults };
-  function display() {
-    listener({ source: opener, data: { channel: 'polnoch-screen', type: 'view', payload: view } });
-    return main.innerHTML;
-  }
-  assert.match(display(), /assets\/21\.jpg/);
-  assert.doesNotMatch(display(), /media\/answers/);
-  scene.answer = '0°';
-  assert.match(display(), /assets\/21\.jpg/);
-  assert.doesNotMatch(display(), /0°|media\/answers/);
-  view.scene = undefined;
-  view.board = [{ title: 'Логика', cover: { src: 'media/topics/logic.webp' }, prices: [100] }];
-  assert.match(display(), /media\/topics\/logic\.webp/);
-  view.appearance = { ...view.appearance, showTopicCovers: false };
-  assert.doesNotMatch(display(), /media\/topics/);
+test('shared desktop applies the current round background to its own document', () => {
+  const { appearance, style } = boot(null, 'royal');
+  assert.equal(appearance.background, 'royal');
+  assert.match(style.backgroundImage, /royal\.webp/);
 });
 
 test('local server serves real media with the correct type', { timeout: 5000 }, async t => {
@@ -155,42 +120,21 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
 });
 
 
-test('room host removes the screen launcher while offline host can still open it', () => {
-  for (const online of [true, false]) {
-    let background;
-    let removed = false;
-    let opened;
-    const audience = { hidden: true, remove() { removed = true; } };
-    const controls = { 'audience-window': audience, 'audience-note': {}, sound: { before() {} } };
-    const window = {
-      quizRoom: online ? {} : null,
-      open(url) { opened = url; return {}; }
-    };
-    const document = {
-      getElementById: id => id === 'tavern-background' ? background : controls[id],
-      createElement: () => ({ style: {}, setAttribute() {} }),
-      body: { classList: { contains: () => false }, style: {}, toggleAttribute() {}, prepend: node => { background = node; } }
-    };
-    const location = { href: 'http://localhost/games/polnoch/index.html', protocol: 'http:', origin: 'http://localhost' };
-    const storage = { getItem: () => null };
-    compile(stage, ['window', 'document', 'location', 'localStorage', 'addEventListener', 'URL'])(
-      window, document, location, storage, () => {}, URL
-    );
-    window.quizStage.connect(() => 'quiz');
-    assert.equal(removed, online);
-    if (online) assert.equal(audience.onclick, undefined);
-    else {
-      assert.equal(audience.hidden, false);
-      audience.onclick();
-      assert.equal(opened, 'http://localhost/games/polnoch/screen.html');
-    }
+test('desktop packs expose only the shared game entry point', () => {
+  for (const pack of ['demo', 'polnoch']) {
+    const page = read('games/' + pack + '/index.html');
+    assert.match(page, /id="join-toggle"/);
+    assert.match(page, /id="lobby-join"/);
+    assert.doesNotMatch(page, /id="audience-window"/);
+    assert.equal(fs.existsSync(path.join(root, 'games', pack, 'screen.html')), false);
   }
+  assert.doesNotMatch(read('core/stage.js'), /window\.open\(/);
 });
 
 test('text on photos has opaque surfaces and palette contrast meets 4.5:1', () => {
   const css = read('core/styles.css');
-  assert.match(css, /\.stage-clue\s*\{[^}]*background: var\(--dialog\)/);
-  assert.match(css, /\.stage-header, \.stage-lobby[^{}]*\{[^}]*background: var\(--dialog\)/);
+  assert.match(css, /dialog\s*\{[^}]*background:\s*var\(--dialog\)/);
+  assert.match(css, /\.wrap > header, \.round-title, \.scores, \.footer[^{}]*\{[^}]*background: var\(--dialog\)/);
   assert.match(css, /\.intro-title\s*\{[^}]*background: #[\da-f]{6};/i);
   assert.doesNotMatch(css, /(?:button:disabled|\.stage-score\.missed|\.stage \.tile\.used)\s*\{[^}]*opacity:/);
   const colors = source => Object.fromEntries([...source.matchAll(/--([\w-]+):\s*(#[\da-f]{6})(?![\da-f])/gi)].map(([, key, value]) => [key, value]));
@@ -206,23 +150,22 @@ test('text on photos has opaque surfaces and palette contrast meets 4.5:1', () =
     const palette = { ...colors(css), ...colors(read('games/' + pack + '/theme.css')) };
     for (const ink of ['ink', 'muted', 'gold', 'mint', 'red']) check(palette[ink], palette.dialog);
     check(palette.muted, palette.bg);
-    check(palette.ink, palette['stage-category'] ?? palette.raised);
-    check(palette['stage-tile-used-ink'] ?? palette.muted, palette['stage-tile-used-bg'] ?? palette.bg);
+    check(palette.ink, palette.raised);
+    check(palette.gold, palette.card);
   }
   const [, intro] = css.match(/\.intro-title\s*\{([^}]+)}/);
   check(intro.match(/color:\s*(#[\da-f]{6})/i)[1], intro.match(/background:\s*(#[\da-f]{6})/i)[1]);
 });
 
-test('answer rendering follows the saved host visibility preference', () => {
+test('the shared desktop only renders the answer after explicit reveal', () => {
   const source = read('core/app.js');
   const start = source.indexOf('  function answerMarkup(');
   const end = source.indexOf('  function collectStakes(', start);
   const markup = compileFunction(source.slice(start, end) + '\nreturn answerMarkup;', ['stage', 'media', 'escapeText']);
-  assert.equal(boot(null).appearance.showAnswersToHost, true);
-  const hidden = boot(JSON.stringify({ showAnswersToHost: false })).appearance;
-  assert.equal(hidden.showAnswerImages, true);
-  assert.equal(markup(hidden, {}, String)('Секрет'), '');
-  assert.match(markup(boot(null).appearance, {}, String)('Секрет'), /Секрет/);
+  const legacy = boot(JSON.stringify({ showAnswersToHost: true })).appearance;
+  assert.equal(legacy.showAnswersToHost, undefined);
+  assert.equal(markup(legacy, {}, String)('Секрет'), '');
+  assert.match(markup(legacy, {}, String)('Секрет', null, false, true), /Секрет/);
 });
 
 
@@ -242,4 +185,16 @@ test('live answering temporarily lowers the configured music volume and restores
   window.quizStage.setAnswering(true);
   window.quizStage.setAnswering(false);
   assert.deepEqual(volumes, [.6, .6 * .35, .6]);
+});
+
+
+test('image-only clue uses the shared desktop photo layout without a blank question', () => {
+  const source = read('core/app.js');
+  const start = source.indexOf('  function questionMarkup(');
+  const end = source.indexOf('  function answerMarkup(', start);
+  const markup = compileFunction(source.slice(start, end) + '\nreturn questionMarkup;', ['timerMarkup', 'escapeText']);
+  const html = markup(() => '', String)('', { src: 'media/example.jpg', alt: 'Кадр' }, false, 'image');
+  assert.match(html, /clue-image-first/);
+  assert.match(html, /src="media\/example.jpg"/);
+  assert.doesNotMatch(html, /class="question"/);
 });

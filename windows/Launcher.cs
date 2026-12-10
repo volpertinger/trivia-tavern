@@ -56,7 +56,6 @@ internal sealed class Launcher : Form
     private readonly TextBox phoneHostAddress = new TextBox();
     private readonly PictureBox hostQr = new PictureBox();
     private readonly Button hostButton = new Button();
-    private readonly Button screenButton = new Button();
     private readonly Button serverButton = new Button();
     private readonly ComboBox scenario = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 245 };
     private readonly NumericUpDown rounds = new NumericUpDown { Minimum = 1, Maximum = 5, Value = 5, Width = 48 };
@@ -70,7 +69,6 @@ internal sealed class Launcher : Form
     private readonly System.Windows.Forms.Timer startup = new System.Windows.Forms.Timer { Interval = 15000 };
     private Process server;
     private Uri hostUrl;
-    private Uri screenUrl;
 
     internal Launcher()
     {
@@ -115,12 +113,9 @@ internal sealed class Launcher : Form
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         ConfigureButton(serverButton, "Запустить игру", 145);
-        ConfigureButton(hostButton, "Панель ведущего", 150);
-        ConfigureButton(screenButton, "Экран игроков", 165);
+        ConfigureButton(hostButton, "Общий экран", 175);
         hostButton.Enabled = false;
-        screenButton.Enabled = false;
         hostButton.Click += delegate { OpenUrl(hostUrl); };
-        screenButton.Click += delegate { OpenUrl(screenUrl); };
         serverButton.Click += delegate
         {
             if (server == null) StartServer();
@@ -128,7 +123,6 @@ internal sealed class Launcher : Form
         };
         buttons.Controls.Add(serverButton);
         buttons.Controls.Add(hostButton);
-        buttons.Controls.Add(screenButton);
 
         panel.Controls.Add(heading);
         panel.Controls.Add(status);
@@ -353,30 +347,23 @@ internal sealed class Launcher : Form
         string[] data = line.Split('\t');
         Uri host;
         Uri join;
-        Uri screen;
         Uri phoneHost;
-        if (data.Length != 6 || data[0] != "TRIVIA_READY" ||
+        if (data.Length != 5 || data[0] != "TRIVIA_READY" ||
             !Uri.TryCreate(data[1], UriKind.Absolute, out host) ||
             host.Scheme != "http" || host.Host != "127.0.0.1" || host.AbsolutePath != "/host" ||
             !Uri.TryCreate(data[2], UriKind.Absolute, out join) || join.Scheme != "http" ||
-            !Uri.TryCreate(data[3], UriKind.Absolute, out screen) || screen.Scheme != "http" ||
-            !String.Equals(join.Host, screen.Host, StringComparison.OrdinalIgnoreCase) ||
-            !screen.AbsolutePath.EndsWith("/screen.html", StringComparison.Ordinal) ||
-            !screen.Query.Contains("room=1") ||
-            !Uri.TryCreate(data[4], UriKind.Absolute, out phoneHost) || phoneHost.Scheme != "http" ||
+            !Uri.TryCreate(data[3], UriKind.Absolute, out phoneHost) || phoneHost.Scheme != "http" ||
             !String.Equals(join.Host, phoneHost.Host, StringComparison.OrdinalIgnoreCase) || phoneHost.AbsolutePath != "/host-phone") return;
-        Bitmap qr = DrawQr(data[5]);
+        Bitmap qr = DrawQr(data[4]);
         if (qr == null) return;
         hostQr.Image = qr;
         phoneHostAddress.Text = phoneHost.AbsoluteUri;
         startup.Stop();
         hostUrl = host;
-        screenUrl = screen;
         address.Text = join.AbsoluteUri;
-        status.Text = "Сервер готов. Откройте панель ведущего или экран игроков.";
+        status.Text = "Сервер готов. Откройте общий экран игры.";
         phoneHostAddress.SelectionStart = 0;
         hostButton.Enabled = true;
-        screenButton.Enabled = true;
     }
 
     private void OpenUrl(Uri url)
@@ -399,7 +386,6 @@ internal sealed class Launcher : Form
         var oldQr = hostQr.Image;
         hostQr.Image = null;
         if (oldQr != null) oldQr.Dispose();
-        screenUrl = null;
         if (process != null)
         {
             try
@@ -416,7 +402,6 @@ internal sealed class Launcher : Form
         if (message == null) return;
         address.Clear();
         hostButton.Enabled = false;
-        screenButton.Enabled = false;
         adapter.Enabled = true;
         setup.Enabled = true;
         serverButton.Text = "Запустить игру";

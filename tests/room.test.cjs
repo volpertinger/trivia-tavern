@@ -36,7 +36,7 @@ async function launch(t, pack, interfaces, directory = root, setup) {
       once(lines, 'line'),
       closed.then(([code]) => { throw new Error('Server exited before startup: ' + code); }),
     ]);
-    const [status, host, player, screen, phone, qr] = line.split('\t');
+    const [status, host, player, phone, qr] = line.split('\t');
     assert.equal(status, 'TRIVIA_READY');
 
     const request = (route, options) => fetch(new URL(route, host), {
@@ -108,7 +108,7 @@ test('two players play a QR room using the demo pack', { timeout: 20_000 }, asyn
   assert.match(await (await request('/games/demo/content.js', { headers: hostHeaders })).text(), /Эверест/);
   assert.equal((await request('/games/demo/content.js')).status, 404);
   assert.equal((await request('/games/polnoch/assets/8.jpg')).status, 404);
-  assert.match(await (await request('/games/demo/screen.html?room=1')).text(), /Разминка/);
+  assert.equal((await request('/games/demo/screen.html?room=1')).status, 404);
 
   const lobby = await snapshot();
   assert.equal(lobby.joinUrl, player);
@@ -806,11 +806,11 @@ test('real browser room completes a regular question and a written final with pl
   await host.click('#configure-settings');
   await host.fill('[name="questionSeconds"]', 1);
   await host.fill('[name="answerSeconds"]', 1);
-  await host.click('[name="hideHostAnswer"]');
   await host.click('#save-settings');
   await host.wait('!document.querySelector("#dialog").open', 'saved settings');
   assert.equal((await room.snapshot()).settings.answerSeconds, 1);
-  const stage = await newPage(new URL('/games/demo/screen.html?room=1', room.player).href);
+  const notes = await newPage(room.phone, true);
+  await host.wait('Boolean(document.querySelector("#join-qr canvas, #join-qr img"))', 'shared lobby QR');
   const anna = await newPage(room.player, true);
   const boris = await newPage(room.player, true);
   await joinFromPhone(anna, 'Anna', 'owl');
@@ -819,14 +819,20 @@ test('real browser room completes a regular question and a written final with pl
   await host.wait(host.ready('#game .tile'), 'first board');
   assert.equal(await host.evaluate('Boolean(document.querySelector("#final"))'), false);
   await host.contains('#progress', 'Раунд 1 из 1');
-  await stage.wait('document.querySelectorAll(".stage-score").length === 2', 'audience profiles');
-  assert.equal(await stage.evaluate('document.querySelector(".stage-avatar").getAttribute("src")'), '/core/assets/avatars/owl.svg');
+  await host.wait('document.querySelectorAll("#scores .player").length === 2', 'shared screen profiles');
+  assert.equal(await host.evaluate('document.querySelector(".score-avatar").getAttribute("src")'), '/core/assets/avatars/owl.svg');
+  await host.click('#join-toggle');
+  await host.wait('Boolean(document.querySelector("#join-qr canvas, #join-qr img"))', 'reconnect QR');
+  await host.click('#close');
 
   await host.click('#game .tile');
   await host.wait(host.ready('#no-answer'), 'question timer expired without closing');
   assert.equal(await host.evaluate('Boolean(document.querySelector(".host-answer"))'), false);
+  assert.equal(await host.evaluate('document.body.textContent.includes("В Евразии.")'), false);
+  await notes.wait('document.body.textContent.includes("В Евразии.")', 'private phone answer');
   await anna.click('#buzz');
   await host.contains('#who-answers', 'Anna');
+  assert.equal(await host.evaluate('document.querySelector("#scores .player.answering input").value'), 'Anna');
   assert.equal(await boris.evaluate(boris.ready('#buzz')), false);
   assert.equal((await room.snapshot()).display.scene.answer, undefined);
   await host.contains('#clock', '0:00');
@@ -837,7 +843,8 @@ test('real browser room completes a regular question and a written final with pl
   await host.contains('#who-answers', 'Boris');
   await host.click('#correct');
   await host.wait(host.ready('#commit'), 'correct answer accepted');
-  await stage.contains('.stage-award', '+100');
+  await host.contains('.stage-award', '+100');
+  await host.contains('#revealed-clue', 'В Евразии.');
   await boris.contains('#revealed-answer', 'Евразии');
   assert.deepEqual(await scores(host), [0, 0]);
   await host.click('#commit');
@@ -857,6 +864,8 @@ test('real browser room completes a regular question and a written final with pl
   await boris.contains('#status', 'Ставка принята · 100');
   assert.equal(await boris.evaluate(boris.ready('#bid-form button')), false);
   await host.click('#open-bid-question');
+  await notes.wait('document.body.textContent.includes("К головоногим.")', 'private final answer');
+  assert.equal(await host.evaluate('document.body.textContent.includes("К головоногим.")'), false);
   await anna.click('#final-pass');
   await anna.contains('#status', 'Пас принят');
   assert.equal(await host.evaluate(host.ready('#reveal')), false);
@@ -866,13 +875,14 @@ test('real browser room completes a regular question and a written final with pl
   assert.doesNotMatch(JSON.stringify(await room.snapshot()), /My submitted answer/);
   await host.click('#reveal');
   await host.contains('#final-review', 'My submitted answer');
-  await stage.contains('.stage-answer', 'К головоногим.');
+  await host.contains('#final-review .host-answer', 'К головоногим.');
+  await boris.contains('#revealed-answer', 'К головоногим.');
   assert.equal(await host.evaluate('document.querySelector("[name=final-0]").disabled'), true);
   await host.click('[name="final-1"]');
   await host.click('#commit');
-  await stage.contains('.stage-results li:first-child', 'Boris');
+  await host.contains('.stage-results li:first-child', 'Boris');
   assert.deepEqual(await scores(host), [0, 200]);
-  assert.match(await stage.evaluate('document.querySelector(".stage-results li:first-child").textContent'), /200/);
+  assert.match(await host.evaluate('document.querySelector(".stage-results li:first-child").textContent'), /200/);
 });
 
 

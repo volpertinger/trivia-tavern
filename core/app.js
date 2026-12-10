@@ -1,6 +1,6 @@
 'use strict';
 
-if (!window.quizStage?.isScreen) {
+{
   const { id: packId, revision, title: packTitle, titleHighlight, quiz, finalClue, media = {}, scoring = {} } = gameContent;
   const key = `party-games:${packId}:v${revision}:${window.quizRoom ? 'room' : 'individual'}`;
   const stakeDefaults = { maxStake: null, deductOnMiss: true };
@@ -116,12 +116,6 @@ if (!window.quizStage?.isScreen) {
   let scene;
   let hostAnswer;
   let profiles = [];
-  const answerPreference = '<label><input type="checkbox" name="hideHostAnswer"> Скрывать верный ответ на экране ведущего</label>';
-
-  function saveAnswerPreference(checkbox) {
-    stage?.setHostAnswerVisibility(!checkbox.checked);
-  }
-
   function revealAnswer(answer = hostAnswer) {
     scene.answerRevealed = true;
     scene.answer = answer;
@@ -264,8 +258,7 @@ if (!window.quizStage?.isScreen) {
     open(heading('Настройки игры') + '<p>Значения действуют для этой игры. При следующем запуске загрузятся настройки из settings.json.</p>' +
       '<form id="game-settings" class="stake">' + fields.map(([key, label, min, max]) =>
         '<label>' + label + '<input name="' + key + '" type="number" required min="' + min + '" max="' + max + '" value="' + Number(settings[key]) + '"></label>'
-      ).join('') + answerPreference + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить</button></div><p id="settings-error" role="alert"></p></form>');
-    el('game-settings').elements.hideHostAnswer.checked = stage?.showAnswersToHost === false;
+      ).join('') + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить</button></div><p id="settings-error" role="alert"></p></form>');
     el('cancel-settings').onclick = close;
     el('game-settings').onsubmit = async event => {
       event.preventDefault();
@@ -277,7 +270,6 @@ if (!window.quizStage?.isScreen) {
       }
       el('save-settings').disabled = true;
       if (await room.command('settings', { settings: next })) {
-        saveAnswerPreference(event.target.elements.hideHostAnswer);
         close();
       }
       else {
@@ -292,15 +284,12 @@ if (!window.quizStage?.isScreen) {
       '<option value="' + escapeText(set.id) + '">' + escapeText(set.name) + '</option>').join('');
     open(heading('Настройка игры') +
       '<p>Выберите сценарий и число раундов. Финал добавляется всегда.</p>' +
-      (room ? '' : answerPreference) +
       '<label>Набор вопросов <select id="question-set">' + options + '</select></label>' +
       '<label>Число раундов <select id="round-count">' + [1,2,3,4,5].map(n => '<option value="' + n + '">' + n + '</option>').join('') + '</select></label>' +
       '<label><input id="prefer-unasked" type="checkbox"> Сначала вопросы и темы, которые ещё не задавались</label>' +
       '<label>Фон всех раундов <select id="round-background"><option value="">Фон по умолчанию для каждого раунда</option>' +
       Object.entries(window.TriviaQuestionBank.DEFAULT_BACKGROUNDS).map(([id,label]) => '<option value="' + id + '">' + escapeText(label) + '</option>').join('') +
       '</select></label><div class="row"><button id="apply-setup" class="primary">Начать игру</button></div>');
-    const answerCheckbox = body.querySelector('[name="hideHostAnswer"]');
-    if (answerCheckbox) answerCheckbox.checked = stage?.showAnswersToHost === false;
     el('question-set').value = questionSetup?.setId || 'polnoch-complete';
     el('round-count').value = String(questionSetup?.roundCount || 5);
     el('prefer-unasked').checked = Boolean(questionSetup?.preferUnasked);
@@ -311,7 +300,6 @@ if (!window.quizStage?.isScreen) {
       const prefer = el('prefer-unasked').checked;
       const backgroundOverride = el('round-background').value || null;
       applyQuestionSetup(setId, count, prefer, backgroundOverride);
-      if (answerCheckbox) saveAnswerPreference(answerCheckbox);
       close();
       render();
     };
@@ -348,7 +336,12 @@ if (!window.quizStage?.isScreen) {
     body.querySelector('h2')?.focus();
   }
 
+  function clearAnsweringScores() {
+    el('scores').querySelectorAll('.player').forEach(row => row.classList.remove('answering', 'missed'));
+  }
+
   function close() {
+    clearAnsweringScores();
     stage?.setAnswering?.(false);
     clearRoomQuestion();
     stopTimer();
@@ -359,6 +352,8 @@ if (!window.quizStage?.isScreen) {
   }
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
+    clearAnsweringScores();
+    stage?.setAnswering?.(false);
     clearRoomQuestion();
     stopTimer();
     scene = undefined;
@@ -520,7 +515,7 @@ if (!window.quizStage?.isScreen) {
     const deltas = state.names.map(() => 0);
     openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, false, card.presentation),
       '<div class="question-status"><p id="who-answers" aria-live="polite"></p>' + timerMarkup() + '</div>' +
-      answerMarkup(card.answer, image, true) +
+      '<div id="revealed-clue" hidden></div>' +
       '<div class="attempts"><div class="row" id="responders">' +
       eligible.map(index => '<button data-respond="' + index + '">' + player(index) + '</button>').join('') +
       '</div><div class="row" id="judgment" hidden><button id="correct" class="primary">Верно</button>' +
@@ -540,6 +535,10 @@ if (!window.quizStage?.isScreen) {
       publish();
     }
     function refresh() {
+      el('scores').querySelectorAll('.player').forEach((row, index) => {
+        row.classList.toggle('answering', index === selected);
+        row.classList.toggle('missed', attempted.has(index));
+      });
       for (const button of responders) {
         const index = Number(button.dataset.respond);
         button.disabled = selected !== null || attempted.has(index);
@@ -555,6 +554,11 @@ if (!window.quizStage?.isScreen) {
       stage?.setAnswering?.(false);
       if (Number.isInteger(winner)) scene.award = { player: winner, points: deltas[winner] };
       revealAnswer(card.answer);
+      const revealed = el('revealed-clue');
+      revealed.innerHTML = answerMarkup(card.answer, image, true, true) +
+        (Number.isInteger(winner) ? '<p class="stage-award">' + player(winner) + ' · +' + deltas[winner] + ' за вопрос</p>' : '');
+      revealed.hidden = false;
+      el('scores').querySelectorAll('.player.answering').forEach(row => row.classList.remove('answering'));
       finishAfterMiss.hidden = true;
       try { questionHistory.record(card.questionId || String(card.id), Number.isInteger(winner) ? 'correct' : 'unanswered'); } catch {}
       el('responders').hidden = true;
@@ -728,8 +732,8 @@ if (!window.quizStage?.isScreen) {
       (image ? '<img class="clue-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') + '</div>';
   }
 
-  function answerMarkup(answer, questionImage, compact = false) {
-    if (stage && !stage.showAnswersToHost) return '';
+  function answerMarkup(answer, questionImage, compact = false, revealed = false) {
+    if (!revealed) return '';
     const image = stage?.showAnswerImages && questionImage && media.answers?.[questionImage.src];
     return '<section class="host-answer' + (compact ? ' host-answer-compact' : '') + '"><h3>Правильный ответ</h3><div class="answer">' + escapeText(answer) + '</div>' +
       (image ? '<img class="host-answer-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') +
@@ -817,7 +821,7 @@ if (!window.quizStage?.isScreen) {
         return;
       }
       const image = card.image || media.quiz?.[card.id];
-      openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, true, card.presentation) + answerMarkup(card.answer, image) +
+      openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, true, card.presentation) + answerMarkup(card.answer, image, false, true) +
         '<p>Никто не сделал положительную ставку.</p>',
         '<button id="commit" class="primary">К игровому полю</button>');
       el('clock').hidden = true;
@@ -926,7 +930,7 @@ if (!window.quizStage?.isScreen) {
   function showFinalReview(answer, entries) {
     const panel = el('final-review');
     panel.hidden = false;
-    panel.innerHTML = answerMarkup(answer, media.final) +
+    panel.innerHTML = answerMarkup(answer, media.final, false, true) +
       '<fieldset class="final-judgments"><legend>Отметьте правильные ответы</legend>' +
       entries.map(({ answer: submitted, stake }, index) => {
         const pass = submitted === '';
@@ -954,10 +958,14 @@ if (!window.quizStage?.isScreen) {
   function showResults() {
     const scores = game().scores;
     const ranking = playerIndices().sort((a, b) => scores[b] - scores[a]);
-    const leaders = ranking.filter(index => scores[index] === scores[ranking[0]]).map(player);
-    const result = leaders.length === 1 ? 'Победа — ' + leaders[0] : 'Ничья — ' + leaders.join(', ');
-    open(heading(result) + '<div class="answer">' +
-      ranking.map(index => player(index) + ' · ' + scores[index]).join('<br>') + '</div><button id="close">Закрыть</button>');
+    let place = 0;
+    open('<section class="stage-results">' + heading('Итоги игры') + '<p class="result-winners">' +
+      escapeText(resultText(scores)) + '</p><ol aria-label="Итоговый рейтинг" tabindex="0">' +
+      ranking.map((index, rank) => {
+        if (!rank || scores[ranking[rank - 1]] !== scores[index]) place = rank + 1;
+        return '<li><span class="result-place">' + place + '-е</span><span class="result-name" title="' + player(index) + '">' +
+          player(index) + '</span><strong>' + scores[index] + '</strong></li>';
+      }).join('') + '</ol></section><button id="close">Закрыть</button>');
     present('Итоги', resultText(scores));
     el('close').onclick = close;
   }
@@ -1028,6 +1036,35 @@ if (!window.quizStage?.isScreen) {
     await showRoundIntro();
     render();
   };
+
+  function renderJoin(container, view) {
+    const addresses = view.joinAddresses ?? [];
+    if (!addresses.length) {
+      container.textContent = 'Подключите компьютер к локальной сети и запустите игру заново.';
+      return;
+    }
+    const selector = addresses.length > 1
+      ? '<label>Сетевой адаптер <select id="join-adapter">' + addresses.map(({ name, url }) =>
+        '<option value="' + escapeText(url) + '">' + escapeText(name + ' · ' + new URL(url).hostname) + '</option>').join('') +
+        '</select></label>' : '';
+    container.innerHTML = '<div class="host-join-card"><h3>Подключение игроков</h3>' +
+      '<p>Подключитесь к одной сети и отсканируйте QR-код.</p><p id="join-url" class="join-url"></p>' +
+      selector + '<div id="join-qr" aria-label="QR-код для входа"></div></div>';
+    const draw = url => {
+      container.querySelector('#join-url').textContent = url;
+      const qr = container.querySelector('#join-qr');
+      qr.replaceChildren();
+      new QRCode(qr, { text: url, width: 192, height: 192, correctLevel: QRCode.CorrectLevel.M });
+    };
+    const select = container.querySelector('#join-adapter');
+    const url = view.joinUrl || addresses[0].url;
+    if (select) {
+      select.value = url;
+      select.onchange = () => draw(select.value);
+    }
+    draw(url);
+  }
+
   stage?.connect();
   if (room) {
     el('players').hidden = true;
@@ -1037,6 +1074,14 @@ if (!window.quizStage?.isScreen) {
     let loaded = false;
     let starting = false;
     let canStart = false;
+    let connectionView;
+    const joinToggle = el('join-toggle');
+    joinToggle.onclick = () => {
+      if (!connectionView) return;
+      open(heading('Переподключение к игре') + '<div id="rejoin-card"></div><button id="close">Закрыть</button>');
+      el('close').onclick = close;
+      renderJoin(el('rejoin-card'), connectionView);
+    };
     start.onclick = async () => {
       starting = true;
       start.disabled = true;
@@ -1049,6 +1094,9 @@ if (!window.quizStage?.isScreen) {
       publish();
     };
     room.subscribe(view => {
+      connectionView = view;
+      joinToggle.hidden = !view.started || !view.joinAddresses?.length;
+      if (!view.started && !el('lobby-join').firstElementChild && view.joinAddresses?.length) renderJoin(el('lobby-join'), view);
       profiles = view.players;
       settings = view.settings;
       if (bankMode && view.launchSetup && questionSetup?.roomId !== view.roomId) {
@@ -1081,6 +1129,7 @@ if (!window.quizStage?.isScreen) {
       }
       room.command('clear');
       el('lobby').hidden = true;
+      el('lobby-join').replaceChildren();
       el('host-game').hidden = false;
       save();
       render();
@@ -1089,7 +1138,7 @@ if (!window.quizStage?.isScreen) {
     const introButton = document.createElement('button');
     introButton.textContent = 'Показать темы';
     introButton.setAttribute('aria-haspopup', 'dialog');
-    el('audience-window').after(introButton);
+    el('sound').before(introButton);
     introButton.onclick = async () => {
       await showRoundIntro();
       publish();

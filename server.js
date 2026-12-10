@@ -74,10 +74,10 @@ if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(packId)) {
 }
 
 const pack = '/games/' + packId + '/';
-const packFiles = ['index.html', 'content.js', 'theme.css', 'screen.html', 'player.html'];
+const packFiles = ['index.html', 'content.js', 'theme.css', 'player.html'];
 const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/qrcode.js',
   '/core/assets/music/funky-intro.mp3', '/core/assets/music/quiz-master.mp3', '/core/assets/music/gameshow-brazz.mp3',
-  pack + 'theme.css', pack + 'screen.html', pack + 'player.html']);
+  pack + 'theme.css', pack + 'player.html']);
 const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', '/core/turns.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);
 const imageTypes = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -471,12 +471,11 @@ async function start() {
 function announce() {
   const hostUrl = 'http://127.0.0.1:' + server.address().port + '/host?key=' + hostKey;
   const phoneHostUrl = new URL('/host-phone?key=' + phoneHostKey, joinUrl()).href;
-  const screenUrl = 'http://' + (joinInterfaces[0]?.ip ?? '127.0.0.1') + ':' + server.address().port + pack + 'screen.html?room=1';
   if (process.env.TRIVIA_LAUNCHER === '1') {
     // The Windows launcher owns this process through the stdin pipe.
     process.stdin.on('end', () => process.exit(0));
     process.stdin.resume();
-    console.log(['TRIVIA_READY', hostUrl, joinUrl(), screenUrl, phoneHostUrl, require('./core/launcher-qr.cjs')(phoneHostUrl)].join('\t'));
+    console.log(['TRIVIA_READY', hostUrl, joinUrl(), phoneHostUrl, require('./core/launcher-qr.cjs')(phoneHostUrl)].join('\t'));
   } else {
     console.log('Ведущий: ' + hostUrl);
     console.log('Ведущий с телефона: ' + phoneHostUrl);

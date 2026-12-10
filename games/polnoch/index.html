@@ -9,13 +9,12 @@
 </head>
 <body>
 <main class="wrap">
-  <header><span id="track-name" class="music-now-playing" role="status" hidden></span><h1 id="title"></h1><div class="row"><button id="audience-window" class="primary" hidden>Экран игроков</button><button id="sound" aria-pressed="false" hidden>Музыка: выкл.</button><button id="next-track" hidden>Следующий трек</button><button id="players">Игроки</button><button id="configure-settings" hidden>Настройки игры</button><button id="configure-game">Настроить игру</button><button id="fullscreen" hidden>На весь экран</button></div></header>
-  <p id="audience-note" role="status"></p>
+  <header><span id="track-name" class="music-now-playing" role="status" hidden></span><h1 id="title"></h1><div class="row"><button id="join-toggle" hidden>Показать QR-код</button><button id="sound" aria-pressed="false" hidden>Музыка: выкл.</button><button id="next-track" hidden>Следующий трек</button><button id="players">Игроки</button><button id="configure-settings" hidden>Настройки игры</button><button id="configure-game">Настроить игру</button><button id="fullscreen" hidden>На весь экран</button></div></header>
   <p id="room-note" role="status"></p>
   <section id="lobby" class="panel" hidden>
     <h2>Подключение игроков</h2>
     <p id="lobby-status">Подключаемся к серверу…</p>
-    <ul id="lobby-players"></ul>
+    <div class="host-lobby-content"><ul id="lobby-players"></ul><div id="lobby-join"></div></div>
     <button id="start-game" class="primary" disabled>Начать игру</button>
   </section>
   <div id="host-game">
@@ -31,6 +30,7 @@
 <script src="content.js"></script>
 <script src="../../core/music.js"></script>
 <script src="../../core/room.js"></script>
+<script src="../../core/qrcode.js"></script>
 <script src="../../core/stage.js"></script>
 <script src="../../core/turns.js"></script>
 <script src="../../core/app.js"></script>

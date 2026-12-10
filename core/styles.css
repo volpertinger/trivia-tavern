@@ -728,3 +728,33 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
   .stage-lobby, .stage-results { animation: room-appear .2s ease-out; }
   @keyframes room-appear { from { opacity: .6; } to { opacity: 1; } }
 }
+
+
+/* The shared desktop screen includes the host controls, lobby and final ranking. */
+.host-lobby-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 1fr); gap: 1rem; align-items: start; }
+.host-join-card { text-align: center; min-width: 0; }
+.host-join-card .join-url { overflow-wrap: anywhere; }
+.host-join-card #join-qr { width: fit-content; max-width: 100%; margin: .5rem auto; }
+.host-join-card #join-qr :is(img, canvas) { max-width: 100%; height: auto; }
+#dialog:has(.stage-results) { height: calc(100dvh - 1.5rem); max-height: 48rem; overflow: hidden; }
+.dialog-body:has(.stage-results) { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .5rem; }
+.dialog-body > .stage-results { align-self: center; }
+.dialog-body:has(.stage-results) > #close { margin: 0; }
+#revealed-clue { max-height: clamp(4rem, 20dvh, 9rem); overflow: auto; }
+#revealed-clue .stage-award { color: var(--mint); }
+@media (max-width: 760px) { .host-lobby-content { grid-template-columns: 1fr; } }
+
+
+@media (min-width: 761px) {
+  #dialog:has(.question-actions) {
+    width: min(950px, calc(min(100vw, 1300px) - 14rem - 2 * clamp(.6rem, 2vmin, 1.3rem) - .9rem));
+    margin-inline-start: max(clamp(.6rem, 2vmin, 1.3rem), calc((100vw - 1300px) / 2 + clamp(.6rem, 2vmin, 1.3rem)));
+    margin-inline-end: auto;
+  }
+  #dialog:has(.question-actions)::backdrop { background: transparent; }
+  body:has(#dialog[open] .question-actions) #game,
+  body:has(#dialog[open] .question-actions) #host-game > .footer { visibility: hidden; }
+}
+#scores .player.answering { background: var(--gold); color: var(--bg); border-radius: .45rem; }
+#scores .player.answering input, #scores .player.answering output { color: var(--bg); }
+#scores .player.missed { border: 1px dashed var(--line); }
