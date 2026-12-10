@@ -49,6 +49,65 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  mobile:
+    name: Mobile browser (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install test-only browser dependencies
+        working-directory: .github/mobile
+        run: npm install --no-audit --no-fund --no-package-lock
+      - name: Install browser
+        working-directory: .github/mobile
+        run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - name: Exercise mobile browser
+        working-directory: .github/mobile
+        env:
+          TRIVIA_MOBILE: ${{ matrix.browser }}
+        run: npm run mobile
+
+  android:
+    name: Android 15 Emulator (Chrome)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install test-only Android automation dependencies
+        working-directory: .github/mobile
+        run: npm install --no-audit --no-fund --no-package-lock
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run real Android Chrome tests in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TRIVIA_MOBILE: android
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: bash .github/mobile/android.sh
+
+
   windows:
     name: Windows ${{ matrix.arch }}
     needs: test
@@ -127,7 +186,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [windows, unix]
+    needs: [windows, unix, mobile, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
