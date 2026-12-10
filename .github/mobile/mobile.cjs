@@ -129,6 +129,18 @@ async function browser(t, net) {
     adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '0');
     adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+    // Android may freeze a backgrounded renderer, so query the OS instead
+    // of polling page JavaScript while the activity is suspended.
+    async function waitForChromeActivity(foreground) {
+      let activity = '';
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const dump = adb('shell', 'dumpsys', 'activity', 'activities');
+        activity = dump.split(/\r?\n/).find(line => /topResumedActivity[:=]|mResumedActivity[:=]/.test(line) && line.includes('ActivityRecord')) || '';
+        if (activity.includes('ActivityRecord') && activity.includes('com.android.chrome/') === foreground) return;
+        await delay(500);
+      }
+      assert.fail('Expected Chrome ' + (foreground ? 'foreground' : 'background') + '; resumed activity: ' + activity);
+    }
     return { context, page, native: true,
       async rotate(landscape) {
         adb('shell', 'wm', 'user-rotation', 'lock', landscape ? '1' : '0');
@@ -145,16 +157,19 @@ async function browser(t, net) {
       },
       async background() {
         adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
-        await page.waitForFunction(() => document.visibilityState === 'hidden', null, { polling: 250 });
+        await waitForChromeActivity(false);
+        console.log('Android: Chrome activity is in background');
       },
       async foreground() {
         adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', 'com.android.chrome/com.google.android.apps.chrome.Main');
-        await page.waitForFunction(() => document.visibilityState === 'visible');
+        await waitForChromeActivity(true);
+        console.log('Android: Chrome activity resumed');
       },
       async unlock() {
         adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
         adb('shell', 'wm', 'dismiss-keyguard');
-        await page.waitForFunction(() => document.visibilityState === 'visible');
+        await waitForChromeActivity(true);
+        console.log('Android: Chrome activity resumed after unlock');
       },
     };
   }
@@ -240,6 +255,7 @@ test('mobile player: touch, rotation, connection, auction, final and private ans
     await mobile.foreground();
     await waitText(page, '#game-info', 'После сворачивания');
     await mobile.lock();
+    console.log('Android: screen went to sleep');
     await game.host('publish', { view: { ...display, roundTitle: 'После блокировки', scene: question }, hostAnswer: 'PRIVATE-ANSWER' });
     await mobile.unlock();
     await waitText(page, '#game-info', 'После блокировки');
@@ -286,6 +302,7 @@ test('mobile player: touch, rotation, connection, auction, final and private ans
   if (mobile.native) {
     // Android IME must actually reduce the visual viewport.
     await page.waitForFunction(height => visualViewport.height < height - 60, height);
+    console.log('Android: native keyboard reduced visual viewport');
   } else {
     // Browser profiles have no OS keyboard: emulate its reduced space explicitly.
     await mobile.resizeForKeyboard(true);
