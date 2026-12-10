@@ -250,7 +250,7 @@ if (!window.quizStage?.isScreen) {
     grid.style.setProperty('--rows', Math.max(...board.map(column => column.cards.length)));
     el('game').querySelectorAll('[data-card]').forEach(button => button.onclick = () => openQuiz(Number(button.dataset.card)));
     if (el('final')) el('final').onclick = current.final ? showResults : openFinal;
-    el('progress').textContent = 'Раунд '+((current.roundIndex || 0)+1)+' из '+rounds.length+' · сыграно '+playedInRound+' из '+activeCards.length;
+    el('progress').textContent = 'Раунд '+((current.roundIndex || 0)+1)+' из '+(bankMode ? rounds.length : 1)+' · сыграно '+playedInRound+' из '+activeCards.length;
     publish();
   }
 
@@ -1056,7 +1056,7 @@ if (!window.quizStage?.isScreen) {
         applyQuestionSetup(setId, count, prefer, background, view.roomId);
         render();
       }
-      el('configure-settings').hidden = Boolean(view.started);
+      if (el('configure-settings')) el('configure-settings').hidden = Boolean(view.started);
       if (!view.started) {
         const ready = view.players.filter(player => player.ready).length;
         el('lobby-status').textContent = 'Готовы ' + ready + ' из ' + view.players.length + ' · игроков от ' + settings.minPlayers + ' до ' + settings.maxPlayers;

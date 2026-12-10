@@ -22,3 +22,5 @@ connection to play them. The opening bumper automatically advances to the topic
 track; when that presentation ends, the normal round score starts. The
 between-round cue returns to the active score when the cue finishes. Muting and
 the existing score playlist controls continue to apply.
+
+During an individual answer, playback is temporarily reduced to 35% of the host's chosen volume. Finishing the answer or closing the question restores that chosen volume; track selection and playback position remain in the existing playlist.

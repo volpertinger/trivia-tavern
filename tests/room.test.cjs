@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { cp, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
+const { existsSync } = require('node:fs');
+const { cp, mkdir, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
@@ -77,7 +78,7 @@ async function launch(t, pack, interfaces, directory = root, setup) {
       }
     }
 
-    return { request, post, snapshot, panel, hostHeaders, player, phone, qr };
+    return { request, post, snapshot, host, panel, hostHeaders, player, phone, qr };
   } finally {
     lines.close();
   }
@@ -612,4 +613,324 @@ test('only a completed set of final answers can close a final after the timer', 
   await post('host', { action: 'final-reveal', id });
   assert.deepEqual((await post('host', { action: 'final-review', id })).entries.map(entry => entry.answer),
     ['First answer', 'Late answer']);
+});
+
+
+
+test('simultaneous signals reserve one turn and duplicate stakes cannot overwrite each other', { timeout: 10_000 }, async t => {
+  const { request, post, snapshot } = await launch(t, 'demo');
+  const first = await post('join', { name: 'First' });
+  const second = await post('join', { name: 'Second' });
+  for (const { token } of [first, second]) await post('ready', { token, ready: true });
+  await post('host', { action: 'start' });
+  const eligible = [first.id, second.id];
+
+  async function race(route, bodies) {
+    return Promise.all(bodies.map(async body => {
+      const response = await request('/api/' + route, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      await response.text();
+      return response.status;
+    }));
+  }
+
+  const id = 'same-tick-buzz';
+  await post('host', { action: 'question', id, eligible });
+  const statuses = await race('buzz', [first, second].map(({ token }) => ({ id, token })));
+  assert.deepEqual([...statuses].sort(), [200, 409]);
+  const winner = statuses[0] === 200 ? first : second;
+  assert.equal((await snapshot()).question.active, winner.id);
+  await post('host', { action: 'judge', id, player: winner.id, correct: true });
+
+  const auction = 'same-tick-stake';
+  await post('host', { action: 'question', id: auction, eligible, auction: true, maxStakes: [1500, 1500] });
+  for (const stake of [-1, 0.5, 1501, '100']) {
+    await post('bid', { id: auction, token: first.token, stake }, 409);
+  }
+  const amounts = [100, 1500];
+  const bids = await race('bid', amounts.map(stake => ({ id: auction, token: first.token, stake })));
+  assert.deepEqual([...bids].sort(), [200, 409]);
+  assert.equal((await snapshot()).question.auction.stakes, null);
+  await post('host', { action: 'auction-close', id: auction });
+  assert.equal((await snapshot()).question.auction.stakes[first.id], amounts[bids.indexOf(200)]);
+});
+
+
+test('shared photo clues load through HTTP while bank data stays private', { timeout: 10_000 }, async t => {
+  const directory = await settingsFixture(t, '{}');
+  const images = path.join(directory, 'question-bank', 'media', 'questions');
+  await mkdir(images, { recursive: true });
+  const photo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><rect width="2" height="2" fill="blue"/></svg>';
+  await writeFile(path.join(images, 'test-photo.svg'), photo);
+  await writeFile(path.join(directory, 'question-bank', 'bank.json'), '{"answer":"private"}');
+  const { request } = await launch(t, 'demo', undefined, directory);
+  const response = await request('/question-bank/media/questions/test-photo.svg');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /image\/svg\+xml/);
+  assert.equal(await response.text(), photo);
+  assert.equal((await request('/question-bank/bank.json')).status, 404);
+  assert.equal((await request('/question-bank/media/questions/unknown.svg')).status, 404);
+});
+
+// Exercise the actual browser clients against server.js with independent player storage.
+const browser = process.env.TRIVIA_BROWSER || [
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+].find(existsSync);
+
+async function eventually(check, label, timeout = 15_000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const result = await check();
+    if (result) return result;
+    await delay(50);
+  }
+  assert.fail('Timed out waiting for ' + label);
+}
+
+async function debuggerConnection(url) {
+  const socket = new WebSocket(url);
+  await once(socket, 'open');
+  let id = 0;
+  const pending = new Map();
+  socket.addEventListener('message', event => {
+    const message = JSON.parse(event.data);
+    const request = pending.get(message.id);
+    if (!request) return;
+    pending.delete(message.id);
+    if (message.error) request.reject(new Error(message.error.message));
+    else request.resolve(message.result);
+  });
+  socket.addEventListener('close', () => {
+    for (const request of pending.values()) request.reject(new Error('Browser debugger disconnected'));
+    pending.clear();
+  });
+  return {
+    close: () => socket.close(),
+    call(method, params = {}) {
+      return new Promise((resolve, reject) => {
+        pending.set(++id, { resolve, reject });
+        socket.send(JSON.stringify({ id, method, params }));
+      });
+    },
+  };
+}
+
+async function openTestBrowser(t) {
+  assert.ok(browser, 'Set TRIVIA_BROWSER to the Chromium executable');
+  const profile = await mkdtemp(path.join(tmpdir(), 'trivia-room-browser-'));
+  const process = spawn(browser, [
+    '--headless', '--no-sandbox', '--disable-gpu', '--disable-background-networking',
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows', '--remote-debugging-port=0',
+    '--user-data-dir=' + profile, 'about:blank',
+  ], { stdio: 'ignore' });
+  const exited = once(process, 'close');
+  const connections = [];
+  t.after(async () => {
+    for (const connection of connections) connection.close();
+    process.kill();
+    await exited;
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
+  const port = await eventually(async () => {
+    try { return (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0].trim(); }
+    catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  }, 'Chromium debugger');
+  const origin = 'http://127.0.0.1:' + port;
+  const version = await (await fetch(origin + '/json/version')).json();
+  const control = await debuggerConnection(version.webSocketDebuggerUrl);
+  connections.push(control);
+
+  return async function newPage(url, mobile = false) {
+    const { browserContextId } = await control.call('Target.createBrowserContext');
+    const { targetId } = await control.call('Target.createTarget', { url: 'about:blank', browserContextId });
+    const target = await eventually(async () => {
+      const pages = await (await fetch(origin + '/json/list')).json();
+      return pages.find(page => page.id === targetId);
+    }, 'browser tab');
+    const page = await debuggerConnection(target.webSocketDebuggerUrl);
+    connections.push(page);
+    await page.call('Emulation.setDeviceMetricsOverride', {
+      width: mobile ? 360 : 1280, height: mobile ? 640 : 720, deviceScaleFactor: 1, mobile,
+    });
+    async function evaluate(expression) {
+      const result = await page.call('Runtime.evaluate', { expression, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+      return result.result.value;
+    }
+    const wait = (expression, label) => eventually(() => evaluate(expression), label);
+    const selector = value => 'document.querySelector(' + JSON.stringify(value) + ')';
+    const ready = value => 'Boolean(' + selector(value) + '?.getClientRects().length && !' + selector(value) + '.disabled)';
+    async function click(value) {
+      await wait(ready(value), value);
+      await evaluate(selector(value) + '.click()');
+    }
+    async function fill(value, text) {
+      await wait(ready(value), value);
+      await evaluate('(() => { const field = ' + selector(value) + '; field.value = ' + JSON.stringify(String(text)) +
+        '; field.dispatchEvent(new Event("input", { bubbles: true })); })()');
+    }
+    const contains = (value, text) => wait('Boolean(' + selector(value) + '?.textContent.includes(' + JSON.stringify(text) + '))', value + ' ' + text);
+    await page.call('Page.navigate', { url });
+    return { evaluate, wait, click, fill, contains, ready, async reload() {
+      await evaluate('window.testReloadMarker = true');
+      await page.call('Page.reload');
+      await wait('!window.testReloadMarker && document.readyState === "complete"', 'reloaded page');
+    }};
+  };
+}
+
+const browserRequired = { skip: !browser && !process.env.CI && 'Chromium is needed for the room browser test', timeout: 75_000 };
+
+async function joinFromPhone(page, name, avatarId) {
+  await page.fill('#nickname', name);
+  await page.click('input[name="avatar"][value="' + avatarId + '"] + img');
+  await page.click('#join button');
+  await page.contains('#identity', name);
+  await page.click('#ready');
+  await page.contains('#status', 'Вы готовы');
+}
+
+function scores(page) {
+  return page.evaluate('Array.from(document.querySelectorAll("#scores output"), item => Number(item.textContent))');
+}
+
+test('real browser room completes a regular question and a written final with player receipts', browserRequired, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  await host.click('#configure-settings');
+  await host.fill('[name="questionSeconds"]', 1);
+  await host.fill('[name="answerSeconds"]', 1);
+  await host.click('[name="hideHostAnswer"]');
+  await host.click('#save-settings');
+  await host.wait('!document.querySelector("#dialog").open', 'saved settings');
+  assert.equal((await room.snapshot()).settings.answerSeconds, 1);
+  const stage = await newPage(new URL('/games/demo/screen.html?room=1', room.player).href);
+  const anna = await newPage(room.player, true);
+  const boris = await newPage(room.player, true);
+  await joinFromPhone(anna, 'Anna', 'owl');
+  await joinFromPhone(boris, 'Boris', 'dragon');
+  await host.click('#start-game');
+  await host.wait(host.ready('#game .tile'), 'first board');
+  assert.equal(await host.evaluate('Boolean(document.querySelector("#final"))'), false);
+  await host.contains('#progress', 'Раунд 1 из 1');
+  await stage.wait('document.querySelectorAll(".stage-score").length === 2', 'audience profiles');
+  assert.equal(await stage.evaluate('document.querySelector(".stage-avatar").getAttribute("src")'), '/core/assets/avatars/owl.svg');
+
+  await host.click('#game .tile');
+  await host.wait(host.ready('#no-answer'), 'question timer expired without closing');
+  assert.equal(await host.evaluate('Boolean(document.querySelector(".host-answer"))'), false);
+  await anna.click('#buzz');
+  await host.contains('#who-answers', 'Anna');
+  assert.equal(await boris.evaluate(boris.ready('#buzz')), false);
+  assert.equal((await room.snapshot()).display.scene.answer, undefined);
+  await host.contains('#clock', '0:00');
+  await host.click('#incorrect');
+  await boris.wait(boris.ready('#buzz'), 'second player can answer');
+  assert.equal(await anna.evaluate(anna.ready('#buzz')), false);
+  await boris.click('#buzz');
+  await host.contains('#who-answers', 'Boris');
+  await host.click('#correct');
+  await host.wait(host.ready('#commit'), 'correct answer accepted');
+  await stage.contains('.stage-award', '+100');
+  await boris.contains('#revealed-answer', 'Евразии');
+  assert.deepEqual(await scores(host), [0, 0]);
+  await host.click('#commit');
+  await host.wait(host.ready('#final'), 'final unlocked');
+  assert.deepEqual(await scores(host), [0, 100]);
+  await host.contains('#turn', 'Boris');
+
+  await host.click('#final');
+  await anna.fill('#bid', 0);
+  await anna.click('#bid-form button');
+  await anna.contains('#status', 'Ставка принята · 0');
+  assert.equal(await host.evaluate(host.ready('#open-bid-question')), false);
+  await boris.fill('#bid', 100);
+  await boris.click('#bid-form button');
+  await boris.contains('#status', 'Ставка принята · 100');
+  await boris.reload();
+  await boris.contains('#status', 'Ставка принята · 100');
+  assert.equal(await boris.evaluate(boris.ready('#bid-form button')), false);
+  await host.click('#open-bid-question');
+  await anna.click('#final-pass');
+  await anna.contains('#status', 'Пас принят');
+  assert.equal(await host.evaluate(host.ready('#reveal')), false);
+  await boris.fill('#final-answer', 'My submitted answer');
+  await boris.click('#final-answer-form button.primary');
+  await boris.contains('#status', 'Ответ принят');
+  assert.doesNotMatch(JSON.stringify(await room.snapshot()), /My submitted answer/);
+  await host.click('#reveal');
+  await host.contains('#final-review', 'My submitted answer');
+  await stage.contains('.stage-answer', 'К головоногим.');
+  assert.equal(await host.evaluate('document.querySelector("[name=final-0]").disabled'), true);
+  await host.click('[name="final-1"]');
+  await host.click('#commit');
+  await stage.contains('.stage-results li:first-child', 'Boris');
+  assert.deepEqual(await scores(host), [0, 200]);
+  assert.match(await stage.evaluate('document.querySelector(".stage-results li:first-child").textContent'), /200/);
+});
+
+
+test('real browser auction commits mixed results and preserves played cards across rounds', browserRequired, async t => {
+  const setup = { setId: 'polnoch-complete', count: 2, prefer: false, background: null };
+  const room = await launch(t, 'polnoch', undefined, root, setup);
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  const anna = await newPage(room.player, true);
+  const boris = await newPage(room.player, true);
+  await joinFromPhone(anna, 'Anna', 'owl');
+  await joinFromPhone(boris, 'Boris', 'dragon');
+  await host.click('#start-game');
+  await host.wait('Boolean(document.querySelector("#game .tile")?.getClientRects().length && !document.querySelector("#dialog").open)', 'first board');
+  async function regular(card, player, name) {
+    await host.click('[data-card="' + card + '"]');
+    await player.click('#buzz');
+    await host.contains('#who-answers', name);
+    await host.click('#correct');
+    await host.click('#commit');
+  }
+  await regular(0, anna, 'Anna');
+  await regular(1, boris, 'Boris');
+  assert.deepEqual(await scores(host), [100, 200]);
+  await host.click('[data-card="4"]');
+  await anna.fill('#bid', 100);
+  await anna.click('#bid-form button');
+  await anna.contains('#status', 'Ставка принята · 100');
+  await boris.fill('#bid', 150);
+  await boris.click('#bid-form button');
+  await boris.contains('#status', 'Ставка принята · 150');
+  await host.click('#open-bid-question');
+  await host.contains('#who-answers', 'Boris');
+  assert.equal(await anna.evaluate(anna.ready('#buzz')), false);
+  await host.click('#incorrect');
+  await host.contains('#who-answers', 'Anna');
+  await host.click('#correct');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [200, 50]);
+  assert.equal(await host.evaluate('document.querySelector("[data-card=\\"4\\"]").disabled'), true);
+
+  await host.click('[data-card="2"]');
+  await boris.click('#buzz');
+  await host.contains('#who-answers', 'Boris');
+  await host.click('#incorrect');
+  await host.click('#finish-after-miss');
+  await anna.wait('!document.querySelector("#revealed-answer").hidden', 'answer after early finish');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [200, 50]);
+  await host.click('#undo');
+  assert.equal(await host.evaluate('document.querySelector("[data-card=\\"2\\"]").disabled'), false);
+  assert.deepEqual(await scores(host), [200, 50]);
+
+  await host.click('#next-round');
+  await host.wait('!document.querySelector("#dialog").open && Boolean(document.querySelector("[data-card=\\"25\\"]"))', 'second round');
+  assert.equal(await host.evaluate('Boolean(document.querySelector("#final"))'), false);
+  await host.click('#prev-round');
+  await host.wait('!document.querySelector("#dialog").open && Boolean(document.querySelector("[data-card=\\"4\\"]"))', 'first round again');
+  assert.equal(await host.evaluate('document.querySelector("[data-card=\\"4\\"]").disabled'), true);
+  assert.deepEqual(await scores(host), [200, 50]);
 });
