@@ -3,46 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trivia Tavern · ответы ведущего</title>
+<title>Trivia Tavern · Ответы ведущего</title>
 <link rel="stylesheet" href="/core/styles.css">
+<link rel="stylesheet" href="/games/polnoch/theme.css">
 </head>
-<body>
+<body class="controller private-host">
 <main class="controller-main">
-  <h1>Ответы ведущего</h1>
-  <section class="panel" aria-live="polite">
+  <header><h1>Ответы <span>ведущего</span></h1></header>
+  <p id="connection" role="status">Подключаемся…</p>
+  <section class="panel private-clue" tabindex="0" aria-label="Текущий вопрос и ответ">
+    <p id="clue-label" class="tag"></p>
+    <div id="private-solution" hidden>
+      <h2>Правильный ответ</h2>
+      <p id="answer" class="answer"></p>
+    </div>
     <p id="question">Ожидаем вопрос</p>
-    <p id="answer" class="answer" hidden></p>
+    <p id="private-notice"></p>
   </section>
+  <p id="error">Только для ведущего · не показывайте игрокам</p>
 </main>
 <script>
 'use strict';
-
-const question = document.getElementById('question');
-const answer = document.getElementById('answer');
-
+const el = id => document.getElementById(id);
+function set(id, value) {
+  const node = el(id);
+  if (node.textContent !== value) node.textContent = value;
+}
 async function updateAnswer() {
   let prompt = 'Ожидаем вопрос';
   let solution = null;
+  let label = '';
+  let notice = '';
+  let connection = 'На связи';
   try {
-    const response = await fetch('/api/host-answer', { signal: AbortSignal.timeout(3000) });
+    const response = await fetch('/api/host-answer?details=1', { signal: AbortSignal.timeout(3000), cache: 'no-store' });
     if (response.status === 403) {
-      question.textContent = 'Откройте ссылку ведущего из окна запуска ещё раз.';
-      answer.hidden = true;
-      return;
+      connection = 'Нет доступа';
+      prompt = 'Откройте ссылку ведущего из окна запуска.';
+    } else {
+      if (!response.ok) throw new Error();
+      const current = await response.json();
+      prompt = current.question ?? prompt;
+      solution = current.answer;
+      label = current.label ?? '';
+      notice = current.notice ?? '';
     }
-    if (!response.ok) throw new Error();
-    const current = await response.json();
-    prompt = current.question ?? prompt;
-    solution = current.answer;
   } catch {
-    prompt = 'Восстанавливаем связь с игрой…';
+    connection = 'Связь потеряна · переподключаемся…';
+    prompt = 'Восстанавливаем связь с игрой';
   }
-  if (question.textContent !== prompt) question.textContent = prompt;
-  if (answer.textContent !== (solution ?? '')) answer.textContent = solution ?? '';
-  answer.hidden = solution === null;
+  set('connection', connection);
+  set('clue-label', label);
+  set('private-notice', notice);
+  set('question', prompt);
+  set('answer', solution ?? '');
+  el('private-solution').hidden = solution === null;
   setTimeout(updateAnswer, 700);
 }
-
 updateAnswer();
 </script>
 </body>

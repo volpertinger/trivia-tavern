@@ -758,3 +758,55 @@ body:is(.audience, .controller), body:has(#host-game) { min-height: 100dvh; }
 #scores .player.answering { background: var(--gold); color: var(--bg); border-radius: .45rem; }
 #scores .player.answering input, #scores .player.answering output { color: var(--bg); }
 #scores .player.missed { border: 1px dashed var(--line); }
+
+
+/* Stable, TV-readable question controls and private host handset. */
+.question-actions:has(.question-navigation) {
+  display: grid;
+  grid-template-rows: 3.3rem minmax(4.3rem, 6rem) 2.9rem;
+  gap: .3rem;
+}
+.question-actions:has(.question-navigation) > .question-status { grid-row: 1; }
+.question-actions:has(.question-navigation) > :is(.attempts, #revealed-clue) { grid-row: 2; grid-column: 1; min-height: 0; max-height: 100%; overflow: auto; }
+.question-actions:has(.question-navigation) > .question-navigation { grid-row: 3; grid-column: 1; margin: 0; }
+.question-actions:has(.question-navigation):has(#revealed-clue:not([hidden])) > .attempts { visibility: hidden; }
+.question-status { grid-template-columns: minmax(0, 1fr) 6rem; min-height: 3.3rem; }
+.question-status #who-answers { font-size: clamp(1rem, 3vmin, 1.45rem); line-height: 1.15; }
+.question-status #clock { font-size: clamp(1.5rem, 4.8vmin, 2.4rem); }
+.host-answer-compact h3 { font-size: .9rem; }
+.host-answer-compact .answer { font-size: clamp(1.15rem, 3.5vmin, 1.8rem); line-height: 1.15; }
+#revealed-clue .stage-award { font-size: clamp(.9rem, 2.6vmin, 1.25rem); }
+.question-navigation button { min-width: 0; line-height: 1.1; }
+.question-navigation #no-answer { grid-column: 1; }
+.question-actions > .row:not(.question-navigation):not(.final-controls) { display: grid; grid-template-columns: minmax(0, 10rem) 1fr minmax(0, 10rem); gap: .4rem; }
+.question-actions > .row:not(.question-navigation):not(.final-controls) > button { height: 3.25rem; }
+.question-actions > .row:not(.question-navigation):not(.final-controls) > .primary { grid-column: 3; grid-row: 1; }
+.question-actions > .row:not(.question-navigation):not(.final-controls) > #close { grid-column: 1; grid-row: 1; }
+.question-actions > #commit { display: block; margin-left: auto; min-width: 10rem; height: 3.25rem; }
+.final-controls { grid-template-columns: minmax(0, 10rem) 1fr minmax(0, 10rem); }
+.final-controls :is(#reveal, #commit) { grid-area: 1 / 3; }
+.final-controls #cancel-final { grid-area: 1 / 1; }
+@media (min-width: 761px) {
+  body:has(#dialog[open] .question-actions) .wrap > header { visibility: hidden; }
+}
+@media (max-height: 600px) {
+  .question-actions:has(.question-navigation) { grid-template-rows: 3rem 4.5rem 2.9rem; }
+}
+.private-host .private-clue { display: block; overflow: auto; overflow-wrap: anywhere; }
+.private-host .private-clue > * + * { margin-top: 1rem; }
+.private-host #private-solution h2 { font-size: 1rem; color: var(--mint); }
+.private-host #answer { margin-top: .3rem; font-size: clamp(1.4rem, 6vmin, 2.1rem); font-weight: 750; }
+.private-host #question { font-size: 1.05rem; }
+.private-host #private-notice { color: var(--gold); }
+.private-host #connection { color: var(--mint); }
+.private-host #error { color: var(--muted); }
+
+/* Offline responders need a full row even in a compact window. */
+body:has(#players:not([hidden])) .question-actions:has(.question-navigation) {
+  grid-template-rows: 3.3rem 7rem 2.9rem;
+}
+.question-actions .attempts:has(#responders:not([hidden])) {
+  grid-template-rows: minmax(2.8rem, 1fr) 2.75rem;
+  gap: .25rem;
+}
+.question-actions .attempts #responders { min-height: 2.8rem; }

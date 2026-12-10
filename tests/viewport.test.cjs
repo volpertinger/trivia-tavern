@@ -140,6 +140,7 @@ async function checkViewport(mode, url, width, height) {
         clue.classList.replace('clue-image-first', 'with-photo');
       }
       const back = position('#leave-question');
+      const statusBefore = position('.question-status');
       const responder = position('#responders button:first-child');
       get('.question').textContent = lengthy;
       get('#who-answers').textContent = lengthy;
@@ -151,6 +152,7 @@ async function checkViewport(mode, url, width, height) {
         check(position('#leave-question') === back, 'judgment controls moved Back');
         get('#correct').click();
         visible('#revealed-clue');
+        check(position('.question-status') === statusBefore, 'revealing an answer moved the status row');
         check(get('#revealed-clue').textContent.includes('+100'), 'revealed award is missing');
         get('#commit').click();
         get('#final').click();

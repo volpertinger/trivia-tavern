@@ -509,6 +509,11 @@ test('launcher setup reaches the panel and phone access reveals only the current
   assert.equal((await request('/api/host', { method: 'POST', headers })).status, 403);
   await post('host', { action: 'publish', view: { scene: { question: 'Какой ответ?' } }, hostAnswer: 'Секрет' });
   assert.deepEqual(await (await request('/api/host-answer', { headers })).json(), { question: 'Какой ответ?', answer: 'Секрет' });
+  assert.equal((await request('/api/host-answer?details=1')).status, 403);
+  await post('host', { action: 'publish', view: { scene: { question: 'Какой ответ?', label: 'Тема · 100', notice: 'Отвечает игрок' } }, hostAnswer: 'Секрет' });
+  const detailed = await request('/api/host-answer?details=1', { headers });
+  assert.equal(detailed.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await detailed.json(), { question: 'Какой ответ?', answer: 'Секрет', label: 'Тема · 100', notice: 'Отвечает игрок' });
   assert.doesNotMatch(JSON.stringify(await snapshot()), /Секрет/);
   await post('host', { action: 'publish', view: {} });
   assert.deepEqual(await (await request('/api/host-answer', { headers })).json(), { question: null, answer: null });

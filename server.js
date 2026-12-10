@@ -385,7 +385,12 @@ const server = http.createServer(async (req, res) => {
       if (!cookies.includes('triviaPhoneHost=' + phoneHostKey)) return json(res, 403, {});
       if (route === '/api/host-answer') {
         res.setHeader('Cache-Control', 'no-store');
-        return json(res, 200, { question: hostAnswer === null ? null : display.scene.question, answer: hostAnswer });
+        const current = { question: hostAnswer === null ? null : display.scene.question, answer: hostAnswer };
+        if (url.searchParams.get('details') === '1') {
+          current.label = hostAnswer === null ? null : display.scene.label ?? null;
+          current.notice = hostAnswer === null ? null : display.scene.notice ?? null;
+        }
+        return json(res, 200, current);
       }
       const page = await fs.readFile(diskPath('/core/host-phone.html'));
       res.writeHead(200, { 'Content-Type': types['.html'], 'Cache-Control': 'no-store' });
