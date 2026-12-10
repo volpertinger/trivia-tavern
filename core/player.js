@@ -9,6 +9,7 @@
   let busy = false;
   let offset = 0;
   let lastQuestionId;
+  let lastAnsweringId;
   const storageKey = 'polnoch-player';
   const receiptKey = storageKey + ':receipt';
   const readingKey = storageKey + ':read-question';
@@ -100,7 +101,7 @@
     el('controls').hidden = !player;
     el('connection').textContent = !connected ? 'Связь потеряна. Переподключаемся…' :
       !player && view.started ? 'Игра уже началась. Укажите имя, которое вводили при входе.' :
-        !player && full ? 'Все места заняты. Чтобы вернуться, укажите своё имя.' : '';
+        !player && full ? 'Все места заняты. Чтобы вернуться, укажите своё имя.' : player ? 'На связи' : '';
     if (!player) {
       const nickname = el('nickname').value.trim().replace(/\s+/g, ' ').toLowerCase();
       const saved = view.players.find(profile => profile.name.toLowerCase() === nickname);
@@ -112,6 +113,11 @@
     el('identity').textContent = player.name;
     const display = view.display;
     const scene = display?.scene;
+    const scores = display?.scores || [];
+    const score = scores[player.id]?.[1] ?? 0;
+    el('personal-score').textContent = score + ' очков';
+    el('personal-rank').textContent = view.started && scores.length
+      ? (1 + scores.filter(([, value]) => value > score).length) + '-е место' : '';
     const heading = [display?.roundTitle, scene?.label]
       .filter(Boolean).join(' — ');
     const gameInfo = el('game-info');
@@ -155,20 +161,22 @@
       bidInput.value = '0';
       finalInput.value = '';
     }
-    bidForm.hidden = !bidding || !eligible || Boolean(auction.submitted[player.id]);
+    const bidAccepted = bidding && eligible && (Boolean(auction.submitted[player.id]) || confirmation.bid !== undefined);
+    bidForm.hidden = !bidding || !eligible || bidAccepted;
     const finalOpen = final && eligible && !bidding && !question.closed && scene?.questionId === question.id;
-    finalForm.hidden = !finalOpen || final.submitted[player.id];
-    for (const field of finalForm.elements) field.disabled = !finalOpen || !connected || busy;
+    const finalAccepted = final && (Boolean(final.submitted[player.id]) || confirmation.passed !== undefined);
+    finalForm.hidden = !finalOpen || finalAccepted;
+    for (const field of finalForm.elements) field.disabled = !finalOpen || finalAccepted || !connected || busy;
     el('buzz').hidden = !question || Boolean(auction) || question.closed || Boolean(answer);
     if (bidding && eligible) {
-      const submitted = auction.submitted[identity.id];
+      const submitted = bidAccepted;
       const maxStake = auction.maxStakes[identity.id] ?? 0;
       bidInput.max = String(maxStake);
       const limit = el('bid-limit');
       const range = '0–' + maxStake;
       if (limit.textContent !== range) limit.textContent = range;
       bidInput.disabled = submitted || !connected || busy;
-      bidForm.querySelector('button').disabled = submitted || !connected || busy;
+      for (const button of bidForm.querySelectorAll('button')) button.disabled = submitted || !connected || busy;
     }
     const now = Date.now() + offset;
     const canBuzz = question && !auction && !bidding && !question.closed && question.active === null &&
@@ -177,12 +185,12 @@
     let status = 'Ждём вопрос';
     let clockText = '';
     if (bidding && eligible) {
-      status = auction.submitted[player.id]
+      status = bidAccepted
         ? 'Ставка принята' + (confirmation.bid === undefined ? '' : ' · ' + confirmation.bid)
         : 'Сделайте ставку';
     } else if (final) {
       if (question.closed) status = 'Ведущий проверяет ответы';
-      else if (final.submitted[player.id]) status = confirmation.passed ? 'Пас принят' : 'Ответ принят';
+      else if (finalAccepted) status = confirmation.passed ? 'Пас принят' : 'Ответ принят';
       else if (finalOpen) {
         const seconds = Math.max(0, Math.ceil((question.deadline - now) / 1000));
         status = seconds ? 'Введите ответ или выберите «Пас»' : 'Время вышло. Отправьте ответ или нажмите «Пас».';
@@ -219,6 +227,11 @@
     if (clock.textContent !== clockText) clock.textContent = clockText;
     if (display?.finished && display.result) status = display.result;
     else if (!question && scene?.question) status = scene.notice || 'Смотрите на общий экран';
+    const answeringId = connected && question?.active === player.id && !question.closed ? question.id : null;
+    if (answeringId && answeringId !== lastAnsweringId) {
+      try { navigator.vibrate?.(100); } catch {}
+    }
+    lastAnsweringId = answeringId;
     const statusElement = el('status');
     if (statusElement.textContent !== status) statusElement.textContent = status;
     statusElement.dataset.state = question?.active === player.id ? 'answering' :
@@ -272,6 +285,7 @@
   el('buzz').onclick = () => send('buzz', { id: view.question?.id });
   async function submitFinalAnswer(answer) {
     const id = view.question?.id;
+    if (currentReceipt(id).passed !== undefined || view.question?.final?.submitted[identity.id]) return;
     const result = await send('final-answer', { id, answer }, 'Ответ не принят. Проверьте состояние финала.');
     if (result) rememberReceipt(id, 'passed', !answer);
   }
@@ -281,10 +295,17 @@
     if (answer) submitFinalAnswer(answer);
   };
   el('final-pass').onclick = () => submitFinalAnswer('');
+  for (const button of document.querySelectorAll('[data-bid-percent]')) {
+    button.onclick = () => {
+      const bid = el('bid');
+      bid.value = String(Math.floor(Number(bid.max) * Number(button.dataset.bidPercent) / 100));
+    };
+  }
   el('bid-form').onsubmit = async event => {
     event.preventDefault();
     const stake = Number(el('bid').value);
-    if (!Number.isSafeInteger(stake) || stake < 0) return;
+    if (!Number.isSafeInteger(stake) || stake < 0 || stake > Number(el('bid').max) ||
+      currentReceipt(view.question?.id).bid !== undefined || view.question?.auction?.submitted[identity.id]) return;
     const id = view.question?.id;
     const result = await send('bid', { id, stake }, 'Ставка не принята. Проверьте её значение.');
     if (result) rememberReceipt(id, 'bid', stake);

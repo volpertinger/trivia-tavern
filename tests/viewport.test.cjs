@@ -22,6 +22,7 @@ const inject = '<script>window.EventSource = class { constructor() { window.even
 const cases = [
   ['host', '/games/polnoch/index.html?room&launcher', 1024, 576],
   ['host', '/games/polnoch/index.html?room&launcher', 1280, 650],
+  ['private-host', '/core/host-phone.html', 320, 568],
   ['offline', '/games/demo/index.html', 1024, 576],
   ['ranking-10', '/games/demo/index.html', 360, 640],
   ['ranking-32', '/games/demo/index.html', 1024, 576],
@@ -69,7 +70,7 @@ async function checkViewport(mode, url, width, height) {
       const { x, y, width, height } = get(selector).getBoundingClientRect();
       return [x, y, width, height].join(',');
     };
-    const players = Array.from({ length: 10 }, (_, id) => ({
+    const players = Array.from({ length: mode === 'host' && width === 1280 ? 12 : 10 }, (_, id) => ({
       id, name: 'Длинное имя игрока номер ' + id, avatarId: 'gnome', color: '#225588', ready: true,
     }));
     const lengthy = 'Очень длинный текст, который переносится на отдельные строки. '.repeat(24);
@@ -90,7 +91,15 @@ async function checkViewport(mode, url, width, height) {
     win.addEventListener('error', event => check(false, event.message));
 
     if (mode === 'host' || mode === 'offline') {
-      if (mode === 'host') emit({});
+      if (mode === 'host') {
+        emit({ started: false });
+        check(doc.querySelectorAll('#lobby-players .readiness-card').length === players.length, 'lobby omits participants');
+        check(doc.querySelectorAll('#lobby-players .is-ready .profile-avatar').length === players.length, 'lobby misses ready avatars');
+        visible('#start-game');
+        noPageScroll();
+        emit({});
+        check(get('#scores .score-rank').textContent === '1', 'equal scores have different ranks');
+      }
       noPageScroll();
       visible('#scores .player:last-child', '#scores');
       visible('#game .tile:last-child');
@@ -170,6 +179,21 @@ async function checkViewport(mode, url, width, height) {
       }
       check(get('.question-content').scrollHeight > get('.question-content').clientHeight, 'long question cannot scroll');
       noPageScroll();
+    } else if (mode === 'private-host') {
+      await new Promise((resolve, reject) => {
+        if (!get('#private-solution').hidden) return resolve();
+        const observer = new MutationObserver(() => {
+          if (get('#private-solution').hidden) return;
+          observer.disconnect();
+          resolve();
+        });
+        observer.observe(get('#private-solution'), { attributes: true });
+        setTimeout(() => { observer.disconnect(); reject(new Error('private answer did not arrive')); }, 3500);
+      });
+      check(get('#clue-label').textContent === 'Тема · 100', 'private phone omits category and points');
+      check(get('#answer').textContent === 'Только ведущему', 'private phone omits answer');
+      visible('#answer', '.private-clue');
+      noPageScroll();
     } else if (mode.startsWith('ranking-')) {
       get('#final').click();
       visible('.stage-results');
@@ -204,6 +228,7 @@ async function checkViewport(mode, url, width, height) {
       const promptScene = { ...scene, image: { src: '/games/demo/media/everest.jpg', alt: 'Snowy mountain peaks' } };
       emit({ question, display: { ...display, scene: promptScene } });
       const buzz = position('#buzz');
+      check(get('#personal-score').textContent === '0 очков' && get('#personal-rank').textContent === '10-е место', 'personal score or rank is incorrect');
       check(get('#player-prompt').hidden, 'mobile prompt is shown without opt-in');
       get('#read-question').click();
       check(!get('#player-prompt').hidden && get('#player-question').textContent === lengthy &&
@@ -240,6 +265,11 @@ async function checkViewport(mode, url, width, height) {
       };
       emit({ question: { ...question, auction } });
       visible('#bid-form button');
+      get('[data-bid-percent="25"]').click();
+      check(get('#bid').value === '375', 'quick stake is not 25% of the available amount');
+      get('[data-bid-percent="100"]').click();
+      check(get('#bid').value === '1500', 'maximum stake is incorrect');
+      get('[data-bid-percent="0"]').click();
       check(get('#bid-limit').textContent === '0–1500', 'stake limit is missing beside the input');
       get('#bid').value = '100';
       const stake = await submit('#bid-form button', 'bid', { question: { ...question, auction: { ...auction, submitted: [true] } } });
@@ -283,6 +313,8 @@ test('game screens fit their viewports and dynamic text keeps controls in place'
     try {
       if (path === '/') {
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(fixture);
+      } else if (path === '/api/host-answer') {
+        response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ question: 'Вопрос', answer: 'Только ведущему', label: 'Тема · 100', notice: 'Отвечает игрок' }));
       } else if (path === '/api/host') {
         response.writeHead(200).end('{}');
       } else if (/^\/(?:core|games\/(?:demo|polnoch)|question-bank\/media)\/[\w./-]+$/.test(path) && !path.includes('..')) {

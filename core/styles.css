@@ -810,3 +810,44 @@ body:has(#players:not([hidden])) .question-actions:has(.question-navigation) {
   gap: .25rem;
 }
 .question-actions .attempts #responders { min-height: 2.8rem; }
+
+
+/* Stage II: compact profiles, ranked scores, readiness cards and quick stakes. */
+#host-game .player { position: relative; gap: .22rem; padding: .25rem .35rem; }
+#host-game .player output { font-size: clamp(1.05rem, 2.7vmin, 1.5rem); }
+#host-game .player input { text-overflow: ellipsis; min-width: 0; }
+.score-rank { flex: 0 0 1.3rem; color: var(--muted); font-size: .76rem; text-align: center; font-variant-numeric: tabular-nums; }
+#scores .player.choosing:not(.answering) { box-shadow: inset 3px 0 var(--gold); }
+#scores .player.answering .score-rank { color: var(--bg); }
+.score-delta { position: absolute; right: .3rem; top: -.2rem; z-index: 1; border-radius: .3rem; padding: .1rem .3rem; background: var(--raised); color: var(--mint); font-size: .77rem; font-weight: 800; pointer-events: none; }
+.score-delta.negative { color: var(--red); }
+.personal-score { margin-inline-start: auto; flex-shrink: 0; text-align: right; display: grid; font-size: .82rem; color: var(--muted); }
+.personal-score strong { color: var(--gold); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.controller-main #identity { overflow-wrap: anywhere; min-width: 0; }
+.controller-main .player-profile { min-height: 2.5rem; }
+.controller-details #status { border: 1px solid var(--line); border-radius: .5rem; padding: .45rem; font-size: clamp(1.05rem, 4vmin, 1.35rem); background: var(--raised); line-height: 1.2; }
+.controller-details #status[data-state="answering"] { border-color: var(--gold); }
+.controller-details #status[data-state="accepted"] { border-color: var(--mint); }
+.controller-main #bid-form { grid-template-columns: auto minmax(3.5rem, 1fr) minmax(7rem, 8.25rem); }
+.bid-presets { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
+.controller-main .bid-presets button { min-height: 44px; padding: .15rem; font-size: .85rem; }
+.readiness-grid, #lobby-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .35rem; list-style: none; padding: 0; margin: .35rem 0; }
+.readiness-card { min-width: 0; display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: .4rem; row-gap: .1rem; align-items: center; border: 1px solid var(--line); border-radius: .45rem; padding: .3rem .4rem; background: var(--raised); }
+.readiness-card .profile-avatar { grid-row: 1 / 3; width: 1.9rem; }
+.readiness-name { grid-column: 2; font-size: .95rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.readiness-state { grid-column: 2; color: var(--muted); font-size: .78rem; }
+.readiness-card.is-ready .readiness-state { color: var(--mint); font-weight: 700; }
+.readiness-card.is-ready { border-color: color-mix(in srgb, var(--mint) 50%, var(--line)); }
+.readiness-progress { color: var(--gold); font-size: clamp(1rem, 3vmin, 1.4rem); font-weight: 800; }
+@media (max-height: 650px) and (min-width: 761px) {
+  .readiness-card { padding: .15rem .35rem; }
+  .readiness-grid, #lobby-players { gap: .2rem; }
+}
+
+/* Lobby's start action stays visible even for the smallest desktop viewport. */
+.wrap > #lobby { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: .4rem; padding: clamp(.65rem, 2.4vmin, 1.5rem); overflow: hidden; }
+#lobby .host-lobby-content { min-height: 0; overflow: auto; align-items: start; }
+#lobby #start-game { justify-self: start; min-height: 44px; }
+#lobby-players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#lobby .host-join-card #join-qr :is(img, canvas) { max-height: min(28dvh, 13rem); width: auto; }
+@media (max-width: 760px) { #lobby-players { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

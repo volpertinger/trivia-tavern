@@ -206,9 +206,25 @@
     render();
   }
 
+  let scoreDeltaTimer;
+  let latestDeltas = [];
+  function rankOf(scores, index) {
+    return 1 + scores.filter(score => score > scores[index]).length;
+  }
+
   function render() {
     const current = game();
-    el('scores').innerHTML = current.scores.map((score,index) => '<div class="player'+(index === current.chooser && !current.final ? ' choosing' : '')+'">' + avatarMarkup(profiles[index]) + '<input aria-label="Имя игрока '+(index+1)+'" maxlength="28" value="'+escapeText(state.names[index])+'"><output>'+score+'</output></div>').join('');
+    el('scores').innerHTML = current.scores.map((score, index) => {
+      const chooser = index === current.chooser && !current.final;
+      const rank = rankOf(current.scores, index);
+      const delta = latestDeltas[index] || 0;
+      const deltaText = delta > 0 ? '+' + delta : String(delta);
+      return '<div class="player' + (chooser ? ' choosing' : '') + '">' +
+        '<span class="score-rank" title="Место ' + rank + (chooser ? ' · выбирает тему' : '') + '">' + rank + '</span>' +
+        avatarMarkup(profiles[index]) + '<input aria-label="Имя игрока ' + (index + 1) + '" maxlength="28" title="' + player(index) +
+        (chooser ? ' · выбирает тему' : '') + '" value="' + escapeText(state.names[index]) + '"><output>' + score + '</output>' +
+        (delta ? '<span class="score-delta ' + (delta < 0 ? 'negative' : '') + '" aria-label="Изменение счёта">' + deltaText + '</span>' : '') + '</div>';
+    }).join('');
     el('scores').querySelectorAll('input').forEach((input,index) => input.oninput = () => { state.names[index] = input.value; save(); publish(); });
     if (room) el('scores').querySelectorAll('input').forEach(input => { input.readOnly = true; });
     el('undo').disabled = !current.history.length;
@@ -424,6 +440,12 @@
     const current = game();
     current.history.push({scores:[...current.scores],played:[...current.played],final:current.final,chooser:current.chooser ?? null});
     current.scores = current.scores.map((score,index) => score+deltas[index]);
+    latestDeltas = deltas;
+    clearTimeout(scoreDeltaTimer);
+    scoreDeltaTimer = setTimeout(() => {
+      latestDeltas = [];
+      el('scores').querySelectorAll('.score-delta').forEach(node => node.remove());
+    }, 3500);
     if (final) current.final = true;
     else current.played.push(id);
     if (winner !== undefined) current.chooser = winner;
@@ -740,6 +762,12 @@
       '</section>';
   }
 
+  function readinessMarkup(indices, submitted, readyLabel, waitingLabel) {
+    return indices.map(index => '<li class="readiness-card ' + (submitted[index] ? 'is-ready' : '') + '">' +
+      avatarMarkup(profiles[index]) + '<span class="readiness-name" title="' + player(index) + '">' + player(index) + '</span>' +
+      '<span class="readiness-state">' + (submitted[index] ? '✓ ' + readyLabel : '○ ' + waitingLabel) + '</span></li>').join('');
+  }
+
   function collectStakes(label, rules, onReady, isFinal = false) {
     const eligible = playerIndices();
     const maxStakes = game().scores.map(score => Math.min(Math.max(score, 0), rules.maxStake ?? Infinity));
@@ -766,7 +794,7 @@
     openQuestionDialog(heading(escapeText(label)) +
       '<p>Игроки вводят ставки на своих устройствах. ' +
       (isFinal ? 'Можно поставить 0 и ответить.' : 'Ставка 0 пропускает аукцион.') + '</p>' +
-      '<ul id="bid-readiness" aria-live="polite"></ul>',
+      '<p id="bid-progress" class="readiness-progress" role="status"></p><ul id="bid-readiness" class="readiness-grid"></ul>',
       '<div class="row"><button id="open-bid-question" class="primary" disabled>Открыть вопрос</button>' +
       '<button id="close">Назад</button></div>');
     present(label, 'Сделайте ставку на своём устройстве', null, 'Ожидаем ставки');
@@ -785,8 +813,10 @@
         return;
       }
       const { submitted } = shared.auction;
-      const markup = eligible.map(index => '<li>' + player(index) + ': ' +
-        (submitted[index] ? 'ставка готова' : 'ожидаем ставку') + '</li>').join('');
+      const count = eligible.filter(index => submitted[index]).length;
+      const progress = 'Ставки: ' + count + ' из ' + eligible.length;
+      if (el('bid-progress').textContent !== progress) el('bid-progress').textContent = progress;
+      const markup = readinessMarkup(eligible, submitted, 'ставка готова', 'ожидаем ставку');
       if (readiness.innerHTML !== markup) readiness.innerHTML = markup;
       button.disabled = pending || (isFinal && !eligible.every(index => submitted[index]));
     });
@@ -853,7 +883,7 @@
   function openFinalAnswers(id, deadline, label, question, answer) {
     openQuestionDialog(heading(escapeText(label)) + '<section id="final-review" hidden></section>' +
       questionMarkup(question, media.final) + '<p>Игроки отправляют ответы со своих устройств.</p>' +
-      '<p id="final-readiness" role="status"></p>',
+      '<p id="final-readiness" class="readiness-progress" role="status"></p><ul id="final-ready-players" class="readiness-grid"></ul>',
       finalActions(true));
     present(label, question, media.final, 'Отправьте ответ с телефона', answer, id);
     const finalScene = scene;
@@ -875,6 +905,8 @@
       const count = submitted.filter(Boolean).length;
       const status = 'Ответы: ' + count + ' из ' + submitted.length;
       if (readiness.textContent !== status) readiness.textContent = status;
+      const markup = readinessMarkup(playerIndices(), submitted, 'ответ готов', 'ожидаем ответ');
+      if (el('final-ready-players').innerHTML !== markup) el('final-ready-players').innerHTML = markup;
       reveal.disabled = pending || count !== submitted.length;
     });
     stopWatchingQuestion = () => { unsubscribe(); clearInterval(timer); };
@@ -1024,6 +1056,7 @@
   };
   el('undo').onclick = () => {
     const current = game();
+    latestDeltas = [];
     const previous = current.history.pop();
     if (previous) Object.assign(current, { chooser: null, ...previous });
     save();
@@ -1031,6 +1064,7 @@
   };
   el('reset').onclick = async () => {
     if (!confirm('Сбросить счёт и задания выбранной игры?')) return;
+    latestDeltas = [];
     state.games.quiz = fresh(state.names.length);
     save();
     await showRoundIntro();
@@ -1108,11 +1142,10 @@
       if (!view.started) {
         const ready = view.players.filter(player => player.ready).length;
         el('lobby-status').textContent = 'Готовы ' + ready + ' из ' + view.players.length + ' · игроков от ' + settings.minPlayers + ' до ' + settings.maxPlayers;
-        el('lobby-players').replaceChildren(...view.players.map(player => {
-          const item = document.createElement('li');
-          item.textContent = player.name + (player.ready ? ' · готов' : ' · ждём');
-          return item;
-        }));
+        const lobbyMarkup = view.players.map(profile => '<li class="readiness-card ' + (profile.ready ? 'is-ready' : '') + '">' +
+          avatarMarkup(profile) + '<span class="readiness-name" title="' + escapeText(profile.name) + '">' + escapeText(profile.name) + '</span>' +
+          '<span class="readiness-state">' + (profile.ready ? '✓ готов' : '○ ждём') + '</span></li>').join('');
+        if (el('lobby-players').innerHTML !== lobbyMarkup) el('lobby-players').innerHTML = lobbyMarkup;
         canStart = ready >= settings.minPlayers && ready === view.players.length;
         start.disabled = starting || !canStart;
         return;

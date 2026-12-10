@@ -23,7 +23,7 @@
   <section id="controls" class="panel" hidden>
     <div class="player-profile">
       <img id="profile-avatar" class="profile-avatar" alt="">
-      <h2 id="identity"></h2>
+      <h2 id="identity"></h2><div class="personal-score"><strong id="personal-score">0</strong><span id="personal-rank"></span></div>
     </div>
     <div class="controller-details" tabindex="0" role="region" aria-label="Информация о вопросе">
       <p id="game-info" class="player-game-info"></p>
@@ -43,6 +43,7 @@
         <label for="bid">Ставка <span id="bid-limit"></span></label>
         <input id="bid" inputmode="numeric" type="number" min="0" step="1" value="0" required>
         <button class="primary">Подать ставку</button>
+        <div class="bid-presets" aria-label="Быстрая ставка"><button type="button" data-bid-percent="0">0</button><button type="button" data-bid-percent="25">25%</button><button type="button" data-bid-percent="50">50%</button><button type="button" data-bid-percent="100">Макс.</button></div>
       </form>
       <form id="final-answer-form" class="stake" hidden>
         <label for="final-answer">Ваш ответ</label>
