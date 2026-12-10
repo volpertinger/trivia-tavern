@@ -342,12 +342,40 @@
     save();
   }
 
+  // Only currently visible, enabled actions can be invoked with a shortcut.
+  const questionShortcuts = { KeyY: 'correct', KeyN: 'incorrect', KeyC: 'commit', KeyR: 'reveal' };
+  const boardShortcuts = { KeyM: 'sound', KeyF: 'fullscreen' };
+
+  function describeShortcuts(shortcuts) {
+    for (const [code, id] of Object.entries(shortcuts)) {
+      const button = el(id);
+      if (!button) continue;
+      const key = code.slice(3);
+      button.setAttribute('aria-keyshortcuts', key);
+      button.title = 'Клавиша ' + key;
+    }
+  }
+
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey ||
+      event.altKey || event.metaKey || event.shiftKey ||
+      event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    const shortcuts = dialog.open ? questionShortcuts : boardShortcuts;
+    const button = el(shortcuts[event.code]);
+    if (!button || button.disabled || button.closest('[hidden]') || !button.getClientRects().length ||
+      getComputedStyle(button).visibility === 'hidden' ||
+      (dialog.open && !body.contains(button))) return;
+    event.preventDefault();
+    button.click();
+  });
+
   function open(content) {
     stopTimer();
     stage?.setAnswering?.(false);
     hostAnswer = null;
     dialog.oncancel = null;
     body.innerHTML = content;
+    describeShortcuts(questionShortcuts);
     if (!dialog.open) dialog.showModal();
     body.querySelector('h2')?.focus();
   }
@@ -995,8 +1023,8 @@
       escapeText(resultText(scores)) + '</p><ol aria-label="Итоговый рейтинг" tabindex="0">' +
       ranking.map((index, rank) => {
         if (!rank || scores[ranking[rank - 1]] !== scores[index]) place = rank + 1;
-        return '<li><span class="result-place">' + place + '-е</span><span class="result-name" title="' + player(index) + '">' +
-          player(index) + '</span><strong>' + scores[index] + '</strong></li>';
+        return '<li class="' + (place <= 3 ? 'podium-place podium-' + place : '') + '"><span class="result-place">' + place + '-е</span><span class="result-name" title="' + player(index) + '">' +
+          avatarMarkup(profiles[index]) + '<span>' + player(index) + '</span></span><strong>' + scores[index] + '</strong></li>';
       }).join('') + '</ol></section><button id="close">Закрыть</button>');
     present('Итоги', resultText(scores));
     el('close').onclick = close;
@@ -1189,6 +1217,7 @@
       el('fullscreen').textContent = document.fullscreenElement ? 'Выйти из полного экрана' : 'На весь экран';
     });
   }
+  describeShortcuts(boardShortcuts);
   if (bankMode) activateRounds(rounds);
   window.addEventListener('trivia-appearance-change', render);
   render();

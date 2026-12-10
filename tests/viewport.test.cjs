@@ -92,10 +92,12 @@ async function checkViewport(mode, url, width, height) {
 
     if (mode === 'host' || mode === 'offline') {
       if (mode === 'host') {
-        emit({ started: false });
+        emit({ started: false, joinAddresses: [{name: "Wi-Fi", url: "http://192.168.1.10:3000/"}] });
         check(doc.querySelectorAll('#lobby-players .readiness-card').length === players.length, 'lobby omits participants');
         check(doc.querySelectorAll('#lobby-players .is-ready .profile-avatar').length === players.length, 'lobby misses ready avatars');
         visible('#start-game');
+        visible('#join-qr', '#lobby .host-lobby-content');
+        visible('#lobby-players .readiness-card:last-child', '#lobby .host-lobby-content');
         noPageScroll();
         emit({});
         check(get('#scores .score-rank').textContent === '1', 'equal scores have different ranks');
@@ -141,7 +143,12 @@ async function checkViewport(mode, url, width, height) {
         check(get('#dialog [role="timer"]').textContent === '0:09', 'clock still shows the question timer');
         check(doc.querySelectorAll('#dialog [role="timer"]').length === 1, 'two timers compete in the host dialog');
       }
-      if (mode === 'offline') visible('#responders button:first-child', '#responders');
+      if (mode === 'offline') {
+        visible('#responders button:first-child', '#responders');
+        const hiddenShortcut = new win.KeyboardEvent('keydown', { code: 'KeyY', bubbles: true, cancelable: true });
+        doc.dispatchEvent(hiddenShortcut);
+        check(!hiddenShortcut.defaultPrevented && get('#revealed-clue').hidden, 'hidden judgment accepts hotkey');
+      }
       const clue = get('.clue');
       if (clue.classList.contains('with-photo')) {
         clue.classList.replace('with-photo', 'clue-image-first');
@@ -159,6 +166,16 @@ async function checkViewport(mode, url, width, height) {
         get('#responders button:first-child').click();
         visible('#correct');
         check(position('#leave-question') === back, 'judgment controls moved Back');
+        const wrongKey = new win.KeyboardEvent('keydown', { code: 'KeyN', bubbles: true, cancelable: true, repeat: true });
+        doc.dispatchEvent(wrongKey);
+        check(!wrongKey.defaultPrevented && !get('#judgment').hidden, 'repeated key judged a player');
+        const input = get('#scores input');
+        const typing = new win.KeyboardEvent('keydown', { code: 'KeyY', bubbles: true, cancelable: true });
+        input.dispatchEvent(typing);
+        check(!typing.defaultPrevented && get('#revealed-clue').hidden, 'typing in a field triggers shortcut');
+        const correctKey = new win.KeyboardEvent('keydown', { code: 'KeyY', bubbles: true, cancelable: true });
+        doc.dispatchEvent(correctKey);
+        check(correctKey.defaultPrevented && get('#correct').getAttribute('aria-keyshortcuts') === 'Y', 'correct hotkey unavailable');
         get('#correct').click();
         visible('#revealed-clue');
         check(position('.question-status') === statusBefore, 'revealing an answer moved the status row');
@@ -197,6 +214,7 @@ async function checkViewport(mode, url, width, height) {
     } else if (mode.startsWith('ranking-')) {
       get('#final').click();
       visible('.stage-results');
+      check(doc.querySelectorAll('.podium-1').length === 2, 'tied winners do not share podium styling');
       const ranking = get('.stage-results ol');
       check(get('.stage-results li:nth-child(2) .result-place').textContent === '1-е' &&
         get('.stage-results li:nth-child(3) .result-place').textContent === '3-е', 'ranking mishandled equal scores');
@@ -260,6 +278,7 @@ async function checkViewport(mode, url, width, height) {
         await called;
         await new Promise(resolve => setTimeout(resolve, 25));
         check(sent[0] === '/api/' + action, 'wrong submission endpoint');
+        check(get(action === 'bid' ? '#bid-form' : '#final-answer-form').hidden, 'successful submission stays editable before SSE');
         emit(update);
         return sent[1];
       };

@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#171b24;--card:#242b38;--line:#475467;--ink:#f8fafc;--muted:#cbd5e1;--gold:#f9cc75;--mint:#bce3ce;--red:#f4a8a0;--glow:#313c50;--raised:#303a4a;--dialog:#212936;--backdrop:#080d17db}
+:root{color-scheme:dark;--bg:#141d19;--card:#22302a;--line:#42554a;--ink:#faefd8;--muted:#c3ccbb;--gold:#ffc775;--mint:#bce3ce;--red:#f4a8a0;--glow:#304135;--raised:#35483b;--dialog:#202e27;--backdrop:#08100cdb;--wood:#482f23}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,var(--glow),transparent 60%),var(--bg);color:var(--ink);font:1rem/1.45 system-ui,sans-serif;min-height:100vh}
 button,input{font:inherit}button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:.65rem;color:var(--ink);padding:.65rem .9rem}button:hover:not(:disabled){border-color:var(--gold);background:var(--raised)}button:disabled{cursor:default;background:var(--bg);color:var(--muted);border-style:dashed}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
@@ -851,3 +851,61 @@ body:has(#players:not([hidden])) .question-actions:has(.question-navigation) {
 #lobby-players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #lobby .host-join-card #join-qr :is(img, canvas) { max-height: min(28dvh, 13rem); width: auto; }
 @media (max-width: 760px) { #lobby-players { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+
+/* Stage III: warm tavern surfaces with restrained, layout-safe feedback. */
+:root { --wood: #482f23; --tavern-frame: color-mix(in srgb, var(--gold) 26%, var(--line)); }
+.wrap > header, #host-game :is(.round-title, .footer, .scores), #lobby, .controller-main .panel,
+#dialog, .appearance-dialog {
+  border: 1px solid var(--tavern-frame);
+  box-shadow: inset 0 0 1.5rem color-mix(in srgb, var(--wood) 22%, transparent), 0 .35rem 1rem #0003;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--dialog) 96%, var(--wood)), color-mix(in srgb, var(--dialog) 94%, transparent));
+}
+#host-game .tile:not(:disabled) {
+  border-color: var(--tavern-frame);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--card) 92%, var(--wood)), color-mix(in srgb, var(--card) 91%, transparent));
+  text-shadow: 0 1px 2px #0008;
+}
+#host-game .tile:not(:disabled):hover { border-color: var(--gold); background: var(--raised); }
+#host-game .category { border: 1px solid var(--tavern-frame); }
+#host-game .tile:disabled { opacity: .72; }
+#reset { border-color: color-mix(in srgb, var(--red) 55%, var(--line)); }
+#reset:hover { border-color: var(--red); }
+.stage-results { border: 1px solid var(--tavern-frame); border-radius: .9rem; }
+.stage-results .result-name { display: flex; align-items: center; gap: .4rem; }
+.stage-results .result-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-results .result-name img { width: 1.35rem; }
+.stage-results li.podium-1 { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 12%, var(--dialog)); }
+.stage-results li.podium-2 { border-color: #b3c4cd; }
+.stage-results li.podium-3 { border-color: #ba8c66; }
+.stage-results li.podium-1 .result-place { color: var(--gold); }
+.stage-results li.podium-2 .result-place { color: #b3c4cd; }
+.stage-results li.podium-3 .result-place { color: #e2b189; }
+@media (prefers-reduced-motion: no-preference) {
+  #host-game .tile:not(:disabled), .primary { transition: background-color .15s, border-color .15s; }
+  #scores .player.answering { animation: answering-glow .4s ease-out; }
+  .score-delta { animation: score-appear .3s ease-out; }
+  #revealed-clue:not([hidden]), #final-review:not([hidden]), #revealed-answer:not([hidden]) { animation: answer-appear .18s ease-out; }
+  .stage-results li.podium-place { animation: answer-appear .35s ease-out; }
+  .controller-details #status[data-state="answering"] { animation: answering-glow .4s ease-out; }
+  @keyframes answering-glow { from { box-shadow: inset 0 0 0 3px var(--gold), 0 0 1rem var(--gold); } to { box-shadow: none; } }
+  @keyframes score-appear { from { opacity: 0; transform: translateY(.3rem); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes answer-appear { from { opacity: .4; } to { opacity: 1; } }
+}
+
+/* Navigation order is consistent with the auction and final action panels. */
+.question-navigation { align-items: stretch; }
+.question-navigation #leave-question { grid-column: 1; }
+.question-navigation #no-answer { grid-column: 2; }
+.question-navigation #finish-after-miss { grid-column: 3; }
+.question-status #who-answers { scrollbar-width: none; }
+#lobby > * + * { margin-top: 0; }
+#lobby .host-join-card h3 { display: none; }
+#lobby .host-join-card #join-qr { padding: .65rem; }
+@media (max-height: 650px) and (min-width: 761px) {
+  #lobby h2 { font-size: clamp(1.45rem, 4.3vmin, 2rem); }
+  #lobby .host-join-card p { font-size: .9rem; }
+  #lobby .host-join-card #join-qr :is(img, canvas) { max-height: min(24dvh, 11rem); }
+  #lobby .readiness-card { grid-template-columns: 1.7rem minmax(0, 1fr); padding-block: .13rem; }
+  #lobby .readiness-card .profile-avatar { width: 1.6rem; }
+}
