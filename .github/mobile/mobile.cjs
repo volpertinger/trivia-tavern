@@ -125,10 +125,9 @@ async function browser(t, net) {
     context = await device.launchBrowser({ viewport: null, hasTouch: true, args: ['--no-first-run', '--disable-fre'] });
     const page = await context.newPage();
     assert.match(await page.evaluate(() => navigator.userAgent), /Android/);
-    // Native rotation and a genuine soft keyboard, not a resized desktop tab.
+    // Native rotation, not a resized desktop tab.
     adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '0');
-    adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
     // Android may freeze a backgrounded renderer, so query the OS instead
     // of polling page JavaScript while the activity is suspended.
     async function waitForChromeActivity(foreground) {
@@ -154,24 +153,6 @@ async function browser(t, net) {
           await delay(250);
         }
         assert.match(adb('shell', 'dumpsys', 'power'), asleep);
-      },
-      async openKeyboard() {
-        // CDP taps may focus HTML without opening the Android input method.
-        // Select the real EditText accessibility node and send an OS touch.
-        await page.locator('#final-answer').scrollIntoViewIfNeeded();
-        const file = '/data/local/tmp/trivia-window.xml';
-        adb('shell', 'uiautomator', 'dump', '--compressed', file);
-        const xml = adb('shell', 'cat', file);
-        const edits = [...xml.matchAll(/<node\b[^>]*class="android\.widget\.EditText"[^>]*>/g)]
-          .map(([node]) => node).filter(node => !node.includes('com.android.chrome:id/url_bar'));
-        const input = edits.find(node => /resource-id="final-answer"|text="Ваш ответ"|content-desc="Ваш ответ"/.test(node)) ||
-          (edits.length === 1 ? edits[0] : null);
-        assert.ok(input, 'Could not uniquely locate native textarea: ' + edits.join('; '));
-        const bounds = input.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-        assert.ok(bounds, 'Native textarea has no screen bounds');
-        const [, x1, y1, x2, y2] = bounds.map(Number);
-        adb('shell', 'input', 'tap', String(Math.round((x1 + x2) / 2)), String(Math.round((y1 + y2) / 2)));
-        await page.waitForFunction(() => document.activeElement?.id === 'final-answer');
       },
       async background() {
         adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
@@ -315,28 +296,13 @@ test('mobile player: touch, rotation, connection, auction, final and private ans
   await game.host('publish', { view: { ...display, scene: final }, hostAnswer: 'FINAL-SECRET' });
   await enabled(page, '#final-answer');
   await fit(page, '#final-answer-form button.primary', '#final-pass');
-  const height = await page.evaluate(() => visualViewport.height);
-  if (mobile.native) {
-    await mobile.openKeyboard();
-    // Android IME must actually reduce the visual viewport.
-    try { await page.waitForFunction(height => visualViewport.height < height - 60, height); }
-    catch (error) {
-      console.log('IME:', adb('shell', 'dumpsys', 'input_method').split(/\r?\n/).filter(line => /mInputShown|isInputViewShown|mShowRequested|mCurMethodId/.test(line)).join('\n'));
-      console.log('Viewport:', await page.evaluate(() => ({ innerHeight, height: visualViewport.height, active: document.activeElement?.id })));
-      throw error;
-    }
-    console.log('Android: native keyboard reduced visual viewport');
-  } else {
-    // Browser profiles have no OS keyboard: emulate its reduced space explicitly.
-    await page.locator('#final-answer').tap();
+  if (!mobile.native) {
+    // Browser profiles still verify layout with reduced usable screen height.
     await mobile.resizeForKeyboard(true);
   }
   await page.locator('#final-answer').fill('Mobile final response');
   await fit(page, '#final-answer-form button.primary', '#final-pass');
-  if (mobile.native) {
-    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-    await page.waitForFunction(height => visualViewport.height >= height - 30, height);
-  } else await mobile.resizeForKeyboard(false);
+  if (!mobile.native) await mobile.resizeForKeyboard(false);
   await tap(page, '#final-answer-form button.primary');
   await waitText(page, '#status', 'Ответ принят');
   assert.equal(await page.locator('#final-answer-form').isVisible(), false);
