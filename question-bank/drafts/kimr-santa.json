@@ -966,7 +966,7 @@
       "name": "Славянский бестиарий",
       "description": "Существа из славянских поверий, сказок и литературных образов.",
       "illustration": "media/topics/mythology.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
@@ -974,10 +974,14 @@
             "difficulty": "easy",
             "value": 100,
             "question": "Любит сбивать путников с дороги, а со своими сородичами может играть в карты на зайцев. Чтобы избавиться от его чар, следует вывернуть одежду наизнанку.",
-            "answer": "Леший."
+            "answer": "Леший.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-bestiary-100.png",
+              "alt": "Иллюстрация персонажа славянских поверий"
+            }
           },
-          "source": "https://www.culture.ru/lectures/dictionaries/65341/les",
-          "pendingClue": "AI forest spirit"
+          "source": "https://www.culture.ru/lectures/dictionaries/65341/les"
         },
         {
           "card": {
@@ -985,10 +989,14 @@
             "difficulty": "easy",
             "value": 200,
             "question": "Встречается не только возле водоёмов, но и среди ржаных полей. Может защекотать человека насмерть.",
-            "answer": "Русалка."
+            "answer": "Русалка.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-bestiary-200.png",
+              "alt": "Иллюстрация персонажа славянских поверий"
+            }
           },
-          "source": "https://m.bigenc.ru/vault/51f60d1dae6d5afd966187c487046d29.pdf",
-          "pendingClue": "AI long-haired woman in rye field"
+          "source": "https://m.bigenc.ru/vault/51f60d1dae6d5afd966187c487046d29.pdf"
         },
         {
           "card": {
@@ -1000,9 +1008,13 @@
             "special": {
               "type": "cat",
               "topic": "Дурная примета"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-bestiary-300.png",
+              "alt": "Иллюстрация персонажа славянских поверий"
             }
-          },
-          "pendingClue": "AI one-eyed woman"
+          }
         },
         {
           "card": {
@@ -1010,9 +1022,13 @@
             "difficulty": "medium",
             "value": 400,
             "question": "Женщина в белом, встречающаяся среди полей в самый разгар дневной жары. Наказывает тех, кто продолжает работать в полдень.",
-            "answer": "Полудница."
-          },
-          "pendingClue": "AI woman in white field"
+            "answer": "Полудница.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-bestiary-400.png",
+              "alt": "Иллюстрация персонажа славянских поверий"
+            }
+          }
         },
         {
           "card": {
@@ -1020,10 +1036,14 @@
             "difficulty": "hard",
             "value": 500,
             "question": "Это приземистое существо с железным лицом и телом, покрытым землёй. Самостоятельно передвигается с трудом, однако способно обнаружить человека, скрытого от остальной нечистой силы.",
-            "answer": "Вий."
+            "answer": "Вий.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-bestiary-500.png",
+              "alt": "Иллюстрация персонажа славянских поверий"
+            }
           },
-          "source": "https://ru.wikisource.org/wiki/Вий_(Гоголь)/Версия_2",
-          "pendingClue": "AI earth-covered iron-faced creature"
+          "source": "https://ru.wikisource.org/wiki/Вий_(Гоголь)/Версия_2"
         }
       ]
     },
@@ -1032,7 +1052,7 @@
       "name": "Как это перевели?",
       "description": "Угадайте значение буквального перевода иностранной идиомы.",
       "illustration": "media/topics/languages.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
@@ -1040,10 +1060,14 @@
             "difficulty": "easy",
             "value": 100,
             "question": "Английский: «Когда свиньи полетят». Что означает это выражение?",
-            "answer": "Никогда; когда рак на горе свистнет."
+            "answer": "Никогда; когда рак на горе свистнет.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-idioms-100.png",
+              "alt": "Сюрреалистическая иллюстрация буквального выражения"
+            }
           },
-          "source": "https://dictionary.cambridge.org/dictionary/english/pigs-can-fly",
-          "pendingClue": "AI flying pigs"
+          "source": "https://dictionary.cambridge.org/dictionary/english/pigs-can-fly"
         },
         {
           "card": {
@@ -1051,10 +1075,14 @@
             "difficulty": "easy",
             "value": 200,
             "question": "Немецкий: «Иметь помидоры на глазах». Что означает это выражение?",
-            "answer": "Не замечать очевидного."
+            "answer": "Не замечать очевидного.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-idioms-200.png",
+              "alt": "Сюрреалистическая иллюстрация буквального выражения"
+            }
           },
-          "source": "https://wortschaetze.uni-graz.at/de/wortschaetze/wortschaetze-nach-themen/belegdatenbank-nahrung/t/tomaten/",
-          "pendingClue": "AI tomatoes over eyes"
+          "source": "https://wortschaetze.uni-graz.at/de/wortschaetze/wortschaetze-nach-themen/belegdatenbank-nahrung/t/tomaten/"
         },
         {
           "card": {
@@ -1062,10 +1090,14 @@
             "difficulty": "medium",
             "value": 300,
             "question": "Английский: «Лаять не на то дерево». Что означает это выражение?",
-            "answer": "Идти по ложному следу; действовать в неверном направлении."
+            "answer": "Идти по ложному следу; действовать в неверном направлении.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-idioms-300.png",
+              "alt": "Сюрреалистическая иллюстрация буквального выражения"
+            }
           },
-          "source": "https://dictionary.cambridge.org/us/dictionary/english/barking-up-the-wrong-tree",
-          "pendingClue": "AI dog barking up wrong tree"
+          "source": "https://dictionary.cambridge.org/us/dictionary/english/barking-up-the-wrong-tree"
         },
         {
           "card": {
@@ -1073,10 +1105,14 @@
             "difficulty": "medium",
             "value": 400,
             "question": "Английский: «Взять дождевой талон». Что означает это выражение?",
-            "answer": "Отказаться от приглашения сейчас, но договориться о встрече в другой раз."
+            "answer": "Отказаться от приглашения сейчас, но договориться о встрече в другой раз.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-idioms-400.png",
+              "alt": "Сюрреалистическая иллюстрация буквального выражения"
+            }
           },
-          "source": "https://dictionary.cambridge.org/us/dictionary/english/take-a-rain-check-on",
-          "pendingClue": "AI rain voucher"
+          "source": "https://dictionary.cambridge.org/us/dictionary/english/take-a-rain-check-on"
         },
         {
           "card": {
@@ -1084,10 +1120,14 @@
             "difficulty": "hard",
             "value": 500,
             "question": "Шведский: «Въехать на бутерброде с креветками». Что означает это выражение?",
-            "answer": "Добиться успеха без особых усилий, благодаря удаче или привилегиям."
+            "answer": "Добиться успеха без особых усилий, благодаря удаче или привилегиям.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-idioms-500.png",
+              "alt": "Сюрреалистическая иллюстрация буквального выражения"
+            }
           },
-          "source": "https://www.thelocal.se/20230712/swedish-word-of-the-day-att-glida-in-pa-en-rakmacka",
-          "pendingClue": "AI surfing on shrimp sandwich"
+          "source": "https://www.thelocal.se/20230712/swedish-word-of-the-day-att-glida-in-pa-en-rakmacka"
         }
       ]
     }

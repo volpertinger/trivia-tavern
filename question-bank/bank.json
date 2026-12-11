@@ -1474,6 +1474,146 @@
           }
         }
       ]
+    },
+    {
+      "id": "kimr-bestiary",
+      "name": "Славянский бестиарий",
+      "description": "Существа из славянских поверий, сказок и литературных образов.",
+      "illustration": "media/topics/mythology.svg",
+      "questions": [
+        {
+          "id": "kimr-bestiary-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Любит сбивать путников с дороги, а со своими сородичами может играть в карты на зайцев. Чтобы избавиться от его чар, следует вывернуть одежду наизнанку.",
+          "answer": "Леший.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-bestiary-100.png",
+            "alt": "Иллюстрация персонажа славянских поверий"
+          }
+        },
+        {
+          "id": "kimr-bestiary-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Встречается не только возле водоёмов, но и среди ржаных полей. Может защекотать человека насмерть.",
+          "answer": "Русалка.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-bestiary-200.png",
+            "alt": "Иллюстрация персонажа славянских поверий"
+          }
+        },
+        {
+          "id": "kimr-bestiary-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Олицетворение несчастья, которое в русских сказках принимает облик женщины с одним глазом.",
+          "answer": "Лихо одноглазое.",
+          "special": {
+            "type": "cat",
+            "topic": "Дурная примета"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-bestiary-300.png",
+            "alt": "Иллюстрация персонажа славянских поверий"
+          }
+        },
+        {
+          "id": "kimr-bestiary-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Женщина в белом, встречающаяся среди полей в самый разгар дневной жары. Наказывает тех, кто продолжает работать в полдень.",
+          "answer": "Полудница.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-bestiary-400.png",
+            "alt": "Иллюстрация персонажа славянских поверий"
+          }
+        },
+        {
+          "id": "kimr-bestiary-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Это приземистое существо с железным лицом и телом, покрытым землёй. Самостоятельно передвигается с трудом, однако способно обнаружить человека, скрытого от остальной нечистой силы.",
+          "answer": "Вий.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-bestiary-500.png",
+            "alt": "Иллюстрация персонажа славянских поверий"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-idioms",
+      "name": "Как это перевели?",
+      "description": "Угадайте значение буквального перевода иностранной идиомы.",
+      "illustration": "media/topics/languages.svg",
+      "questions": [
+        {
+          "id": "kimr-idioms-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Английский: «Когда свиньи полетят». Что означает это выражение?",
+          "answer": "Никогда; когда рак на горе свистнет.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-idioms-100.png",
+            "alt": "Сюрреалистическая иллюстрация буквального выражения"
+          }
+        },
+        {
+          "id": "kimr-idioms-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Немецкий: «Иметь помидоры на глазах». Что означает это выражение?",
+          "answer": "Не замечать очевидного.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-idioms-200.png",
+            "alt": "Сюрреалистическая иллюстрация буквального выражения"
+          }
+        },
+        {
+          "id": "kimr-idioms-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Английский: «Лаять не на то дерево». Что означает это выражение?",
+          "answer": "Идти по ложному следу; действовать в неверном направлении.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-idioms-300.png",
+            "alt": "Сюрреалистическая иллюстрация буквального выражения"
+          }
+        },
+        {
+          "id": "kimr-idioms-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Английский: «Взять дождевой талон». Что означает это выражение?",
+          "answer": "Отказаться от приглашения сейчас, но договориться о встрече в другой раз.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-idioms-400.png",
+            "alt": "Сюрреалистическая иллюстрация буквального выражения"
+          }
+        },
+        {
+          "id": "kimr-idioms-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Шведский: «Въехать на бутерброде с креветками». Что означает это выражение?",
+          "answer": "Добиться успеха без особых усилий, благодаря удаче или привилегиям.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-idioms-500.png",
+            "alt": "Сюрреалистическая иллюстрация буквального выражения"
+          }
+        }
+      ]
     }
   ]
 }
