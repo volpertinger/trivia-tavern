@@ -1,0 +1,1124 @@
+{
+  "schemaVersion": 1,
+  "id": "kimr-santa",
+  "name": "Кимрский Санта",
+  "status": "draft",
+  "rounds": [
+    {
+      "themeIds": [
+        "kimr-cropped-cinema",
+        "kimr-new-year",
+        "kimr-menu",
+        "kimr-ai-insides",
+        "kimr-one-star"
+      ]
+    },
+    {
+      "themeIds": [
+        "kimr-photo-places",
+        "kimr-salary",
+        "kimr-ai-patents",
+        "kimr-animal-traces",
+        "kimr-closest"
+      ]
+    },
+    {
+      "themeIds": [
+        "kimr-vintage-ads",
+        "kimr-ai-movies",
+        "kimr-instructions",
+        "kimr-bestiary",
+        "kimr-idioms"
+      ]
+    }
+  ],
+  "themes": [
+    {
+      "id": "kimr-cropped-cinema",
+      "name": "Кино по иллюстрации сцены",
+      "description": "Угадайте фильм по оригинальной иллюстрации детали сцены. Это не кадр из фильма.",
+      "illustration": "media/topics/cinema.svg",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-cropped-cinema-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Назовите фильм по иллюстрации детали сцены.",
+            "answer": "Гарри Поттер и философский камень (Harry Potter and the Philosopher’s Stone).",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-film-01.svg",
+              "alt": "Оригинальная иллюстрация детали сцены"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-film-01-a.svg",
+              "alt": "Оригинальная иллюстрация сцены"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-cropped-cinema-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Назовите фильм по иллюстрации детали сцены.",
+            "answer": "Иван Васильевич меняет профессию.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-film-02.svg",
+              "alt": "Оригинальная иллюстрация детали сцены"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-film-02-a.svg",
+              "alt": "Оригинальная иллюстрация сцены"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-cropped-cinema-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Назовите фильм по иллюстрации детали сцены.",
+            "answer": "Поймай меня, если сможешь (Catch Me If You Can).",
+            "special": {
+              "type": "auction"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-film-03.svg",
+              "alt": "Оригинальная иллюстрация детали сцены"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-film-03-a.svg",
+              "alt": "Оригинальная иллюстрация сцены"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-cropped-cinema-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Назовите фильм по иллюстрации детали сцены.",
+            "answer": "Кин-дза-дза!",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-film-04.svg",
+              "alt": "Оригинальная иллюстрация детали сцены"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-film-04-a.svg",
+              "alt": "Оригинальная иллюстрация сцены"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-cropped-cinema-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Назовите фильм по иллюстрации детали сцены.",
+            "answer": "Престиж (The Prestige).",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-film-05.svg",
+              "alt": "Оригинальная иллюстрация детали сцены"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-film-05-a.svg",
+              "alt": "Оригинальная иллюстрация сцены"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-new-year",
+      "name": "Новый год с местными странностями",
+      "description": "Необычные праздничные обычаи разных стран.",
+      "illustration": "media/topics/world.svg",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-new-year-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Что традиционно кладут в красные конверты, которыми обмениваются на китайский Новый год?",
+            "answer": "Деньги.",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-new-year-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "В некоторых семьях на Крите в новогодний период на дверь вешают растение. Какое? Оно способно прорастать даже без земли.",
+            "answer": "Луковица морского лука; принять луковицу.",
+            "image": null
+          },
+          "source": "https://www.ekathimerini.com/leisure/destinations/1290689/"
+        },
+        {
+          "card": {
+            "id": "kimr-new-year-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "В Шри-Ланке в апреле, на сингальский и тамильский Новый год, содержимое глиняного горшка должно закипеть и перелиться через край. Что в горшке?",
+            "answer": "Молоко.",
+            "special": {
+              "type": "cat",
+              "topic": "Что в горшке?"
+            },
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-new-year-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Что происходит с регулярными рейсами аэропорта Бали в праздник Ньепи примерно на сутки?",
+            "answer": "Останавливаются; аэропорт закрыт для регулярных рейсов (кроме экстренных исключений).",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-new-year-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "В английском Аллендейле на Новый год жители несут по улицам горящие бочки на голове. Зачем их несут к центру деревни?",
+            "answer": "Чтобы зажечь общий праздничный костёр.",
+            "image": null
+          },
+          "source": "https://www.visitnorthumberland.com/explore/seasons/winter/tar-barl"
+        }
+      ]
+    },
+    {
+      "id": "kimr-menu",
+      "name": "Меню без названий",
+      "description": "Угадайте блюдо по составу или необычной технологии приготовления.",
+      "illustration": "media/topics/food.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-menu-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Выкладывают красные помидоры, белую моцареллу и зелёный базилик. Как называется этот итальянский салат?",
+            "answer": "Капрезе."
+          },
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-menu-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Сырой картофель натирают и обжаривают небольшими лепёшками. Как называют это блюдо в белорусской кухне?",
+            "answer": "Драники; деруны, картофельные оладьи."
+          },
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-menu-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Говядину режут тонкими полосками поперёк волокон, обжаривают с луком и тушат в сметанном соусе. Как называется блюдо?",
+            "answer": "Бефстроганов."
+          },
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-menu-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Обжаренные полоски теста перемешивают с мёдом и выкладывают горкой. Как называется это татарское лакомство?",
+            "answer": "Чак-чак."
+          },
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-menu-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Пирожки из теста с начинкой из рубленого мяса и лука прилепляют к горячей внутренней стенке тандыра. Что готовят?",
+            "answer": "Тандырную самсу; самса."
+          },
+          "pendingAnswer": "Фотография ответа"
+        }
+      ]
+    },
+    {
+      "id": "kimr-ai-insides",
+      "name": "ИИ разобрал бытовую вещь",
+      "description": "Угадайте предмет по созданному ИИ изображению его внутренних механизмов.",
+      "illustration": "media/topics/technology.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-ai-insides-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "",
+            "answer": "Тостер."
+          },
+          "pendingClue": "approved AI toaster internals",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-ai-insides-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "",
+            "answer": "Электрический чайник."
+          },
+          "pendingClue": "approved AI kettle internals",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-ai-insides-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "",
+            "answer": "Принтер."
+          },
+          "pendingClue": "approved AI printer internals",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-ai-insides-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "",
+            "answer": "Индукционная варочная панель; индукционная плита."
+          },
+          "pendingClue": "approved AI induction hob internals",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-ai-insides-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "",
+            "answer": "Кварцевые часы; часы."
+          },
+          "pendingClue": "approved AI quartz clock internals",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        }
+      ]
+    },
+    {
+      "id": "kimr-one-star",
+      "name": "Одна звезда. Что купили?",
+      "description": "Адаптированные отзывы покупателей с низкой оценкой. Назовите товар.",
+      "illustration": "media/topics/facts.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-one-star-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Нижняя часть густая, середина почти пустая, сверху всё торчит. Что купил автор отзыва?",
+            "answer": "Искусственная ёлка."
+          },
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-one-star-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Если сначала надо поработать деревянной ложкой, зачем вообще нужен таймер? Что купил автор отзыва?",
+            "answer": "Хлебопечка."
+          },
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-one-star-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Участок маленький, но несколько мест осталось нетронутыми. К краям тоже не подошла. Что купили?",
+            "answer": "Робот-газонокосилка."
+          },
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-one-star-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Первый раз включила на тройке, потом на двойке. Даже на половине пережаривает. Для печенья, может быть, сгодится. Что купили?",
+            "answer": "Вафельница."
+          },
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-one-star-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Думал, что будет выдавать порциями. Пришлось складывать в морозилку в пакет — всё смерзлось, пакет лопнул. Что купили?",
+            "answer": "Льдогенератор.",
+            "special": {
+              "type": "auction"
+            }
+          },
+          "pendingAnswer": "Фотография ответа"
+        }
+      ]
+    },
+    {
+      "id": "kimr-photo-places",
+      "name": "Где это снято?",
+      "description": "Угадайте страну или город по настоящей фотографии.",
+      "illustration": "media/topics/geography.svg",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-photo-places-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Назовите город.",
+            "answer": "Барселона, Испания.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-place-01.jpg",
+              "alt": "Фотография места"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-photo-places-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Назовите город.",
+            "answer": "Стамбул, Турция.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-place-02.jpg",
+              "alt": "Фотография места"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-photo-places-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Назовите страну.",
+            "answer": "Чили (Вальпараисо).",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-place-03.jpg",
+              "alt": "Фотография места"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-photo-places-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Назовите город.",
+            "answer": "Казань, Россия.",
+            "special": {
+              "type": "cat",
+              "topic": "Город по фотографии"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-place-04.jpg",
+              "alt": "Фотография места"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-photo-places-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Назовите страну.",
+            "answer": "Эфиопия (Лалибэла, церковь Святого Георгия).",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-place-05.jpg",
+              "alt": "Фотография места"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-salary",
+      "name": "Сколько за это платят?",
+      "description": "Угадайте месячную сумму из реальных вакансий. Допуск ±20%.",
+      "illustration": "media/topics/numbers.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-salary-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Смотритель и экскурсовод в московском антикафе с морскими свинками: уход, экскурсии, общение с гостями, чистка клеток. Какова нижняя граница месячной оплаты?",
+            "answer": "60 000 ₽; зачёт 48 000–72 000 ₽."
+          },
+          "source": "https://nesiditsa.ru/vacancy/138160642",
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-salary-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Дегустатор шаурмы: пробовать 2–3 вида шаурмы и напитки, давать обратную связь, заполнять отчёты, контролировать качество на двух точках. Какова нижняя граница месячной оплаты на руки?",
+            "answer": "150 000 ₽; зачёт 120 000–180 000 ₽."
+          },
+          "source": "https://talent-move.ru/jobs/degustator-shaurmy-shaurmeals-271125-87104/",
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-salary-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Мастер обработки копыт коров, обучающийся с нуля. В объявлении обещают за 1,5 года вырасти до специалиста. Какая верхняя граница потенциального дохода в месяц указана?",
+            "answer": "400 000 ₽; зачёт 320 000–480 000 ₽. Это потенциальный доход опытного специалиста, не начальный оклад."
+          },
+          "source": "https://finder.work/vacancies/37117900",
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-salary-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Удалённый разметчик данных для нейросетей Team Force: классификация данных, оценка ответов, свободный график и сдельная работа. Какова верхняя граница месячной оплаты до налогов?",
+            "answer": "30 000 ₽; зачёт 24 000–36 000 ₽."
+          },
+          "source": "https://udalenka.work/vacancy/Razmetchik-dannykh-dlya-neyrosetey-team-force-2/",
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-salary-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Senior ML Engineer в команде синтеза речи Сбера: генеративные модели TTS, LLM, клонирование голоса, RL. Какова верхняя граница месячной зарплаты на руки?",
+            "answer": "900 000 ₽; зачёт 720 000–1 080 000 ₽."
+          },
+          "source": "https://getmatch.ru/vacancies/34221-senior-ml-engineer-s-opytom-v",
+          "pendingAnswer": "Фотография ответа"
+        }
+      ]
+    },
+    {
+      "id": "kimr-ai-patents",
+      "name": "ИИ защитил патент",
+      "description": "Реальные патентные документы (включая заявки) и абсурдные ИИ-описания.",
+      "illustration": "media/topics/inventions.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-ai-patents-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Переносная крыша для собеседования с таксой. Что изобрели?",
+            "answer": "Поводок с зонтом для собаки."
+          },
+          "source": "https://patents.google.com/patent/US20040200437A1/en",
+          "pendingClue": "patent diagram"
+        },
+        {
+          "card": {
+            "id": "kimr-ai-patents-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Пешеходный дальний свет: препятствия должны уступать дорогу ещё до встречи с мизинцем. Что изобрели?",
+            "answer": "Тапочки с фарами; опубликованная патентная заявка."
+          },
+          "source": "https://patents.google.com/patent/CN111280587A/en",
+          "pendingClue": "patent diagram"
+        },
+        {
+          "card": {
+            "id": "kimr-ai-patents-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Вокзал для воробьёв с турникетом для нежелательных посетителей. Что изобрели?",
+            "answer": "Кормушка с вращающейся защитой от белок."
+          },
+          "source": "https://patents.google.com/patent/US4323035A/en",
+          "pendingClue": "patent diagram"
+        },
+        {
+          "card": {
+            "id": "kimr-ai-patents-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Автоматический освежитель переговорной с настройкой «аромат отчаяния». Что изобрели?",
+            "answer": "Будильник, пробуждающий запахом."
+          },
+          "source": "https://patents.google.com/patent/US4407585A/en",
+          "pendingClue": "patent diagram"
+        },
+        {
+          "card": {
+            "id": "kimr-ai-patents-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Промышленный стандарт для яиц: исправляем за курами недостатки геометрии. Что изобрели?",
+            "answer": "Кубическая яичная закуска из соединённых слоёв варёных белка и желтка."
+          },
+          "source": "https://patents.google.com/patent/US4822628A/en",
+          "pendingClue": "patent diagram"
+        }
+      ]
+    },
+    {
+      "id": "kimr-animal-traces",
+      "name": "Зверь был здесь",
+      "description": "Определите животное по подлинному следу его деятельности.",
+      "illustration": "media/topics/animals.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-animal-traces-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Кто оставил этот след?",
+            "answer": "Крот."
+          },
+          "pendingClue": "molehill",
+          "pendingAnswer": "Фотография животного"
+        },
+        {
+          "card": {
+            "id": "kimr-animal-traces-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Кто оставил этот след?",
+            "answer": "Кошка; кошачье."
+          },
+          "pendingClue": "cat paw tracks",
+          "pendingAnswer": "Фотография животного"
+        },
+        {
+          "card": {
+            "id": "kimr-animal-traces-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Кто перекопал землю?",
+            "answer": "Кабан."
+          },
+          "pendingClue": "wild boar rooting",
+          "pendingAnswer": "Фотография животного"
+        },
+        {
+          "card": {
+            "id": "kimr-animal-traces-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Кто обработал эту шишку?",
+            "answer": "Белка.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-trace-04.jpg",
+              "alt": "Фотография следа животного"
+            }
+          },
+          "pendingAnswer": "Фотография животного"
+        },
+        {
+          "card": {
+            "id": "kimr-animal-traces-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Кто оставил эти шарики из песка?",
+            "answer": "Краб; краб-песочник.",
+            "special": {
+              "type": "auction"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-trace-05.jpg",
+              "alt": "Фотография следа животного"
+            }
+          },
+          "pendingAnswer": "Фотография животного"
+        }
+      ]
+    },
+    {
+      "id": "kimr-closest",
+      "name": "На сколько хватит?",
+      "description": "Ближе к числу: один закрытый ответ на игрока; ведущий сравнивает догадки вручную.",
+      "illustration": "media/topics/logic.svg",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-closest-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "На один подарок нужно 40 см ленты. Сколько полных подарков можно обвязать пятиметровой лентой?",
+            "answer": "12 подарков.",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-closest-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Есть 1800 ₽, доставка стоит 360 ₽, одна порция — 180 ₽. Сколько полных порций можно купить?",
+            "answer": "8 порций.",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-closest-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Гирлянда горит 20 секунд каждой минуты, а следующие 40 секунд выключена и не расходует заряд. Батарейки рассчитаны на три часа непрерывного свечения. Сколько часов она проработает? Округлите до целого часа.",
+            "answer": "9 часов (точно 8 ч 59 мин 20 с до окончательного гашения).",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-closest-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Есть три бутылки по 1,25 л напитка. 600 мл отлили, порция — 180 мл. На сколько полных порций хватит остатка?",
+            "answer": "17 порций.",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-closest-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "В начале имеется 6 кг льда. За каждый час тает ровно четверть оставшейся массы. Сколько полных порций по 150 г получится спустя три часа?",
+            "answer": "16 порций; остаток 2,53125 кг.",
+            "image": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-vintage-ads",
+      "name": "Как это вообще продавали?",
+      "description": "Угадайте товар по подлинной старой рекламе с закрытым названием.",
+      "illustration": "media/topics/art.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-vintage-ads-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Что рекламируется?",
+            "answer": "Автомобильные шины Michelin."
+          },
+          "source": "https://michelinmedia.com/the-history-of-the-michelin-man/",
+          "pendingClue": "Michelin Bibendum 1898 Nunc est bibendum",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-vintage-ads-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Вы нажимаете кнопку, остальное делаем мы. Какой товар рекламируется?",
+            "answer": "Фотоаппарат Kodak."
+          },
+          "source": "https://artsandculture.google.com/asset/lgGXR6am_WvVAA",
+          "pendingClue": "Kodak 1889 ad",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-vintage-ads-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Что рекламируется?",
+            "answer": "Кофе Эйнем."
+          },
+          "pendingClue": "Einem coffee samovar advert",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-vintage-ads-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Вечно подружка невесты, никогда не невеста. Реклама связывает это с неприятным запахом изо рта. Что продавали?",
+            "answer": "Ополаскиватель для рта Listerine."
+          },
+          "source": "https://www.usmodernist.org/HG/HG-1924-03.pdf#page=55",
+          "pendingClue": "Listerine March 1924 ad",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-vintage-ads-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "1000 листов 4½ × 5 дюймов. Что рекламируется?",
+            "answer": "Туалетная бумага.",
+            "special": {
+              "type": "auction"
+            }
+          },
+          "pendingClue": "1919 toilet tissue bathroom ad",
+          "pendingAnswer": "Иллюстрация или фотография ответа"
+        }
+      ]
+    },
+    {
+      "id": "kimr-ai-movies",
+      "name": "Кино по всратому ИИ-описанию",
+      "description": "Угадайте известный фильм по абсурдному пересказу нейросети.",
+      "illustration": "media/topics/cinema.svg",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-ai-movies-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Трое учёных потеряли работу и открыли службу по отлову жильцов, которые не платят за квартиру уже после смерти. Первый крупный заказ закончился конфликтом с десертом размером с дом.",
+            "answer": "Охотники за привидениями (Ghostbusters).",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-ai-movies-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Студент приехал собирать фольклор. Местные пригласили его поучаствовать в якобы традиционной свадьбе, но забыли уточнить, что невесту вообще не спрашивали. Полевую работу пришлось продолжать в режиме спасательной операции.",
+            "answer": "Кавказская пленница, или Новые приключения Шурика.",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-ai-movies-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Добрый вечер. При проверке обнаружилось, что ключ исправен, мебель привычная и адрес правильный. Есть только одно расхождение: собственница квартиры и город.",
+            "answer": "Ирония судьбы, или С лёгким паром!",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-ai-movies-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Официантка нашла в стене коробку и решила заняться чужими жизнями без предварительной записи. Самый успешный кейс: садовый гном уехал за границу и стал присылать отцу фотографии вместо совета «пап, тебе пора в отпуск».",
+            "answer": "Амели (Le Fabuleux Destin d’Amélie Poulain).",
+            "image": null
+          }
+        },
+        {
+          "card": {
+            "id": "kimr-ai-movies-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Программист попадает в коллектив людей, питающихся одинаковой кашей. В рамках профессиональной переподготовки лысый ребёнок сообщает ему об отсутствии ложки, а герой обнаруживает, что законы физики носят рекомендательный характер.",
+            "answer": "Матрица (The Matrix).",
+            "image": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-instructions",
+      "name": "Инструкция к чему?",
+      "description": "Назовите предмет по адаптированному фрагменту настоящей инструкции.",
+      "illustration": "media/topics/technology.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-instructions-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "После распаковки изделие может иметь неправильную форму. Для полного восстановления потребуется до 72 часов.",
+            "answer": "Матрас IKEA; матрас."
+          },
+          "source": "https://www.ikea.com/us/en/manuals/haugsvaer-hybrid-mattress-firm-dark-gray__AA-1871891-1-1.pdf",
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-instructions-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Начните с формирования белой ромашки вокруг жёлтой сердцевины. Затем превратите её в белый крест.",
+            "answer": "Кубик Рубика."
+          },
+          "source": "https://rubiks.com/solve-guide",
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-instructions-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "На некоторое время поместите только что полученный плоский предмет под мышку или во внутренний карман куртки. Не трясите и не сдавливайте его.",
+            "answer": "Моментальная фотография Polaroid; снимок моментальной печати."
+          },
+          "source": "https://support.polaroid.com/hc/en-us/articles/115012362807-Shielding-your-photos-from-light",
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-instructions-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Если вместо непрерывного потока получаются отдельные капли, добавьте растительное масло. Следите, чтобы кусочки фруктов не попадали в нижнюю чашу.",
+            "answer": "Шоколадный фонтан.",
+            "special": {
+              "type": "auction"
+            }
+          },
+          "source": "https://manuals.plus/m/b9f02748f0fe93ed9765461438991f230eb3c76745cd44beea2e9a87e21308c6",
+          "pendingAnswer": "Фотография ответа"
+        },
+        {
+          "card": {
+            "id": "kimr-instructions-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Извлечение занимает около 5–7 секунд. Запрещается использовать прибор в качестве ручки для переноски ёмкости, пока он находится в ней.",
+            "answer": "Электрический штопор."
+          },
+          "source": "https://manuals.plus/haushof/hh23104a-electric-wine-opener-set-manual",
+          "pendingAnswer": "Фотография ответа"
+        }
+      ]
+    },
+    {
+      "id": "kimr-bestiary",
+      "name": "Славянский бестиарий",
+      "description": "Существа из славянских поверий, сказок и литературных образов.",
+      "illustration": "media/topics/mythology.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-bestiary-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Любит сбивать путников с дороги, а со своими сородичами может играть в карты на зайцев. Чтобы избавиться от его чар, следует вывернуть одежду наизнанку.",
+            "answer": "Леший."
+          },
+          "source": "https://www.culture.ru/lectures/dictionaries/65341/les",
+          "pendingClue": "AI forest spirit"
+        },
+        {
+          "card": {
+            "id": "kimr-bestiary-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Встречается не только возле водоёмов, но и среди ржаных полей. Может защекотать человека насмерть.",
+            "answer": "Русалка."
+          },
+          "source": "https://m.bigenc.ru/vault/51f60d1dae6d5afd966187c487046d29.pdf",
+          "pendingClue": "AI long-haired woman in rye field"
+        },
+        {
+          "card": {
+            "id": "kimr-bestiary-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Олицетворение несчастья, которое в русских сказках принимает облик женщины с одним глазом.",
+            "answer": "Лихо одноглазое.",
+            "special": {
+              "type": "cat",
+              "topic": "Дурная примета"
+            }
+          },
+          "pendingClue": "AI one-eyed woman"
+        },
+        {
+          "card": {
+            "id": "kimr-bestiary-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Женщина в белом, встречающаяся среди полей в самый разгар дневной жары. Наказывает тех, кто продолжает работать в полдень.",
+            "answer": "Полудница."
+          },
+          "pendingClue": "AI woman in white field"
+        },
+        {
+          "card": {
+            "id": "kimr-bestiary-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Это приземистое существо с железным лицом и телом, покрытым землёй. Самостоятельно передвигается с трудом, однако способно обнаружить человека, скрытого от остальной нечистой силы.",
+            "answer": "Вий."
+          },
+          "source": "https://ru.wikisource.org/wiki/Вий_(Гоголь)/Версия_2",
+          "pendingClue": "AI earth-covered iron-faced creature"
+        }
+      ]
+    },
+    {
+      "id": "kimr-idioms",
+      "name": "Как это перевели?",
+      "description": "Угадайте значение буквального перевода иностранной идиомы.",
+      "illustration": "media/topics/languages.svg",
+      "status": "pending-media",
+      "questions": [
+        {
+          "card": {
+            "id": "kimr-idioms-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Английский: «Когда свиньи полетят». Что означает это выражение?",
+            "answer": "Никогда; когда рак на горе свистнет."
+          },
+          "source": "https://dictionary.cambridge.org/dictionary/english/pigs-can-fly",
+          "pendingClue": "AI flying pigs"
+        },
+        {
+          "card": {
+            "id": "kimr-idioms-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Немецкий: «Иметь помидоры на глазах». Что означает это выражение?",
+            "answer": "Не замечать очевидного."
+          },
+          "source": "https://wortschaetze.uni-graz.at/de/wortschaetze/wortschaetze-nach-themen/belegdatenbank-nahrung/t/tomaten/",
+          "pendingClue": "AI tomatoes over eyes"
+        },
+        {
+          "card": {
+            "id": "kimr-idioms-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Английский: «Лаять не на то дерево». Что означает это выражение?",
+            "answer": "Идти по ложному следу; действовать в неверном направлении."
+          },
+          "source": "https://dictionary.cambridge.org/us/dictionary/english/barking-up-the-wrong-tree",
+          "pendingClue": "AI dog barking up wrong tree"
+        },
+        {
+          "card": {
+            "id": "kimr-idioms-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Английский: «Взять дождевой талон». Что означает это выражение?",
+            "answer": "Отказаться от приглашения сейчас, но договориться о встрече в другой раз."
+          },
+          "source": "https://dictionary.cambridge.org/us/dictionary/english/take-a-rain-check-on",
+          "pendingClue": "AI rain voucher"
+        },
+        {
+          "card": {
+            "id": "kimr-idioms-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Шведский: «Въехать на бутерброде с креветками». Что означает это выражение?",
+            "answer": "Добиться успеха без особых усилий, благодаря удаче или привилегиям."
+          },
+          "source": "https://www.thelocal.se/20230712/swedish-word-of-the-day-att-glida-in-pa-en-rakmacka",
+          "pendingClue": "AI surfing on shrimp sandwich"
+        }
+      ]
+    }
+  ],
+  "final": {
+    "category": "Неопознанный летательный объект",
+    "question": "В декабре 1955 года случайный телефонный звонок ребёнка в командный центр противовоздушной обороны США положил начало необычной ежегодной традиции. За кем с тех пор ежегодно следит командование ПВО Северной Америки в канун Рождества?",
+    "answer": "Санта-Клаус (Санта).",
+    "source": "https://www.norad.mil/NORAD-Tracks-Santa/"
+  },
+  "credits": [
+    {
+      "file": "media/questions/kimr-place-01.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Barcelona_Sagrada_Familia_Nativity_facade_reflection_01.jpg",
+      "author": "Ad Meskens",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "changes": "Изменён размер при подготовке к игре."
+    },
+    {
+      "file": "media/questions/kimr-place-02.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Ortak%C3%B6y_Mosque_and_Bosphorus_Bridge,_March_2024_01.jpg",
+      "author": "Calistemon",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "changes": "Изменён размер при подготовке к игре."
+    },
+    {
+      "file": "media/questions/kimr-place-03.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Ascensor_Artiller%C3%ADa.jpg",
+      "author": "Javier Rubilar from Santiago, Chile",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "changes": "Изменён размер при подготовке к игре."
+    },
+    {
+      "file": "media/questions/kimr-place-04.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Kazan_Kremlin_Qolsharif_Mosque_08-2016_img2.jpg",
+      "author": "A.Savin",
+      "license": "FAL",
+      "licenseUrl": "http://artlibre.org/licence/lal/en",
+      "changes": "Изменён размер при подготовке к игре."
+    },
+    {
+      "file": "media/questions/kimr-place-05.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Bete_Giyorgis_03.jpg",
+      "author": "Bernard Gagnon",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "changes": "Изменён размер при подготовке к игре."
+    },
+    {
+      "file": "media/questions/kimr-trace-04.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Scots_pine_cones_eaten_by_squirrels,_Ochiltree,_East_Ayrshire.jpg",
+      "author": "Rosser1954",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "changes": "Изменён размер при подготовке к игре."
+    },
+    {
+      "file": "media/questions/kimr-trace-05.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Sand_bubbler_crab_pellets_Khao_Lak_--1.jpg",
+      "author": "Zinneke",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "changes": "Изменён размер при подготовке к игре."
+    }
+  ]
+}

@@ -10,9 +10,8 @@ const dir=path.join(root,'games','polnoch','questions');
 const shared = path.join(root, 'question-bank');
 const bank=JSON.parse(fs.readFileSync(path.join(shared,'bank.json'),'utf8'));
 const sets=JSON.parse(fs.readFileSync(path.join(dir,'sets.json'),'utf8'));
-test('repository bank contains 25 complete topics for five rounds',()=>{
- assert.equal(bank.topics.length,25);
- assert.equal(bank.topics.reduce((n,t)=>n+t.questions.length,0),125);
+test('repository bank contains complete topics for at least five rounds',()=>{
+ assert.ok(bank.topics.length>=25);
  assert.deepEqual(validateBank(bank),[]);
 });
 test('every topic image exists and every prepared round references five valid topics',()=>{
@@ -20,8 +19,9 @@ test('every topic image exists and every prepared round references five valid to
   assert.ok(fs.existsSync(path.join(shared,topic.illustration)),topic.id);
   assert.ok(topic.description.length<=256,topic.id);
  }
- assert.equal(sets.sets.length,2);
- assert.equal(new Set(sets.sets.map(set=>set.name)).size,2);
+ assert.ok(sets.sets.length>=2);
+ assert.equal(new Set(sets.sets.map(set=>set.name)).size,sets.sets.length);
+ assert.equal(new Set(sets.sets.map(set=>set.id)).size,sets.sets.length);
  for(const set of sets.sets)for(const round of set.rounds){
   assert.equal(round.themeIds.length,5);
   assert.equal(new Set(round.themeIds).size,5);
@@ -57,5 +57,41 @@ test('retired game questions retain answers and illustrations in the shared bank
     assert.equal(new Set(entry.answer).size, 6);
    }
   }
+ }
+});
+
+test('Kimr Santa draft preserves all 75 cards and exposes only playable topics',()=>{
+ const draft=JSON.parse(fs.readFileSync(path.join(shared,'drafts','kimr-santa.json'),'utf8'));
+ assert.equal(draft.name,'Кимрский Санта');
+ assert.equal(draft.status,'draft');
+ assert.equal(draft.rounds.length,3);
+ assert.equal(draft.themes.length,15);
+ assert.deepEqual(draft.rounds.flatMap(round=>round.themeIds),draft.themes.map(topic=>topic.id));
+ assert.equal(new Set(draft.themes.map(topic=>topic.id)).size,15);
+ assert.ok(draft.final.question && draft.final.answer && draft.final.category);
+ for(const topic of draft.themes){
+  assert.deepEqual(topic.questions.map(q=>q.card.value),[100,200,300,400,500]);
+  const active=bank.topics.find(t=>t.id===topic.id);
+  if(topic.status==='playable'){
+   assert.ok(active,topic.id);
+   assert.deepEqual(active.questions,topic.questions.map(q=>q.card));
+   assert.ok(topic.questions.every(q=>!q.pendingClue && !q.pendingAnswer));
+  }else{
+   assert.equal(active,undefined,topic.id);
+   assert.ok(topic.questions.some(q=>q.pendingClue || q.pendingAnswer));
+  }
+  for(const q of topic.questions){
+   assert.ok(q.card.answer,q.card.id);
+   for(const image of [q.card.image,q.card.answerImage].filter(Boolean)){
+    assert.ok(fs.statSync(path.join(shared,image.src)).size>100,q.card.id);
+    assert.ok(image.alt,q.card.id);
+   }
+  }
+ }
+ assert.ok(!sets.sets.some(set=>set.id===draft.id));
+ assert.ok(draft.credits.length>=7);
+ for(const credit of draft.credits){
+  assert.ok(credit.author && credit.source && credit.license,credit.file);
+  assert.ok(fs.existsSync(path.join(shared,credit.file)));
  }
 });

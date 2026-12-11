@@ -1075,6 +1075,317 @@
           "answer": "Тор."
         }
       ]
+    },
+    {
+      "id": "kimr-cropped-cinema",
+      "name": "Кино по иллюстрации сцены",
+      "description": "Угадайте фильм по оригинальной иллюстрации детали сцены. Это не кадр из фильма.",
+      "illustration": "media/topics/cinema.svg",
+      "questions": [
+        {
+          "id": "kimr-cropped-cinema-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Назовите фильм по иллюстрации детали сцены.",
+          "answer": "Гарри Поттер и философский камень (Harry Potter and the Philosopher’s Stone).",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-film-01.svg",
+            "alt": "Оригинальная иллюстрация детали сцены"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-film-01-a.svg",
+            "alt": "Оригинальная иллюстрация сцены"
+          }
+        },
+        {
+          "id": "kimr-cropped-cinema-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Назовите фильм по иллюстрации детали сцены.",
+          "answer": "Иван Васильевич меняет профессию.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-film-02.svg",
+            "alt": "Оригинальная иллюстрация детали сцены"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-film-02-a.svg",
+            "alt": "Оригинальная иллюстрация сцены"
+          }
+        },
+        {
+          "id": "kimr-cropped-cinema-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Назовите фильм по иллюстрации детали сцены.",
+          "answer": "Поймай меня, если сможешь (Catch Me If You Can).",
+          "special": {
+            "type": "auction"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-film-03.svg",
+            "alt": "Оригинальная иллюстрация детали сцены"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-film-03-a.svg",
+            "alt": "Оригинальная иллюстрация сцены"
+          }
+        },
+        {
+          "id": "kimr-cropped-cinema-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Назовите фильм по иллюстрации детали сцены.",
+          "answer": "Кин-дза-дза!",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-film-04.svg",
+            "alt": "Оригинальная иллюстрация детали сцены"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-film-04-a.svg",
+            "alt": "Оригинальная иллюстрация сцены"
+          }
+        },
+        {
+          "id": "kimr-cropped-cinema-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Назовите фильм по иллюстрации детали сцены.",
+          "answer": "Престиж (The Prestige).",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-film-05.svg",
+            "alt": "Оригинальная иллюстрация детали сцены"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-film-05-a.svg",
+            "alt": "Оригинальная иллюстрация сцены"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-new-year",
+      "name": "Новый год с местными странностями",
+      "description": "Необычные праздничные обычаи разных стран.",
+      "illustration": "media/topics/world.svg",
+      "questions": [
+        {
+          "id": "kimr-new-year-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Что традиционно кладут в красные конверты, которыми обмениваются на китайский Новый год?",
+          "answer": "Деньги.",
+          "image": null
+        },
+        {
+          "id": "kimr-new-year-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "В некоторых семьях на Крите в новогодний период на дверь вешают растение. Какое? Оно способно прорастать даже без земли.",
+          "answer": "Луковица морского лука; принять луковицу.",
+          "image": null
+        },
+        {
+          "id": "kimr-new-year-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "В Шри-Ланке в апреле, на сингальский и тамильский Новый год, содержимое глиняного горшка должно закипеть и перелиться через край. Что в горшке?",
+          "answer": "Молоко.",
+          "special": {
+            "type": "cat",
+            "topic": "Что в горшке?"
+          },
+          "image": null
+        },
+        {
+          "id": "kimr-new-year-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Что происходит с регулярными рейсами аэропорта Бали в праздник Ньепи примерно на сутки?",
+          "answer": "Останавливаются; аэропорт закрыт для регулярных рейсов (кроме экстренных исключений).",
+          "image": null
+        },
+        {
+          "id": "kimr-new-year-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "В английском Аллендейле на Новый год жители несут по улицам горящие бочки на голове. Зачем их несут к центру деревни?",
+          "answer": "Чтобы зажечь общий праздничный костёр.",
+          "image": null
+        }
+      ]
+    },
+    {
+      "id": "kimr-photo-places",
+      "name": "Где это снято?",
+      "description": "Угадайте страну или город по настоящей фотографии.",
+      "illustration": "media/topics/geography.svg",
+      "questions": [
+        {
+          "id": "kimr-photo-places-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Назовите город.",
+          "answer": "Барселона, Испания.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-place-01.jpg",
+            "alt": "Фотография места"
+          }
+        },
+        {
+          "id": "kimr-photo-places-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Назовите город.",
+          "answer": "Стамбул, Турция.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-place-02.jpg",
+            "alt": "Фотография места"
+          }
+        },
+        {
+          "id": "kimr-photo-places-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Назовите страну.",
+          "answer": "Чили (Вальпараисо).",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-place-03.jpg",
+            "alt": "Фотография места"
+          }
+        },
+        {
+          "id": "kimr-photo-places-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Назовите город.",
+          "answer": "Казань, Россия.",
+          "special": {
+            "type": "cat",
+            "topic": "Город по фотографии"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-place-04.jpg",
+            "alt": "Фотография места"
+          }
+        },
+        {
+          "id": "kimr-photo-places-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Назовите страну.",
+          "answer": "Эфиопия (Лалибэла, церковь Святого Георгия).",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-place-05.jpg",
+            "alt": "Фотография места"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-closest",
+      "name": "На сколько хватит?",
+      "description": "Ближе к числу: один закрытый ответ на игрока; ведущий сравнивает догадки вручную.",
+      "illustration": "media/topics/logic.svg",
+      "questions": [
+        {
+          "id": "kimr-closest-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "На один подарок нужно 40 см ленты. Сколько полных подарков можно обвязать пятиметровой лентой?",
+          "answer": "12 подарков.",
+          "image": null
+        },
+        {
+          "id": "kimr-closest-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Есть 1800 ₽, доставка стоит 360 ₽, одна порция — 180 ₽. Сколько полных порций можно купить?",
+          "answer": "8 порций.",
+          "image": null
+        },
+        {
+          "id": "kimr-closest-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Гирлянда горит 20 секунд каждой минуты, а следующие 40 секунд выключена и не расходует заряд. Батарейки рассчитаны на три часа непрерывного свечения. Сколько часов она проработает? Округлите до целого часа.",
+          "answer": "9 часов (точно 8 ч 59 мин 20 с до окончательного гашения).",
+          "image": null
+        },
+        {
+          "id": "kimr-closest-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Есть три бутылки по 1,25 л напитка. 600 мл отлили, порция — 180 мл. На сколько полных порций хватит остатка?",
+          "answer": "17 порций.",
+          "image": null
+        },
+        {
+          "id": "kimr-closest-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "В начале имеется 6 кг льда. За каждый час тает ровно четверть оставшейся массы. Сколько полных порций по 150 г получится спустя три часа?",
+          "answer": "16 порций; остаток 2,53125 кг.",
+          "image": null
+        }
+      ]
+    },
+    {
+      "id": "kimr-ai-movies",
+      "name": "Кино по всратому ИИ-описанию",
+      "description": "Угадайте известный фильм по абсурдному пересказу нейросети.",
+      "illustration": "media/topics/cinema.svg",
+      "questions": [
+        {
+          "id": "kimr-ai-movies-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Трое учёных потеряли работу и открыли службу по отлову жильцов, которые не платят за квартиру уже после смерти. Первый крупный заказ закончился конфликтом с десертом размером с дом.",
+          "answer": "Охотники за привидениями (Ghostbusters).",
+          "image": null
+        },
+        {
+          "id": "kimr-ai-movies-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Студент приехал собирать фольклор. Местные пригласили его поучаствовать в якобы традиционной свадьбе, но забыли уточнить, что невесту вообще не спрашивали. Полевую работу пришлось продолжать в режиме спасательной операции.",
+          "answer": "Кавказская пленница, или Новые приключения Шурика.",
+          "image": null
+        },
+        {
+          "id": "kimr-ai-movies-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Добрый вечер. При проверке обнаружилось, что ключ исправен, мебель привычная и адрес правильный. Есть только одно расхождение: собственница квартиры и город.",
+          "answer": "Ирония судьбы, или С лёгким паром!",
+          "image": null
+        },
+        {
+          "id": "kimr-ai-movies-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Официантка нашла в стене коробку и решила заняться чужими жизнями без предварительной записи. Самый успешный кейс: садовый гном уехал за границу и стал присылать отцу фотографии вместо совета «пап, тебе пора в отпуск».",
+          "answer": "Амели (Le Fabuleux Destin d’Amélie Poulain).",
+          "image": null
+        },
+        {
+          "id": "kimr-ai-movies-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Программист попадает в коллектив людей, питающихся одинаковой кашей. В рамках профессиональной переподготовки лысый ребёнок сообщает ему об отсутствии ложки, а герой обнаруживает, что законы физики носят рекомендательный характер.",
+          "answer": "Матрица (The Matrix).",
+          "image": null
+        }
+      ]
     }
   ]
 }

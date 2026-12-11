@@ -61,6 +61,9 @@
           if (question.presentation === 'image' && question.image?.src) {
             card.image = { ...question.image, src: '../../question-bank/' + question.image.src };
           }
+          if (question.answerImage?.src) {
+            card.answerImage = { ...question.answerImage, src: '../../question-bank/' + question.answerImage.src };
+          }
           if (topicIndex === auctionTopic && card.price === 500 && !card.special) {
             card.special = { type: 'auction' };
           }
@@ -554,7 +557,7 @@
   }
 
   function adjudicate(card, label, eligible, points, miss = 0, sharedQuestionId = null, roomQuestionStarted = false, stakeAmounts = null) {
-    const image = card.image || media.quiz?.[card.id];
+    const image = card.image === null ? undefined : (card.image || media.quiz?.[card.id]);
     try { questionHistory.markAsked(card.questionId || String(card.id)); } catch {}
     const attempted = new Set();
     let selected = null;
@@ -605,7 +608,7 @@
       if (Number.isInteger(winner)) scene.award = { player: winner, points: deltas[winner] };
       revealAnswer(card.answer);
       const revealed = el('revealed-clue');
-      revealed.innerHTML = answerMarkup(card.answer, image, true, true) +
+      revealed.innerHTML = answerMarkup(card.answer, image, true, true, card.answerImage) +
         (Number.isInteger(winner) ? '<p class="stage-award">' + player(winner) + ' · +' + deltas[winner] + ' за вопрос</p>' : '');
       revealed.hidden = false;
       el('scores').querySelectorAll('.player.answering').forEach(row => row.classList.remove('answering'));
@@ -782,9 +785,9 @@
       (image ? '<img class="clue-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') + '</div>';
   }
 
-  function answerMarkup(answer, questionImage, compact = false, revealed = false) {
+  function answerMarkup(answer, questionImage, compact = false, revealed = false, answerImage = null) {
     if (!revealed) return '';
-    const image = stage?.showAnswerImages && questionImage && media.answers?.[questionImage.src];
+    const image = stage?.showAnswerImages && (answerImage || (questionImage && media.answers?.[questionImage.src]));
     return '<section class="host-answer' + (compact ? ' host-answer-compact' : '') + '"><h3>Правильный ответ</h3><div class="answer">' + escapeText(answer) + '</div>' +
       (image ? '<img class="host-answer-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') +
       '</section>';
@@ -878,8 +881,8 @@
           auctionRules.deductOnMiss ? firstStake : 0, id, true, stakes);
         return;
       }
-      const image = card.image || media.quiz?.[card.id];
-      openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, true, card.presentation) + answerMarkup(card.answer, image, false, true) +
+      const image = card.image === null ? undefined : (card.image || media.quiz?.[card.id]);
+      openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, true, card.presentation) + answerMarkup(card.answer, image, false, true, card.answerImage) +
         '<p>Никто не сделал положительную ставку.</p>',
         '<button id="commit" class="primary">К игровому полю</button>');
       el('clock').hidden = true;

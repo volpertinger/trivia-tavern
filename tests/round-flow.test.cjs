@@ -77,3 +77,23 @@ test('photo cards resolve shared media on every load without changing older imag
   assert.deepEqual(paths(build(rounds)), expected);
   assert.equal(photo.image.src, 'media/questions/cinema.webp');
 });
+
+test('shared answer art is resolved without changing the source bank and is hidden before reveal', () => {
+  const start = source.indexOf('  function activateRounds(');
+  const end = source.indexOf('  if (bankMode)', start);
+  const build = compileFunction('let rounds, cards, board;' + source.slice(start, end) +
+    'return input => { activateRounds(input); return board[0].cards[0]; };', ['state'])({ games: { quiz: {} } });
+  const question = { id: 'illustrated', value: 100, presentation: 'image',
+    image: { src: 'media/questions/detail.svg', alt: 'Detail' },
+    answerImage: { src: 'media/questions/answer.svg', alt: 'Scene' } };
+  const rounds = [{ topics: [{ name: 'Cinema', questions: [question] }] }];
+  const card = build(rounds);
+  assert.equal(card.answerImage.src, '../../question-bank/media/questions/answer.svg');
+  assert.equal(question.answerImage.src, 'media/questions/answer.svg');
+  const markupStart = source.indexOf('  function answerMarkup(');
+  const markupEnd = source.indexOf('  function readinessMarkup(', markupStart);
+  const render = compileFunction(source.slice(markupStart, markupEnd) + 'return answerMarkup;',
+    ['stage', 'media', 'escapeText'])({ showAnswerImages: true }, {}, String);
+  assert.equal(render('Answer', card.image, false, false, card.answerImage), '');
+  assert.match(render('Answer', card.image, false, true, card.answerImage), /answer\.svg/);
+});
