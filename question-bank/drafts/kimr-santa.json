@@ -261,8 +261,8 @@
     },
     {
       "id": "kimr-ai-insides",
-      "name": "ИИ разобрал бытовую вещь",
-      "description": "Угадайте предмет по созданному ИИ изображению его внутренних механизмов.",
+      "name": "ИИ изобразил бытовую вещь",
+      "description": "Угадайте бытовой прибор по абсурдной визуальной ассоциации, созданной ИИ.",
       "illustration": "media/topics/technology.svg",
       "status": "playable",
       "questions": [
@@ -276,7 +276,7 @@
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-ai-insides-100.png",
-              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+              "alt": "Абсурдная визуальная ассоциация, созданная ИИ"
             },
             "answerImage": {
               "src": "media/questions/kimr-ai-insides-100-answer.png",
@@ -294,7 +294,7 @@
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-ai-insides-200.png",
-              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+              "alt": "Абсурдная визуальная ассоциация, созданная ИИ"
             },
             "answerImage": {
               "src": "media/questions/kimr-ai-insides-200-answer.png",
@@ -312,7 +312,7 @@
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-ai-insides-300.png",
-              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+              "alt": "Абсурдная визуальная ассоциация, созданная ИИ"
             },
             "answerImage": {
               "src": "media/questions/kimr-ai-insides-300-answer.png",
@@ -330,7 +330,7 @@
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-ai-insides-400.png",
-              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+              "alt": "Абсурдная визуальная ассоциация, созданная ИИ"
             },
             "answerImage": {
               "src": "media/questions/kimr-ai-insides-400-answer.png",
@@ -348,7 +348,7 @@
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-ai-insides-500.png",
-              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+              "alt": "Абсурдная визуальная ассоциация, созданная ИИ"
             },
             "answerImage": {
               "src": "media/questions/kimr-ai-insides-500-answer.png",
