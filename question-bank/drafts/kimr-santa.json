@@ -548,7 +548,7 @@
       "name": "Сколько за это платят?",
       "description": "Угадайте месячную сумму из реальных вакансий. Допуск ±20%.",
       "illustration": "media/topics/numbers.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
@@ -556,10 +556,14 @@
             "difficulty": "easy",
             "value": 100,
             "question": "Смотритель и экскурсовод в московском антикафе с морскими свинками: уход, экскурсии, общение с гостями, чистка клеток. Какова нижняя граница месячной оплаты?",
-            "answer": "60 000 ₽; зачёт 48 000–72 000 ₽."
+            "answer": "60 000 ₽; зачёт 48 000–72 000 ₽.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-salary-100-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
-          "source": "https://nesiditsa.ru/vacancy/138160642",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://nesiditsa.ru/vacancy/138160642"
         },
         {
           "card": {
@@ -567,10 +571,14 @@
             "difficulty": "easy",
             "value": 200,
             "question": "Дегустатор шаурмы: пробовать 2–3 вида шаурмы и напитки, давать обратную связь, заполнять отчёты, контролировать качество на двух точках. Какова нижняя граница месячной оплаты на руки?",
-            "answer": "150 000 ₽; зачёт 120 000–180 000 ₽."
+            "answer": "150 000 ₽; зачёт 120 000–180 000 ₽.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-salary-200-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
-          "source": "https://talent-move.ru/jobs/degustator-shaurmy-shaurmeals-271125-87104/",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://talent-move.ru/jobs/degustator-shaurmy-shaurmeals-271125-87104/"
         },
         {
           "card": {
@@ -578,10 +586,14 @@
             "difficulty": "medium",
             "value": 300,
             "question": "Мастер обработки копыт коров, обучающийся с нуля. В объявлении обещают за 1,5 года вырасти до специалиста. Какая верхняя граница потенциального дохода в месяц указана?",
-            "answer": "400 000 ₽; зачёт 320 000–480 000 ₽. Это потенциальный доход опытного специалиста, не начальный оклад."
+            "answer": "400 000 ₽; зачёт 320 000–480 000 ₽. Это потенциальный доход опытного специалиста, не начальный оклад.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-salary-300-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
-          "source": "https://finder.work/vacancies/37117900",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://finder.work/vacancies/37117900"
         },
         {
           "card": {
@@ -589,10 +601,14 @@
             "difficulty": "medium",
             "value": 400,
             "question": "Удалённый разметчик данных для нейросетей Team Force: классификация данных, оценка ответов, свободный график и сдельная работа. Какова верхняя граница месячной оплаты до налогов?",
-            "answer": "30 000 ₽; зачёт 24 000–36 000 ₽."
+            "answer": "30 000 ₽; зачёт 24 000–36 000 ₽.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-salary-400-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
-          "source": "https://udalenka.work/vacancy/Razmetchik-dannykh-dlya-neyrosetey-team-force-2/",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://udalenka.work/vacancy/Razmetchik-dannykh-dlya-neyrosetey-team-force-2/"
         },
         {
           "card": {
@@ -600,10 +616,14 @@
             "difficulty": "hard",
             "value": 500,
             "question": "Senior ML Engineer в команде синтеза речи Сбера: генеративные модели TTS, LLM, клонирование голоса, RL. Какова верхняя граница месячной зарплаты на руки?",
-            "answer": "900 000 ₽; зачёт 720 000–1 080 000 ₽."
+            "answer": "900 000 ₽; зачёт 720 000–1 080 000 ₽.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-salary-500-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
-          "source": "https://getmatch.ru/vacancies/34221-senior-ml-engineer-s-opytom-v",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://getmatch.ru/vacancies/34221-senior-ml-engineer-s-opytom-v"
         }
       ]
     },
@@ -684,10 +704,13 @@
             "difficulty": "easy",
             "value": 100,
             "question": "Кто оставил этот след?",
-            "answer": "Крот."
+            "answer": "Крот.",
+            "answerImage": {
+              "src": "media/questions/kimr-animal-traces-100-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
-          "pendingClue": "molehill",
-          "pendingAnswer": "Фотография животного"
+          "pendingClue": "molehill"
         },
         {
           "card": {
@@ -695,10 +718,13 @@
             "difficulty": "easy",
             "value": 200,
             "question": "Кто оставил этот след?",
-            "answer": "Кошка; кошачье."
+            "answer": "Кошка; кошачье.",
+            "answerImage": {
+              "src": "media/questions/kimr-animal-traces-200-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
-          "pendingClue": "cat paw tracks",
-          "pendingAnswer": "Фотография животного"
+          "pendingClue": "cat paw tracks"
         },
         {
           "card": {
@@ -706,10 +732,13 @@
             "difficulty": "medium",
             "value": 300,
             "question": "Кто перекопал землю?",
-            "answer": "Кабан."
+            "answer": "Кабан.",
+            "answerImage": {
+              "src": "media/questions/kimr-animal-traces-300-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
-          "pendingClue": "wild boar rooting",
-          "pendingAnswer": "Фотография животного"
+          "pendingClue": "wild boar rooting"
         },
         {
           "card": {
@@ -722,9 +751,12 @@
             "image": {
               "src": "media/questions/kimr-trace-04.jpg",
               "alt": "Фотография следа животного"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-animal-traces-400-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
             }
-          },
-          "pendingAnswer": "Фотография животного"
+          }
         },
         {
           "card": {
@@ -740,9 +772,12 @@
             "image": {
               "src": "media/questions/kimr-trace-05.jpg",
               "alt": "Фотография следа животного"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-animal-traces-500-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
             }
-          },
-          "pendingAnswer": "Фотография животного"
+          }
         }
       ]
     },
@@ -818,11 +853,14 @@
             "difficulty": "easy",
             "value": 100,
             "question": "Что рекламируется?",
-            "answer": "Автомобильные шины Michelin."
+            "answer": "Автомобильные шины Michelin.",
+            "answerImage": {
+              "src": "media/questions/kimr-vintage-ads-100-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
           "source": "https://michelinmedia.com/the-history-of-the-michelin-man/",
-          "pendingClue": "Michelin Bibendum 1898 Nunc est bibendum",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+          "pendingClue": "Michelin Bibendum 1898 Nunc est bibendum"
         },
         {
           "card": {
@@ -830,11 +868,14 @@
             "difficulty": "easy",
             "value": 200,
             "question": "Вы нажимаете кнопку, остальное делаем мы. Какой товар рекламируется?",
-            "answer": "Фотоаппарат Kodak."
+            "answer": "Фотоаппарат Kodak.",
+            "answerImage": {
+              "src": "media/questions/kimr-vintage-ads-200-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
           "source": "https://artsandculture.google.com/asset/lgGXR6am_WvVAA",
-          "pendingClue": "Kodak 1889 ad",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+          "pendingClue": "Kodak 1889 ad"
         },
         {
           "card": {
@@ -842,10 +883,13 @@
             "difficulty": "medium",
             "value": 300,
             "question": "Что рекламируется?",
-            "answer": "Кофе Эйнем."
+            "answer": "Кофе Эйнем.",
+            "answerImage": {
+              "src": "media/questions/kimr-vintage-ads-300-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
-          "pendingClue": "Einem coffee samovar advert",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+          "pendingClue": "Einem coffee samovar advert"
         },
         {
           "card": {
@@ -853,11 +897,14 @@
             "difficulty": "medium",
             "value": 400,
             "question": "Вечно подружка невесты, никогда не невеста. Реклама связывает это с неприятным запахом изо рта. Что продавали?",
-            "answer": "Ополаскиватель для рта Listerine."
+            "answer": "Ополаскиватель для рта Listerine.",
+            "answerImage": {
+              "src": "media/questions/kimr-vintage-ads-400-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
+            }
           },
           "source": "https://www.usmodernist.org/HG/HG-1924-03.pdf#page=55",
-          "pendingClue": "Listerine March 1924 ad",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+          "pendingClue": "Listerine March 1924 ad"
         },
         {
           "card": {
@@ -868,10 +915,13 @@
             "answer": "Туалетная бумага.",
             "special": {
               "type": "auction"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-vintage-ads-500-answer.png",
+              "alt": "Иллюстрация ответа, созданная ИИ"
             }
           },
-          "pendingClue": "1919 toilet tissue bathroom ad",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+          "pendingClue": "1919 toilet tissue bathroom ad"
         }
       ]
     },
