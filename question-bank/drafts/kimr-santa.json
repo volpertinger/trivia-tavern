@@ -205,7 +205,7 @@
       "name": "Меню без названий",
       "description": "Угадайте блюдо по составу или необычной технологии приготовления.",
       "illustration": "media/topics/food.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
@@ -213,9 +213,13 @@
             "difficulty": "easy",
             "value": 100,
             "question": "Выкладывают красные помидоры, белую моцареллу и зелёный базилик. Как называется этот итальянский салат?",
-            "answer": "Капрезе."
-          },
-          "pendingAnswer": "Фотография ответа"
+            "answer": "Капрезе.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-menu-100-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -223,9 +227,13 @@
             "difficulty": "easy",
             "value": 200,
             "question": "Сырой картофель натирают и обжаривают небольшими лепёшками. Как называют это блюдо в белорусской кухне?",
-            "answer": "Драники; деруны, картофельные оладьи."
-          },
-          "pendingAnswer": "Фотография ответа"
+            "answer": "Драники; деруны, картофельные оладьи.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-menu-200-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -233,9 +241,13 @@
             "difficulty": "medium",
             "value": 300,
             "question": "Говядину режут тонкими полосками поперёк волокон, обжаривают с луком и тушат в сметанном соусе. Как называется блюдо?",
-            "answer": "Бефстроганов."
-          },
-          "pendingAnswer": "Фотография ответа"
+            "answer": "Бефстроганов.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-menu-300-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -243,9 +255,13 @@
             "difficulty": "medium",
             "value": 400,
             "question": "Обжаренные полоски теста перемешивают с мёдом и выкладывают горкой. Как называется это татарское лакомство?",
-            "answer": "Чак-чак."
-          },
-          "pendingAnswer": "Фотография ответа"
+            "answer": "Чак-чак.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-menu-400-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -253,9 +269,13 @@
             "difficulty": "hard",
             "value": 500,
             "question": "Пирожки из теста с начинкой из рубленого мяса и лука прилепляют к горячей внутренней стенке тандыра. Что готовят?",
-            "answer": "Тандырную самсу; самса."
-          },
-          "pendingAnswer": "Фотография ответа"
+            "answer": "Тандырную самсу; самса.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-menu-500-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
+          }
         }
       ]
     },
@@ -363,7 +383,7 @@
       "name": "Одна звезда. Что купили?",
       "description": "Адаптированные отзывы покупателей с низкой оценкой. Назовите товар.",
       "illustration": "media/topics/facts.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
@@ -371,9 +391,13 @@
             "difficulty": "easy",
             "value": 100,
             "question": "Нижняя часть густая, середина почти пустая, сверху всё торчит. Что купил автор отзыва?",
-            "answer": "Искусственная ёлка."
-          },
-          "pendingAnswer": "Фотография ответа"
+            "answer": "Искусственная ёлка.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-one-star-100-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -381,9 +405,13 @@
             "difficulty": "easy",
             "value": 200,
             "question": "Если сначала надо поработать деревянной ложкой, зачем вообще нужен таймер? Что купил автор отзыва?",
-            "answer": "Хлебопечка."
-          },
-          "pendingAnswer": "Фотография ответа"
+            "answer": "Хлебопечка.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-one-star-200-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -391,9 +419,13 @@
             "difficulty": "medium",
             "value": 300,
             "question": "Участок маленький, но несколько мест осталось нетронутыми. К краям тоже не подошла. Что купили?",
-            "answer": "Робот-газонокосилка."
-          },
-          "pendingAnswer": "Фотография ответа"
+            "answer": "Робот-газонокосилка.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-one-star-300-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -401,9 +433,13 @@
             "difficulty": "medium",
             "value": 400,
             "question": "Первый раз включила на тройке, потом на двойке. Даже на половине пережаривает. Для печенья, может быть, сгодится. Что купили?",
-            "answer": "Вафельница."
-          },
-          "pendingAnswer": "Фотография ответа"
+            "answer": "Вафельница.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-one-star-400-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -414,9 +450,13 @@
             "answer": "Льдогенератор.",
             "special": {
               "type": "auction"
+            },
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-one-star-500-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
             }
-          },
-          "pendingAnswer": "Фотография ответа"
+          }
         }
       ]
     },
@@ -899,7 +939,7 @@
       "name": "Инструкция к чему?",
       "description": "Назовите предмет по адаптированному фрагменту настоящей инструкции.",
       "illustration": "media/topics/technology.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
@@ -907,10 +947,14 @@
             "difficulty": "easy",
             "value": 100,
             "question": "После распаковки изделие может иметь неправильную форму. Для полного восстановления потребуется до 72 часов.",
-            "answer": "Матрас IKEA; матрас."
+            "answer": "Матрас IKEA; матрас.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-instructions-100-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
           },
-          "source": "https://www.ikea.com/us/en/manuals/haugsvaer-hybrid-mattress-firm-dark-gray__AA-1871891-1-1.pdf",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://www.ikea.com/us/en/manuals/haugsvaer-hybrid-mattress-firm-dark-gray__AA-1871891-1-1.pdf"
         },
         {
           "card": {
@@ -918,10 +962,14 @@
             "difficulty": "easy",
             "value": 200,
             "question": "Начните с формирования белой ромашки вокруг жёлтой сердцевины. Затем превратите её в белый крест.",
-            "answer": "Кубик Рубика."
+            "answer": "Кубик Рубика.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-instructions-200-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
           },
-          "source": "https://rubiks.com/solve-guide",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://rubiks.com/solve-guide"
         },
         {
           "card": {
@@ -929,10 +977,14 @@
             "difficulty": "medium",
             "value": 300,
             "question": "На некоторое время поместите только что полученный плоский предмет под мышку или во внутренний карман куртки. Не трясите и не сдавливайте его.",
-            "answer": "Моментальная фотография Polaroid; снимок моментальной печати."
+            "answer": "Моментальная фотография Polaroid; снимок моментальной печати.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-instructions-300-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
           },
-          "source": "https://support.polaroid.com/hc/en-us/articles/115012362807-Shielding-your-photos-from-light",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://support.polaroid.com/hc/en-us/articles/115012362807-Shielding-your-photos-from-light"
         },
         {
           "card": {
@@ -943,10 +995,14 @@
             "answer": "Шоколадный фонтан.",
             "special": {
               "type": "auction"
+            },
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-instructions-400-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
             }
           },
-          "source": "https://manuals.plus/m/b9f02748f0fe93ed9765461438991f230eb3c76745cd44beea2e9a87e21308c6",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://manuals.plus/m/b9f02748f0fe93ed9765461438991f230eb3c76745cd44beea2e9a87e21308c6"
         },
         {
           "card": {
@@ -954,10 +1010,14 @@
             "difficulty": "hard",
             "value": 500,
             "question": "Извлечение занимает около 5–7 секунд. Запрещается использовать прибор в качестве ручки для переноски ёмкости, пока он находится в ней.",
-            "answer": "Электрический штопор."
+            "answer": "Электрический штопор.",
+            "image": null,
+            "answerImage": {
+              "src": "media/questions/kimr-instructions-500-answer.png",
+              "alt": "Изображение ответа, созданное ИИ"
+            }
           },
-          "source": "https://manuals.plus/haushof/hh23104a-electric-wine-opener-set-manual",
-          "pendingAnswer": "Фотография ответа"
+          "source": "https://manuals.plus/haushof/hh23104a-electric-wine-opener-set-manual"
         }
       ]
     },

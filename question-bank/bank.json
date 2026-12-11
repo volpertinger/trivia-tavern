@@ -1614,6 +1614,216 @@
           }
         }
       ]
+    },
+    {
+      "id": "kimr-menu",
+      "name": "Меню без названий",
+      "description": "Угадайте блюдо по составу или необычной технологии приготовления.",
+      "illustration": "media/topics/food.svg",
+      "questions": [
+        {
+          "id": "kimr-menu-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Выкладывают красные помидоры, белую моцареллу и зелёный базилик. Как называется этот итальянский салат?",
+          "answer": "Капрезе.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-menu-100-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-menu-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Сырой картофель натирают и обжаривают небольшими лепёшками. Как называют это блюдо в белорусской кухне?",
+          "answer": "Драники; деруны, картофельные оладьи.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-menu-200-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-menu-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Говядину режут тонкими полосками поперёк волокон, обжаривают с луком и тушат в сметанном соусе. Как называется блюдо?",
+          "answer": "Бефстроганов.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-menu-300-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-menu-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Обжаренные полоски теста перемешивают с мёдом и выкладывают горкой. Как называется это татарское лакомство?",
+          "answer": "Чак-чак.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-menu-400-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-menu-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Пирожки из теста с начинкой из рубленого мяса и лука прилепляют к горячей внутренней стенке тандыра. Что готовят?",
+          "answer": "Тандырную самсу; самса.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-menu-500-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-one-star",
+      "name": "Одна звезда. Что купили?",
+      "description": "Адаптированные отзывы покупателей с низкой оценкой. Назовите товар.",
+      "illustration": "media/topics/facts.svg",
+      "questions": [
+        {
+          "id": "kimr-one-star-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Нижняя часть густая, середина почти пустая, сверху всё торчит. Что купил автор отзыва?",
+          "answer": "Искусственная ёлка.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-one-star-100-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-one-star-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Если сначала надо поработать деревянной ложкой, зачем вообще нужен таймер? Что купил автор отзыва?",
+          "answer": "Хлебопечка.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-one-star-200-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-one-star-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Участок маленький, но несколько мест осталось нетронутыми. К краям тоже не подошла. Что купили?",
+          "answer": "Робот-газонокосилка.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-one-star-300-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-one-star-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Первый раз включила на тройке, потом на двойке. Даже на половине пережаривает. Для печенья, может быть, сгодится. Что купили?",
+          "answer": "Вафельница.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-one-star-400-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-one-star-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Думал, что будет выдавать порциями. Пришлось складывать в морозилку в пакет — всё смерзлось, пакет лопнул. Что купили?",
+          "answer": "Льдогенератор.",
+          "special": {
+            "type": "auction"
+          },
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-one-star-500-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-instructions",
+      "name": "Инструкция к чему?",
+      "description": "Назовите предмет по адаптированному фрагменту настоящей инструкции.",
+      "illustration": "media/topics/technology.svg",
+      "questions": [
+        {
+          "id": "kimr-instructions-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "После распаковки изделие может иметь неправильную форму. Для полного восстановления потребуется до 72 часов.",
+          "answer": "Матрас IKEA; матрас.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-instructions-100-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-instructions-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Начните с формирования белой ромашки вокруг жёлтой сердцевины. Затем превратите её в белый крест.",
+          "answer": "Кубик Рубика.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-instructions-200-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-instructions-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "На некоторое время поместите только что полученный плоский предмет под мышку или во внутренний карман куртки. Не трясите и не сдавливайте его.",
+          "answer": "Моментальная фотография Polaroid; снимок моментальной печати.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-instructions-300-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-instructions-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Если вместо непрерывного потока получаются отдельные капли, добавьте растительное масло. Следите, чтобы кусочки фруктов не попадали в нижнюю чашу.",
+          "answer": "Шоколадный фонтан.",
+          "special": {
+            "type": "auction"
+          },
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-instructions-400-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        },
+        {
+          "id": "kimr-instructions-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Извлечение занимает около 5–7 секунд. Запрещается использовать прибор в качестве ручки для переноски ёмкости, пока он находится в ней.",
+          "answer": "Электрический штопор.",
+          "image": null,
+          "answerImage": {
+            "src": "media/questions/kimr-instructions-500-answer.png",
+            "alt": "Изображение ответа, созданное ИИ"
+          }
+        }
+      ]
     }
   ]
 }
