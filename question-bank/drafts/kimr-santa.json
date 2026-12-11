@@ -264,7 +264,7 @@
       "name": "ИИ разобрал бытовую вещь",
       "description": "Угадайте предмет по созданному ИИ изображению его внутренних механизмов.",
       "illustration": "media/topics/technology.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
@@ -272,10 +272,17 @@
             "difficulty": "easy",
             "value": 100,
             "question": "",
-            "answer": "Тостер."
-          },
-          "pendingClue": "approved AI toaster internals",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+            "answer": "Тостер.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-insides-100.png",
+              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-ai-insides-100-answer.png",
+              "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -283,10 +290,17 @@
             "difficulty": "easy",
             "value": 200,
             "question": "",
-            "answer": "Электрический чайник."
-          },
-          "pendingClue": "approved AI kettle internals",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+            "answer": "Электрический чайник.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-insides-200.png",
+              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-ai-insides-200-answer.png",
+              "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -294,10 +308,17 @@
             "difficulty": "medium",
             "value": 300,
             "question": "",
-            "answer": "Принтер."
-          },
-          "pendingClue": "approved AI printer internals",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+            "answer": "Принтер.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-insides-300.png",
+              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-ai-insides-300-answer.png",
+              "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -305,10 +326,17 @@
             "difficulty": "medium",
             "value": 400,
             "question": "",
-            "answer": "Индукционная варочная панель; индукционная плита."
-          },
-          "pendingClue": "approved AI induction hob internals",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+            "answer": "Индукционная варочная панель; индукционная плита.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-insides-400.png",
+              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-ai-insides-400-answer.png",
+              "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+            }
+          }
         },
         {
           "card": {
@@ -316,10 +344,17 @@
             "difficulty": "hard",
             "value": 500,
             "question": "",
-            "answer": "Кварцевые часы; часы."
-          },
-          "pendingClue": "approved AI quartz clock internals",
-          "pendingAnswer": "Иллюстрация или фотография ответа"
+            "answer": "Кварцевые часы; часы.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-insides-500.png",
+              "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-ai-insides-500-answer.png",
+              "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+            }
+          }
         }
       ]
     },

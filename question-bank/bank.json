@@ -1386,6 +1386,94 @@
           "image": null
         }
       ]
+    },
+    {
+      "id": "kimr-ai-insides",
+      "name": "ИИ разобрал бытовую вещь",
+      "description": "Угадайте предмет по созданному ИИ изображению его внутренних механизмов.",
+      "illustration": "media/topics/technology.svg",
+      "questions": [
+        {
+          "id": "kimr-ai-insides-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "",
+          "answer": "Тостер.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-insides-100.png",
+            "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-ai-insides-100-answer.png",
+            "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+          }
+        },
+        {
+          "id": "kimr-ai-insides-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "",
+          "answer": "Электрический чайник.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-insides-200.png",
+            "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-ai-insides-200-answer.png",
+            "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+          }
+        },
+        {
+          "id": "kimr-ai-insides-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "",
+          "answer": "Принтер.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-insides-300.png",
+            "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-ai-insides-300-answer.png",
+            "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+          }
+        },
+        {
+          "id": "kimr-ai-insides-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "",
+          "answer": "Индукционная варочная панель; индукционная плита.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-insides-400.png",
+            "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-ai-insides-400-answer.png",
+            "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+          }
+        },
+        {
+          "id": "kimr-ai-insides-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "",
+          "answer": "Кварцевые часы; часы.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-insides-500.png",
+            "alt": "Разрозненные детали загадочного бытового механизма, изображённые ИИ"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-ai-insides-500-answer.png",
+            "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+          }
+        }
+      ]
     }
   ]
 }
