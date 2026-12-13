@@ -98,7 +98,7 @@ function isPublicImage(file) {
   if (file.startsWith('/core/assets/avatars/')) {
     return avatarIds.some(id => file === '/core/assets/avatars/' + id + '.svg');
   }
-  if (/^\/question-bank\/media\/(?:topics|questions)\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file)) return true;
+  if (/^\/question-bank\/media\/(?:topics|questions|answers)\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file)) return true;
   if (file.startsWith(pack)) {
     return /^(?:assets|media)\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(file.slice(pack.length));
   }
@@ -200,6 +200,15 @@ function command(action, payload) {
           (scene.questionId ? matchingQuestion : !question || question.closed)) {
         scene.answerRevealed = true;
         scene.answer = answer;
+        const base = 'http://localhost' + pack;
+        if (typeof answerImage?.src === 'string' && URL.canParse(answerImage.src, base)) {
+          const imageUrl = new URL(answerImage.src, base);
+          const src = imageUrl.pathname;
+          if (imageUrl.origin === 'http://localhost' && (src.startsWith('/question-bank/media/') ||
+              src.startsWith(pack + 'media/answers/')) && isPublicImage(src)) {
+            scene.answerImage = { src, alt: typeof answerImage.alt === 'string' ? answerImage.alt : '' };
+          }
+        }
       }
       display = { ...display, scene };
     }

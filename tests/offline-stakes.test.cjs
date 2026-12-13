@@ -11,6 +11,7 @@ const start = source.indexOf('  function collectStakes(');
 const end = source.indexOf('  function resultText(', start);
 const boot = compileFunction(
   'let scene; const present = (...args) => { scene = { question: args[1] }; };' +
+  'const resolveAnswerImage = (_, answerImage) => answerImage;' +
   source.slice(start, end) + 'return { openAuction, openFinal, scene: () => scene };',
   ['room', 'playerIndices', 'game', 'heading', 'escapeText', 'open', 'player', 'el', 'close',
     'auctionRules', 'finalRules', 'adjudicate', 'canOpenFinal', 'finalForGame', 'stage', 'questionMarkup',

@@ -622,9 +622,13 @@
       stage?.setAnswering?.(false);
       if (Number.isInteger(winner)) scene.award = { player: winner, points: deltas[winner] };
       revealAnswer(card.answer);
+      scene.answerImage = resolveAnswerImage(image, card.answerImage);
       const revealed = el('revealed-clue');
-      revealed.innerHTML = answerMarkup(card.answer, image, true, true, card.answerImage) +
+      revealed.innerHTML = answerMarkup(card.answer, image, false, true, card.answerImage) +
         (Number.isInteger(winner) ? '<p class="stage-award">' + player(winner) + ' · +' + deltas[winner] + ' за вопрос</p>' : '');
+      const content = body.querySelector('.question-content');
+      content.querySelector('.clue').hidden = true;
+      content.append(revealed);
       revealed.hidden = false;
       el('scores').querySelectorAll('.player.answering').forEach(row => row.classList.remove('answering'));
       finishAfterMiss.hidden = true;
@@ -802,10 +806,14 @@
 
   function answerMarkup(answer, questionImage, compact = false, revealed = false, answerImage = null) {
     if (!revealed) return '';
-    const image = stage?.showAnswerImages && (answerImage || (questionImage && media.answers?.[questionImage.src]));
+    const image = resolveAnswerImage(questionImage, answerImage);
     return '<section class="host-answer' + (compact ? ' host-answer-compact' : '') + '"><h3>Правильный ответ</h3><div class="answer">' + escapeText(answer) + '</div>' +
       (image ? '<img class="host-answer-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') +
       '</section>';
+  }
+
+  function resolveAnswerImage(questionImage, answerImage) {
+    return stage?.showAnswerImages && (answerImage || (questionImage && media.answers?.[questionImage.src]));
   }
 
   function readinessMarkup(indices, submitted, readyLabel, waitingLabel) {
@@ -897,12 +905,13 @@
         return;
       }
       const image = card.image === null ? undefined : (card.image || media.quiz?.[card.id]);
-      openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, true, card.presentation) + answerMarkup(card.answer, image, false, true, card.answerImage) +
+      openQuestionDialog(heading(escapeText(label)) + '<div id="revealed-clue">' +
+        answerMarkup(card.answer, image, false, true, card.answerImage) + '</div>' +
         '<p>Никто не сделал положительную ставку.</p>',
         '<button id="commit" class="primary">К игровому полю</button>');
-      el('clock').hidden = true;
       present(label, card.question, image, 'Все пропустили аукцион', card.answer, id, card.presentation);
       revealAnswer();
+      scene.answerImage = resolveAnswerImage(image, card.answerImage);
       publish();
       el('commit').onclick = () => commit(state.names.map(() => 0), card.id);
     });

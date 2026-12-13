@@ -134,7 +134,8 @@ test('two players play a QR room using the demo pack', { timeout: 20_000 }, asyn
     { id: second.id, name: 'Борис', ready: true, avatarId: 'winter-wizard', color: '#f4a261' },
   ]);
 
-  const scene = { question: 'Вопрос', answer: 'Приватный ответ', answerImage: { src: 'answer.webp' } };
+  const answerImage = { src: '/question-bank/media/questions/kimr-film-01-a.svg', alt: 'Ответ' };
+  const scene = { question: 'Вопрос', answer: 'Приватный ответ', answerImage };
   await post('host', { action: 'publish', view: { scene } });
   assert.deepEqual((await snapshot()).display.scene, { question: scene.question });
 
@@ -168,6 +169,8 @@ test('two players play a QR room using the demo pack', { timeout: 20_000 }, asyn
   view = await snapshot();
   assert.equal(view.question.closed, true);
   assert.equal(view.question.deadline, null);
+  await post('host', { action: 'publish', view: { scene: { ...scene, questionId: id, answerRevealed: true } } });
+  assert.deepEqual((await snapshot()).display.scene.answerImage, answerImage);
 
 });
 

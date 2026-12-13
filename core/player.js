@@ -213,8 +213,9 @@
     const questionText = el('player-question');
     const photo = el('player-clue-photo');
     const shownScene = !bidding && (reading.checked || finalOpen) && (!question || question.id === scene?.questionId) ? scene : null;
-    const promptText = shownScene?.question || '';
-    const promptImage = reading.checked ? shownScene?.image : null;
+    const promptText = answer ? '' : shownScene?.question || '';
+    const promptImage = answer ? scene.answerImage : reading.checked ? shownScene?.image : null;
+    prompt.classList.toggle('is-answer', Boolean(answer));
     prompt.hidden = !promptText && !promptImage;
     questionText.hidden = !promptText;
     if (questionText.textContent !== promptText) questionText.textContent = promptText;
