@@ -6,7 +6,7 @@ const notice = $('#notice');
 let state, view = 'overview', selectedTopic = null, selectedCard = null;
 const filters = { search: '', price: '', difficulty: '', special: '', image: '', status: '', set: '' };
 const labels = { easy: 'Лёгкая', medium: 'Средняя', hard: 'Сложная', cat: 'Кот в мешке', auction: 'Аукцион',
-  playable: 'Игровая', 'pending-media': 'Нужны медиа', draft: 'Черновик' };
+  playable: 'Готова', incomplete: 'Не готова к игре', 'pending-media': 'Нужны медиа', draft: 'Черновик' };
 function node(tag, content, className) {
   const item = document.createElement(tag);
   if (content !== undefined && content !== null) item.textContent = String(content);
@@ -39,8 +39,9 @@ function status(message, error = false) {
 }
 async function request(route, options) {
   const response = await fetch(API + route, { ...options, credentials: 'same-origin', cache: 'no-store' });
-  if (!response.ok) throw new Error('HTTP ' + response.status);
-  return response.json();
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Object.assign(new Error(result.message??('HTTP '+response.status)),{status:response.status,details:result.details});
+  return result;
 }
 function date(value) {
   const parsed = new Date(value);
@@ -78,6 +79,7 @@ function entries() {
       byId.set(theme.id, entry); bank.push(entry);
     }
   }
+  for(const entry of bank)if(entry.status==='playable'&&(state.issues??[]).some(i=>i.severity==='error'&&(i.entityId===entry.topic.id||entry.cards.some(w=>w.card.id===i.entityId))))entry.status='incomplete';
   return bank;
 }
 const uses = id => Object.hasOwn(state.topicUses, id) ? state.topicUses[id] : [];
@@ -95,7 +97,8 @@ function mediaFor(parent, entityId, fieldName, image, location) {
   img.addEventListener('error', () => img.replaceWith(node('p', 'Не удалось открыть иллюстрацию.', 'muted')), { once: true });
   parent.append(img);
 }
-function showQuestion(topicId, cardId = null) {
+async function showQuestion(topicId, cardId = null) {
+  if(!(await guardEditor()))return;
   Object.keys(filters).forEach(key => filters[key] = '');
   selectedTopic = topicId; selectedCard = cardId;
   go('topics');
@@ -134,7 +137,7 @@ function cardMatches(entry, wrapper) {
   const q = wrapper.card;
   const image = wrapper.pendingClue || wrapper.pendingAnswer ? 'pending' : q.image === null ? 'none' : q.image ? 'explicit' : 'fallback';
   const text = [entry.topic.name, entry.topic.id, entry.topic.description, q.id, q.question, q.answer, wrapper.source,
-    q.tags, state.data.metadata?.entities?.[q.id]?.tags].flat().filter(Boolean).join(' ').toLocaleLowerCase('ru');
+    q.tags, metaFor('question',q.id).tags, metaFor('topic',entry.topic.id).tags].flat().filter(Boolean).join(' ').toLocaleLowerCase('ru');
   return (!filters.search || text.includes(filters.search.trim().toLocaleLowerCase('ru'))) &&
     (!filters.price || String(q.value) === filters.price) && (!filters.difficulty || q.difficulty === filters.difficulty) &&
     (!filters.special || (q.special?.type ?? 'none') === filters.special) && (!filters.image || image === filters.image) &&
@@ -150,54 +153,92 @@ function topicView() {
   for (const key of Object.keys(filters)) {
     const control = $('#' + key);
     control.value = filters[key];
-    control.addEventListener(key === 'search' ? 'input' : 'change', () => { filters[key] = control.value; renderTopicLists(); });
+    control.addEventListener(key === 'search' ? 'input' : 'change', async () => { const next=control.value;if(!(await guardEditor())){control.value=filters[key];return;} filters[key]=next; renderTopicLists(); });
   }
   renderTopicLists();
 }
-function renderTopicLists() {
-  const matched = entries().map(entry => ({ ...entry, matching: entry.cards.filter(wrapper => cardMatches(entry, wrapper)) }))
-    .filter(entry => entry.matching.length);
-  $('#match-count').textContent = matched.length + ' тем · ' + matched.reduce((sum, entry) => sum + entry.matching.length, 0) + ' карточек';
-  const topics = $('#topics-list'), cards = $('#cards-list'), detail = $('#card-detail');
-  topics.replaceChildren(); cards.replaceChildren(); detail.replaceChildren();
-  if (!matched.length) { topics.append(node('p', 'Ничего не найдено.', 'muted')); return; }
-  const entry = matched.find(item => item.topic.id === selectedTopic) ?? matched[0];
-  selectedTopic = entry.topic.id;
-  for (const item of matched) {
-    const b = button('', () => { selectedTopic = item.topic.id; selectedCard = null; renderTopicLists(); }, { selected: item === entry });
-    b.classList.add('card-row');
-    b.append(node('strong', item.topic.name), node('small', item.matching.length + ' / ' + item.cards.length + ' · ' + (labels[item.status] ?? item.status)));
+function renderTopicLists(focusId) {
+  const all=entries(), topicTools=$('#topic-tools'), cardTools=$('#card-tools');
+  const topicMatches=entry=> (!filters.status||entry.status===filters.status)&&(!filters.set||uses(entry.topic.id).some(u=>u.location==='set'&&u.pack+':'+u.entityId===filters.set))&&
+    (!filters.search||[entry.topic.name,entry.topic.id,entry.topic.description].join(' ').toLocaleLowerCase('ru').includes(filters.search.trim().toLocaleLowerCase('ru')));
+  const cardFilter=filters.price||filters.difficulty||filters.special||filters.image;
+  const matched=all.map(entry=>({...entry,matching:entry.cards.filter(wrapper=>cardMatches(entry,wrapper))}))
+    .filter(entry=>entry.matching.length||(!cardFilter&&topicMatches(entry)));
+  $('#match-count').textContent=matched.length+' тем · '+matched.reduce((sum,entry)=>sum+entry.matching.length,0)+' карточек';
+  const topics=$('#topics-list'), cards=$('#cards-list'), detail=$('#card-detail');
+  topics.replaceChildren();cards.replaceChildren();detail.replaceChildren();topicTools.replaceChildren();cardTools.replaceChildren();
+  function action(parent,id,title,handler,disabled=false,reason=''){
+    const b=button(title,handler,{disabled});b.id=id;if(disabled)b.title=reason;parent.append(b);return b;
+  }
+  action(topicTools,'new-topic','+ Тема',async()=>{if(await guardEditor())editorForm('topic',null,null,{create:true});});
+  const entry=matched.find(x=>x.topic.id===selectedTopic)??matched[0];
+  const pending=entry?.status==='pending-media',used=entry&&(uses(entry.topic.id).length||entry.copies.length);
+  action(topicTools,'edit-topic','Изменить',async()=>{if(await guardEditor())editorForm('topic',entry);},!entry||pending,'Редактирование pending-media темы — этап 4');
+  action(topicTools,'duplicate-topic','Копия',()=>runEditorCommand({type:'duplicateTopic',topicId:entry.topic.id},{confirm:true}),!entry||pending,'Недоступно для pending-media');
+  action(topicTools,'remove-topic','Удалить',()=>runEditorCommand({type:'removeTopic',topicId:entry.topic.id},{confirm:true}),!entry||pending||!!used,'Тема используется в наборе или черновике');
+  if(!entry){topics.append(node('p','Ничего не найдено.','muted'));for(const [id,name] of [['new-question','+ Вопрос'],['edit-question','Изменить'],['duplicate-question','Копия'],['move-question','Перенос'],['remove-question','Удалить']])action(cardTools,id,name,()=>{},true,'Выберите тему');return;}
+  selectedTopic=entry.topic.id;
+  for(const item of matched){
+    const b=button('',async()=>{if(!(await guardEditor()))return;selectedTopic=item.topic.id;selectedCard=null;renderTopicLists(item.topic.id);},{selected:item===entry});
+    b.dataset.entity=item.topic.id;b.classList.add('card-row');b.append(node('strong',item.topic.name||'(Новая тема)'),node('small',item.matching.length+' / '+item.cards.length+' · '+(labels[item.status]??item.status)));
     topics.append(b);
   }
-  const wrapper = entry.matching.find(item => item.card.id === selectedCard) ?? entry.matching[0];
-  selectedCard = wrapper.card.id;
-  for (const item of entry.matching.slice().sort((a,b) => a.card.value - b.card.value)) {
-    const q = item.card;
-    const b = button('', () => { selectedCard = q.id; renderTopicLists(); }, { selected: item === wrapper });
-    b.classList.add('card-row'); b.append(node('strong', q.value + ' · ' + (q.question || 'Фото-вопрос')), node('small', labels[q.difficulty] + (q.special ? ' · ' + labels[q.special.type] : '')));
-    cards.append(b);
+  const wrapper=entry.matching.find(x=>x.card.id===selectedCard)??entry.matching[0];
+  selectedCard=wrapper?.card.id??null;
+  const lastUsed=wrapper&&used&&entry.cards.filter(w=>w.card.value===wrapper.card.value).length===1;
+  action(cardTools,'new-question','+ Вопрос',async()=>{if(await guardEditor())editorForm('question',entry,null,{create:true});},pending,'Этап 4');
+  action(cardTools,'edit-question','Изменить',async()=>{if(await guardEditor())editorForm('question',entry,wrapper);},!wrapper,'Выберите карточку');
+  action(cardTools,'duplicate-question','Копия',()=>runEditorCommand({type:'duplicateQuestion',questionId:wrapper.card.id,topicId:entry.topic.id},{confirm:true}),!wrapper||pending,'Недоступно');
+  action(cardTools,'move-question','Перенос',async()=>{if(await guardEditor())editorMove(entry,wrapper);},!wrapper||pending||lastUsed,'Нельзя убрать последнюю карту цены из используемой темы');
+  action(cardTools,'remove-question','Удалить',()=>runEditorCommand({type:'removeQuestion',questionId:wrapper.card.id},{confirm:true}),!wrapper||pending||lastUsed,'Нельзя убрать последнюю карту цены из используемой темы');
+  for(const value of editorPrices){
+    const group=node('section',null,'price-group');
+    const items=entry.matching.filter(w=>w.card.value===value);
+    group.append(node('h4',value+' · '+items.length+' карточек'));
+    for(const item of items){
+      const q=item.card,b=button('',async()=>{if(!(await guardEditor()))return;selectedCard=q.id;renderTopicLists(q.id);},{selected:item===wrapper});
+      b.dataset.entity=q.id;b.classList.add('card-row');b.append(node('strong',q.question||'Фото-вопрос'),node('small',labels[q.difficulty]+(q.special?' · '+labels[q.special.type]:'')));group.append(b);
+    }
+    if(!items.length)group.append(node('p','Пустой слот','muted'));
+    if(!pending)group.append(button('+ '+value,async()=>{if(await guardEditor())editorForm('question',entry,null,{create:true,value});}));
+    cards.append(group);
   }
-  detail.append(node('h3', entry.topic.name), node('p', entry.topic.description, 'muted'));
-  const location = entry.status === 'playable' ? 'bank' : 'draft';
-  const cover = node('details'); cover.append(node('summary', 'Обложка темы'));
-  mediaFor(cover, entry.topic.id, 'illustration', { src: entry.topic.illustration, alt: entry.topic.name }, location);
-  detail.append(cover, node('h3', wrapper.card.value + ' · ' + (labels[wrapper.card.difficulty] ?? '')));
-  const q = wrapper.card;
-  field(detail, 'ID', q.id);
-  field(detail, 'Вопрос', q.question || '(только изображение)');
-  field(detail, 'Формат', q.presentation === 'image' ? 'Фото-вопрос' : 'Текст');
-  if (q.image) mediaFor(detail, q.id, 'image.src', q.image, location);
-  else field(detail, 'Изображение вопроса', q.image === null ? 'Явно отключено' : 'Legacy fallback — определяется игрой');
-  const answer = node('div', null, 'answer'); answer.append(node('h4', 'Ответ · только ведущий'), node('p', q.answer)); detail.append(answer);
-  if (q.answerImage) mediaFor(detail, q.id, 'answerImage.src', q.answerImage, location);
-  field(detail, 'Модификатор', q.special ? labels[q.special.type] + (q.special.topic ? ' · ' + q.special.topic : '') : 'Нет');
-  field(detail, 'Источник', wrapper.source ?? q.source);
-  if (wrapper.pendingClue) field(detail, 'Нужна иллюстрация вопроса', wrapper.pendingClue);
-  if (wrapper.pendingAnswer) field(detail, 'Нужна иллюстрация ответа', wrapper.pendingAnswer);
-  field(detail, 'Наборы', uses(entry.topic.id).filter(use => use.location === 'set').map(use =>
-    (sets().find(({pack,set}) => pack === use.pack && set.id === use.entityId)?.set.name ?? use.entityId) + ' · раунд ' + (use.roundIndex + 1)));
-  field(detail, 'Связанные черновики', entry.copies.map(copy => copy.draft.name));
-  detailJson(detail, 'Исходный JSON карточки', wrapper);
+  detail.append(node('h3',entry.topic.name||'Новая тема'),node('p',entry.topic.description,'muted'));
+  const filled=editorPrices.filter(v=>entry.cards.some(w=>w.card.value===v)).length;
+  field(detail,'Заполненность',filled+' из 5 цен · '+(entry.status==='incomplete'?'Не готова; в игру не применено':labels[entry.status]));
+  const location=pending?'draft':'bank';
+  const cover=node('details');cover.append(node('summary','Обложка темы'));
+  if(entry.topic.illustration)mediaFor(cover,entry.topic.id,'illustration',{src:entry.topic.illustration,alt:entry.topic.name},location);
+  detail.append(cover);
+  field(detail,'Наборы',uses(entry.topic.id).filter(use=>use.location==='set').map(use=>(sets().find(({pack,set})=>pack===use.pack&&set.id===use.entityId)?.set.name??use.entityId)+' · раунд '+(use.roundIndex+1)));
+  field(detail,'Связанные черновики',entry.copies.map(copy=>copy.draft.name));
+  if(wrapper){
+    const q=wrapper.card;detail.append(node('h3',q.value+' · '+(labels[q.difficulty]??'')));
+    field(detail,'ID',q.id);field(detail,'Вопрос',q.question||'(только изображение)');field(detail,'Формат',q.presentation==='image'?'Фото-вопрос':'Текст');
+    if(q.image)mediaFor(detail,q.id,'image.src',q.image,location);else field(detail,'Изображение вопроса',q.image===null?'Явно отключено':'Legacy fallback — определяется игрой');
+    const answer=node('div',null,'answer');answer.append(node('h4','Ответ · только ведущий'),node('p',q.answer));detail.append(answer);
+    if(q.answerImage)mediaFor(detail,q.id,'answerImage.src',q.answerImage,location);
+    field(detail,'Модификатор',q.special?labels[q.special.type]+(q.special.topic?' · '+q.special.topic:''):'Нет');
+    field(detail,'Источник',wrapper.source??q.source);
+    const meta=metaFor('question',q.id);field(detail,'Редакторский источник',meta.source);field(detail,'Теги',meta.tags);field(detail,'Примечания',meta.notes);
+    if(wrapper.pendingClue)field(detail,'Нужна иллюстрация вопроса',wrapper.pendingClue);
+    if(wrapper.pendingAnswer)field(detail,'Нужна иллюстрация ответа',wrapper.pendingAnswer);
+    detailJson(detail,'Исходный JSON карточки',wrapper);
+  }
+  const issues=state.issues.filter(i=>i.entityId===entry.topic.id||entry.cards.some(w=>w.card.id===i.entityId));
+  for(const issue of issues.filter(i=>i.severity==='error'))detail.append(node('p',issue.field+' · '+issue.message,'issue error'));
+  if(issues.some(i=>i.code==='draft.projectionConflict')){
+    detailJson(detail,'Конфликтующие проекции',{bank:entry.topic,drafts:entry.copies.map(c=>({id:c.draft.id,topic:c.theme}))});
+    const select=editorControl(detail,'resolve-source','Согласовать по выбранной проекции','bank',{choices:[['bank','Банк'],...entry.copies.map(c=>[c.draft.id,c.draft.name])]});
+    const sources=[{id:'bank',topic:entry.topic},...entry.copies.map(c=>({id:c.draft.id,topic:{...c.theme,questions:c.theme.questions.map(w=>w.card)}}))];
+    const choices=sources.map(x=>[x.id,x.id]);
+    const fields=[];
+    const addConflict=(key,values)=>{if(new Set(values.map(x=>JSON.stringify(x))).size>1){const control=editorControl(detail,'resolve-'+fields.length,key+' · выбор значения','',{choices:[['','Как в выбранной проекции'],...choices]});fields.push([key,control]);}};
+    for(const k of ['name','description','illustration'])addConflict(k,sources.map(x=>x.topic[k]));
+    for(const q of entry.topic.questions){const cards=sources.map(x=>x.topic.questions.find(c=>c.id===q.id));if(cards.every(Boolean))for(const k of new Set(cards.flatMap(Object.keys)))if(k!=='id')addConflict('question:'+q.id+':'+k,cards.map(x=>x[k]));}
+    detail.append(button('Подтвердить согласование',()=>runEditorCommand({type:'resolveProjection',topicId:entry.topic.id,source:select.value,selections:Object.fromEntries(fields.filter(([,c])=>c.value).map(([key,c])=>[key,c.value]))},{confirm:true})));
+  }
+  if(focusId)Array.from(document.querySelectorAll('[data-entity]')).find(x=>x.dataset.entity===focusId)?.focus();
 }
 function finalView(parent, final) {
   parent.append(node('h3', 'Финал'));
@@ -263,6 +304,9 @@ function archiveView() {
 async function revisionsView() {
   const root = panel('Локальные ревизии');
   root.append(node('p', 'История хранится локально. Восстановление создаёт новую рабочую ревизию и не меняет игру.'));
+  field(root,'Ревизии',state.revisionCount+' / '+state.revisionLimit);
+  const limit=editorControl(root,'limit','Лимит ревизий',String(state.revisionLimit));
+  root.append(button('Изменить лимит',async()=>{if(window.confirm('Изменить локальный лимит? Старые ревизии не удаляются.'))try{await postEditor('/revision-limit',{limit:Number(limit.value),baseRevision:state.revision.id});await refresh();}catch(error){status(editorError(error),true);}}));
   try {
     const { revisions } = await request('/revisions');
     if (view !== 'revisions') return;
@@ -286,7 +330,8 @@ function render() {
   if (!state) return;
   ({ overview, topics: topicView, sets: setsView, drafts: draftsView, archive: archiveView, revisions: revisionsView })[view]();
 }
-function go(next) {
+async function go(next) {
+  if(!(await guardEditor()))return;
   view = next;
   for (const control of $('#navigation').querySelectorAll('button')) {
     if (control.dataset.view === view) control.setAttribute('aria-current','page'); else control.removeAttribute('aria-current');
@@ -297,9 +342,10 @@ function go(next) {
 $('#navigation').addEventListener('click', event => {
   const control = event.target.closest('button[data-view]'); if (control) go(control.dataset.view);
 });
-$('#reload').addEventListener('click',refresh);
-$('#return-game').addEventListener('click', () => {
+$('#reload').addEventListener('click',async()=>{if(await guardEditor())await refresh();});
+$('#return-game').addEventListener('click', async () => {
+  if(!(await guardEditor()))return;
   status('Переключитесь в окно Trivia Tavern или закройте эту вкладку; игровая сессия независима.');
   window.close();
 });
-refresh();
+refresh().then(recoverEditor);

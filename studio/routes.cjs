@@ -14,6 +14,7 @@ const staticFiles = new Map([
   [prefix + '/', ['index.html', 'text/html; charset=utf-8']],
   [prefix + '/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   [prefix + '/main.js', ['main.js', 'text/javascript; charset=utf-8']],
+  [prefix + '/editor.js', ['editor.js', 'text/javascript; charset=utf-8']],
 ]);
 const imageTypes = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
@@ -32,9 +33,9 @@ function reply(res, code, body, extra = {}) {
 function json(res, code, data) {
   reply(res, code, JSON.stringify(data), { 'Content-Type': 'application/json; charset=utf-8' });
 }
-async function readBody(req) {
+async function readBody(req, maxBytes = 8192) {
   if (req.headers['content-type'] !== 'application/json') throw Object.assign(new Error('JSON required'), { code: 'bad_request' });
-  const limit = 8192;
+  const limit = maxBytes;
   if (Number(req.headers['content-length']) > limit) {
     req.resume(); throw Object.assign(new Error('Request too large'), { code: 'size_limit' });
   }
@@ -53,13 +54,14 @@ async function readBody(req) {
     req.on('error', reject);
     req.on('aborted', () => reject(new Error('Request aborted')));
   });
-  return parseContent(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)), { maxBytes: limit, maxDepth: 8 });
+  return parseContent(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)), { maxBytes: limit, maxDepth: maxBytes === 8192 ? 8 : 16 });
 }
 const codes = { bad_request: 400, unsafe_path: 403, not_found: 404, conflict: 409, busy: 409, size_limit: 413, schema: 422 };
 function errorResponse(res, err) {
   const code = Object.hasOwn(codes, err?.code) ? codes[err.code] : err instanceof SyntaxError || err instanceof TypeError ? 400 : 500;
   // Never disclose internal paths or stack traces.
   json(res, code, { error: code === 500 ? 'workspace_error' : err?.code ?? 'bad_request',
+    details: code === 409 || code === 422 ? err?.details : undefined,
     message: code === 500 ? 'Не удалось прочитать рабочую область.' : code === 409 ? 'Рабочая область изменилась или занята. Обновите страницу.' :
       code === 413 ? 'Достигнут предел размера или истории.' : 'Запрос отклонён.' });
 }
@@ -113,6 +115,18 @@ function createRoutes(workspace, getOrigin, { ui = path.join(__dirname, 'ui') } 
         if (!Object.hasOwn(imageTypes, extension) || !imageMatches(bytes, extension)) return json(res, 415, { error: 'unsupported_image' });
         return reply(res, 200, bytes, { 'Content-Type': imageTypes[extension],
           'Content-Security-Policy': "default-src 'none'; sandbox; frame-ancestors 'none'" });
+      }
+      if (req.method === 'GET' && url.pathname === api + '/journals') return json(res,200,{journals:await workspace.journals()});
+      const editorRoutes = ['/commands','/commands/preview','/journals/save','/journals/discard','/revision-limit'];
+      const editorRoute = url.pathname.slice(api.length);
+      if(req.method==='POST'&&url.pathname.startsWith(api+'/')&&editorRoutes.includes(editorRoute)){
+        if(req.headers.origin!==origin||!equal(req.headers['x-studio-csrf'],csrf))return json(res,403,{error:'forbidden'});
+        const body=await readBody(req,editorRoute.startsWith('/commands')||editorRoute==='/journals/save'?128*1024:8192);
+        if(editorRoute==='/commands')return json(res,200,await workspace.commands(body));
+        if(editorRoute==='/commands/preview')return json(res,200,await workspace.preview(body));
+        if(editorRoute==='/journals/save')return json(res,200,await workspace.saveJournal(body));
+        if(editorRoute==='/journals/discard')return json(res,200,await workspace.discardJournal(body?.id));
+        return json(res,200,await workspace.setRevisionLimit(body?.limit,body?.baseRevision));
       }
       if (req.method === 'POST' && url.pathname === api + '/revisions/restore') {
         if (req.headers.origin !== origin || !equal(req.headers['x-studio-csrf'], csrf)) return json(res, 403, { error: 'forbidden' });

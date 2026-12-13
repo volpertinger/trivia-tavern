@@ -9,6 +9,8 @@ const { createHash, randomUUID } = require('node:crypto');
 const { parseContent, serializeContent, validId, record } = require('../../core/question-content/model.cjs');
 const { buildIndexes } = require('../../core/question-content/references.cjs');
 const { validateContent } = require('../../core/question-content/validate.cjs');
+const { planEdits, classified, blocking } = require('./editing.cjs');
+const { isDeepStrictEqual: same } = require('node:util');
 
 const SHA = /^[a-f0-9]{64}$/;
 const REV = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
@@ -314,7 +316,7 @@ async function currentSnapshot(root, baseline, { initialize = true, verifyMedia 
   const manifest = await createRevision(root, baseline, null, null);
   return { snapshot: await loadSnapshot(root, 'revision', manifest.id), recovery: hadPointer ? 'Previous revision invalid; initialized from supplied baseline' : null };
 }
-async function createRevision(root, source, parent, restoredFrom) {
+async function createRevision(root, source, parent, restoredFrom, receipt = null) {
   const id = randomUUID();
   for (const hash of new Set(Object.values(source.manifest.media))) {
     if (digest(await read(root, 'media/' + hash, MAX_MEDIA)) !== hash) throw new WorkspaceError('corrupt', 'Media checksum mismatch');
@@ -323,7 +325,7 @@ async function createRevision(root, source, parent, restoredFrom) {
   const createdAt = new Date(Math.max(Date.now(), previous ? Date.parse(previous.manifest.createdAt) + 1 : 0)).toISOString();
   const baselineId = source.manifest.kind === 'baseline' ? source.manifest.id : source.manifest.baselineId;
   const manifest = await stageSnapshot(root, 'revision', { id, baselineId, createdAt,
-    parent, restoredFrom, files: source.manifest.files, media: source.manifest.media }, source.documents);
+    parent, restoredFrom, files: source.manifest.files, media: source.manifest.media, ...(receipt ? {receipt} : {}) }, source.documents);
   await replacePointer(root, 'current.json', { schemaVersion: 1, id, hash: manifest.hash });
   return manifest;
 }
@@ -376,13 +378,125 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
     current = found.snapshot;
     return current;
   }
+  const journalRoot = await checked(root,'journals',{directory:true,create:true});
+  async function config(){
+    const value=await read(root,'editor-config.json',8192).catch(e=>{if(notFound(e))return null;throw e;});
+    if(!value)return {revisionLimit:MAX_REVISIONS};
+    const parsed=parseContent(value.toString('utf8'));
+    if(!Number.isInteger(parsed.revisionLimit)||parsed.revisionLimit<20||parsed.revisionLimit>100)throw new WorkspaceError('corrupt','Invalid editor config');
+    return parsed;
+  }
+  async function capacity(bytes){
+    const history=await revisions(root), {revisionLimit}=await config();
+    if(history.length>=revisionLimit)throw new WorkspaceError('size_limit','Revision limit reached; history retained');
+    let total=bytes;
+    for(const revision of history)for(const name of Object.keys(revision.files)){
+      const file=await checked(root,'revisions/'+revision.id+'/'+name);total+=(await fs.stat(file)).size;
+    }
+    if(total>512*1024*1024)throw new WorkspaceError('size_limit','JSON snapshot limit reached; history retained');
+  }
+  function stale(base){
+    if(base!==current.manifest.id)throw Object.assign(new WorkspaceError('conflict','Рабочая ревизия изменилась; обновите данные'),{details:{latestRevision:current.manifest.id,baseRevision:base}});
+  }
+  function envelope(body){
+    if(!record(body)||!Object.keys(body).every(k=>['baseRevision','commands','requestId'].includes(k))||
+      typeof body.baseRevision!=='string'||!REV.test(body.baseRevision)||!Array.isArray(body.commands)||!body.commands.length||body.commands.length>50||
+      (body.requestId!==undefined&&(typeof body.requestId!=='string'||!REV.test(body.requestId))))throw new WorkspaceError('bad_request','Invalid command envelope');
+    const fingerprint=digest(JSON.stringify({baseRevision:body.baseRevision,commands:body.commands}));
+    return {...body,fingerprint,requestId:body.requestId??fingerprint};
+  }
+  function documentsFor(plan){
+    const documents={...current.documents};
+    const data=plan.data;
+    if(!same(data.bank,current.data.bank))documents['question-bank/bank.json']=Buffer.from(serializeContent(data.bank));
+    const draftNames=Object.keys(current.documents).filter(name=>name.startsWith('question-bank/drafts/'));
+    for(const [index,draft] of data.drafts.entries()){
+      if(!same(draft,current.data.drafts[index]))documents[draftNames[index]]=Buffer.from(serializeContent(draft));
+    }
+    if(!same(data.metadata,current.data.metadata))documents['question-bank/editor-metadata.json']=Buffer.from(serializeContent(data.metadata));
+    let total=0;
+    for(const bytes of Object.values(documents)){total+=bytes.length;if(bytes.length>MAX_JSON||total>32*1024*1024)throw new WorkspaceError('size_limit','Documents exceed limit');}
+    return {documents,total};
+  }
+  function resultFor(plan,revision){return {revision,mappings:plan.mappings,changes:plan.changes,dependencies:plan.dependencies,issues:plan.issues,changed:plan.changed};}
+  async function journalList(){
+    const entries=[];
+    for(const name of (await fs.readdir(journalRoot)).filter(n=>REV.test(n.slice(0,-5))&&n.endsWith('.json'))){
+      const value=parseContent((await read(journalRoot,name,256*1024)).toString('utf8'));
+      if(value&&REV.test(value.id??'')&&value.body)entries.push(value);
+    }
+    return entries.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+  }
   return {
+    async preview(body){
+      const request=envelope(body);await refresh();stale(request.baseRevision);
+      return resultFor(planEdits(current.data,request.commands,{media:current.manifest.media}),summarize(current.manifest));
+    },
+    async commands(body){
+      const request=envelope(body);
+      return serial(async()=>{
+        await refresh();
+        // Durable receipt in the immutable manifest makes a lost response safe
+        // even after subsequent edits/restart.
+        const receipts=await revisions(root);
+        const byId=new Map(receipts.map(m=>[m.id,m]));
+        const committed=new Set();let ancestor=current.manifest;
+        while(ancestor&&!committed.has(ancestor.id)){committed.add(ancestor.id);ancestor=byId.get(ancestor.parent);}
+        const old=receipts.find(m=>committed.has(m.id)&&m.receipt?.requestId===request.requestId);
+        if(old){
+          if(old.receipt.fingerprint!==request.fingerprint)throw new WorkspaceError('conflict','Request ID already used');
+          return {...old.receipt.result,revision:summarize(old),replayed:true};
+        }
+        stale(request.baseRevision);
+        const plan=planEdits(current.data,request.commands,{media:current.manifest.media});
+        if(!plan.changed)return resultFor(plan,summarize(current.manifest));
+        const {documents,total}=documentsFor(plan);await capacity(total);
+        const files=stable(Object.fromEntries(Object.entries(documents).map(([name,bytes])=>[name,digest(bytes)])));
+        const snapshot={documents,manifest:{...current.manifest,files}};
+        // Keep receipt bounded: issues are returned from current validation,
+        // not duplicated in the persisted retry record.
+        const result=resultFor(plan,null);const receipt={requestId:request.requestId,fingerprint:request.fingerprint,
+          result:{...result,issues:[]}};
+        const manifest=await createRevision(root,snapshot,current.manifest.id,null,receipt);
+        current=await loadSnapshot(root,'revision',manifest.id,{verifyMedia:false});recovery=null;
+        return {...result,revision:summarize(manifest)};
+      });
+    },
+    async journals(){return journalList();},
+    async saveJournal({id,body}={}){
+      if(typeof id!=='string'||!REV.test(id))throw new WorkspaceError('bad_request','Invalid journal ID');
+      const request=envelope(body);
+      if(request.requestId!==id)throw new WorkspaceError('bad_request','Journal ID must match request ID');
+      return serial(async()=>{
+        await refresh();stale(request.baseRevision);
+        const list=await journalList();
+        if(list.length>=100&&!list.some(j=>j.id===id))throw new WorkspaceError('size_limit','Too many recovery drafts');
+        // Validate command structure and dependencies before persisting.
+        // Readiness errors are allowed in the working draft.
+        planEdits(current.data,request.commands,{media:current.manifest.media});
+        const entry={id,body,updatedAt:new Date().toISOString()};
+        await replacePointer(journalRoot,id+'.json',entry);
+        return {id,updatedAt:entry.updatedAt};
+      });
+    },
+    async discardJournal(id){
+      if(typeof id!=='string'||!REV.test(id))throw new WorkspaceError('bad_request','Invalid journal ID');
+      return serial(async()=>{
+        const file=await checked(journalRoot,id+'.json').catch(e=>{if(notFound(e))return null;throw e;});
+        if(file){await fs.unlink(file);await syncDirectory(journalRoot);}
+        return {id};
+      });
+    },
+    async setRevisionLimit(limit,baseRevision){
+      if(!Number.isInteger(limit)||limit<20||limit>100)throw new WorkspaceError('bad_request','Limit must be 20–100');
+      return serial(async()=>{await refresh();stale(baseRevision);await replacePointer(root,'editor-config.json',{revisionLimit:limit});return {revisionLimit:limit};});
+    },
     async get() {
       await refresh();
       const { data, manifest } = current;
-      const { issues, indexes } = validateContent(data, { mediaExists: name => Object.hasOwn(manifest.media, name) });
+      const { issues, indexes } = classified(data,manifest.media);
       return { data, revision: summarize(manifest), baseline: summarize(baseline.manifest), active: null,
-        recovery, statistics: indexes.statistics, issues, media: manifest.media,
+        recovery, revisionLimit:(await config()).revisionLimit, revisionCount:(await revisions(root)).length, statistics: indexes.statistics, issues, media: manifest.media,
         mediaReferences: Object.fromEntries(indexes.media), topicUses: Object.fromEntries(indexes.topicUses) };
     },
     async list() { return (await revisions(root)).map(summarize); },
@@ -395,7 +509,7 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
       return serial(async () => {
         await refresh();
         if (baseRevision !== current.manifest.id) throw new WorkspaceError('conflict', 'Working revision changed; reload');
-        if ((await revisions(root)).length >= MAX_REVISIONS) throw new WorkspaceError('size_limit', 'Revision limit reached; history retained');
+        
         const encoded = {};
         let total = 0;
         for (const [name, content] of Object.entries(documents)) {
@@ -406,8 +520,9 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
         }
         const data = decodeDocuments(encoded);
         const { media } = current.manifest;
-        const { issues } = validateContent(data, { mediaExists: name => Object.hasOwn(media, name) });
-        if (issues.some(issue => issue.severity === 'error')) throw new WorkspaceError('schema', 'Invalid working documents');
+        const { issues } = classified(data,media);
+        if (blocking(issues,classified(current.data,media).issues).length) throw new WorkspaceError('schema', 'Invalid working documents');
+        await capacity(total);
         const files = stable(Object.fromEntries(Object.entries(encoded).map(([name, bytes]) => [name, digest(bytes)])));
         const snapshot = { documents: encoded, manifest: { ...current.manifest, files, media } };
         const manifest = await createRevision(root, snapshot, current.manifest.id, null);
@@ -422,10 +537,10 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
         await refresh();
         if (baseRevision !== current.manifest.id) throw new WorkspaceError('conflict', 'Working revision changed; reload');
         if (id === current.manifest.id) return summarize(current.manifest);
-        const history = await revisions(root);
-        if (history.length >= MAX_REVISIONS) throw new WorkspaceError('size_limit', 'Revision limit reached; history retained');
+        
         const selected = await loadSnapshot(root, 'revision', id).catch(error => { if (notFound(error)) throw new WorkspaceError('not_found', 'Revision not found'); throw error; });
         await loadSnapshot(root, 'baseline', selected.manifest.baselineId, { verifyMedia: false });
+        await capacity(Object.values(selected.documents).reduce((sum,bytes)=>sum+bytes.length,0));
         const manifest = await createRevision(root, selected, current.manifest.id, id);
         current = await loadSnapshot(root, 'revision', manifest.id);
         recovery = null;
