@@ -58,6 +58,7 @@ internal sealed class Launcher : Form
     private readonly PictureBox hostQr = new PictureBox();
     private readonly Button hostButton = new Button();
     private readonly Button serverButton = new Button();
+    private readonly Button studioButton = new Button();
     private readonly ComboBox scenario = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 245 };
     private readonly NumericUpDown rounds = new NumericUpDown { Minimum = 1, Maximum = 5, Value = 5, Width = 48 };
     private readonly CheckBox prefer = new CheckBox { AutoSize = true, Text = "Сначала новые вопросы и темы" };
@@ -70,6 +71,9 @@ internal sealed class Launcher : Form
     private readonly System.Windows.Forms.Timer startup = new System.Windows.Forms.Timer { Interval = 15000 };
     private Process server;
     private Uri hostUrl;
+    private Process studio;
+    private Uri studioUrl;
+    private readonly System.Windows.Forms.Timer studioStartup = new System.Windows.Forms.Timer { Interval = 120000 };
 
     internal Launcher()
     {
@@ -115,6 +119,12 @@ internal sealed class Launcher : Form
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         ConfigureButton(serverButton, "Запустить игру", 145);
         ConfigureButton(hostButton, "Общий экран", 175);
+        ConfigureButton(studioButton, "Банк вопросов", 160);
+        studioButton.Click += delegate
+        {
+            if (studio == null) StartStudio();
+            else OpenUrl(studioUrl);
+        };
         hostButton.Enabled = false;
         hostButton.Click += delegate { OpenUrl(hostUrl); };
         serverButton.Click += delegate
@@ -124,6 +134,7 @@ internal sealed class Launcher : Form
         };
         buttons.Controls.Add(serverButton);
         buttons.Controls.Add(hostButton);
+        buttons.Controls.Add(studioButton);
 
         panel.Controls.Add(heading);
         panel.Controls.Add(status);
@@ -143,7 +154,8 @@ internal sealed class Launcher : Form
             if (scenario.SelectedIndex < 0 || scenarioRounds[scenario.SelectedIndex] > 0)
                 status.Text = "Выберите сеть и нажмите «Запустить игру».";
         };
-        FormClosed += delegate { StopServer(null); startup.Dispose(); };
+        studioStartup.Tick += delegate { StopStudio("Банк вопросов долго запускается. Повторите попытку."); };
+        FormClosed += delegate { StopStudio(null); studioStartup.Dispose(); StopServer(null); startup.Dispose(); };
     }
 
     private void LoadScenarios()
@@ -359,6 +371,88 @@ internal sealed class Launcher : Form
         {
             StopServer("Сервер не запустился. Попробуйте запустить игру ещё раз.");
         }
+    }
+
+    private void StartStudio()
+    {
+        string folder = AppDomain.CurrentDomain.BaseDirectory;
+        string node = Path.Combine(folder, "runtime", "node.exe");
+        if (!File.Exists(node) || !File.Exists(Path.Combine(folder, "studio", "server.cjs")))
+        {
+            status.Text = "Банк вопросов отсутствует. Распакуйте весь ZIP-архив.";
+            return;
+        }
+        var info = new ProcessStartInfo(node, "studio/server.cjs") { WorkingDirectory = folder,
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
+        info.EnvironmentVariables["TRIVIA_STUDIO_LAUNCHER"] = "1";
+        info.EnvironmentVariables.Remove("NODE_OPTIONS");
+        var process = new Process { StartInfo = info, EnableRaisingEvents = true };
+        studio = process;
+        studioButton.Enabled = false;
+        studioButton.Text = "Загрузка…";
+        status.Text = "Открываем локальный банк вопросов…";
+        process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs args)
+        {
+            if (args.Data == null) return;
+            OnUi(delegate
+            {
+                if (studio != process) return;
+                string[] data = args.Data.Split('\t');
+                Uri login;
+                if (data.Length != 2 || data[0] != "TRIVIA_STUDIO_READY" ||
+                    !Uri.TryCreate(data[1], UriKind.Absolute, out login) ||
+                    login.Scheme != "http" || login.Host != "127.0.0.1" || login.AbsolutePath != "/studio/login") return;
+                studioStartup.Stop();
+                studioUrl = new Uri(login, "/studio/");
+                studioButton.Text = "Банк вопросов";
+                studioButton.Enabled = true;
+                status.Text = "Банк вопросов готов. Игра не изменена.";
+                OpenUrl(login);
+            });
+        };
+        process.ErrorDataReceived += delegate { };
+        process.Exited += delegate
+        {
+            OnUi(delegate
+            {
+                if (studio == process) StopStudio("Банк вопросов завершился. Нажмите кнопку для повторного запуска.");
+            });
+        };
+        try
+        {
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            studioStartup.Start();
+        }
+        catch (System.ComponentModel.Win32Exception) { StopStudio("Не удалось запустить Банк вопросов."); }
+        catch (InvalidOperationException) { StopStudio("Не удалось запустить Банк вопросов."); }
+    }
+
+    private void StopStudio(string message)
+    {
+        studioStartup.Stop();
+        var process = studio;
+        studio = null;
+        studioUrl = null;
+        if (process != null)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.StandardInput.Close();
+                    if (!process.WaitForExit(700)) process.Kill();
+                }
+            }
+            catch (InvalidOperationException) { }
+            finally { process.Dispose(); }
+        }
+        studioButton.Enabled = true;
+        studioButton.Text = "Банк вопросов";
+        if (message != null) status.Text = message;
     }
 
     private void OnUi(Action action)
