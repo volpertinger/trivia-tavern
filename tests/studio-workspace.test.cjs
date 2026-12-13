@@ -203,7 +203,7 @@ test('isolated loopback server requires one-time key, scoped cookie, host/origin
   assert.equal((await post({'x-studio-csrf':state.csrf})).status,403);
   assert.equal((await post({origin:studio.origin,'x-studio-csrf':state.csrf})).status,200);
   assert.equal((await fetch(api+'/revisions/restore',{method:'POST',headers:{cookie,origin:studio.origin,'content-type':'application/json','x-studio-csrf':state.csrf},body:'x'.repeat(9000)})).status,413);
-  assert.equal((await fetch(api+'/commands',{method:'POST',headers:{cookie,origin:studio.origin,'content-type':'application/json'},body:'{}'})).status,404);
+  assert.equal((await fetch(api+'/commands',{method:'POST',headers:{cookie,origin:studio.origin,'content-type':'application/json'},body:'{}'})).status,403);
 });
 
 test('game listener does not expose Studio routes or raw data even with Studio cookie', async t => {

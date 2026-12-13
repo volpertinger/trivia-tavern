@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Банк вопросов · Trivia Tavern</title>
   <link rel="stylesheet" href="/studio/styles.css">
+  <script src="/studio/editor.js" defer></script>
   <script src="/studio/main.js" defer></script>
 </head>
 <body>
   <header>
     <div><div class="eyebrow">TRIVIA TAVERN / QUESTION STUDIO</div><h1>Банк вопросов</h1></div>
-    <div class="header-right"><span class="badge">Только просмотр</span><button id="reload">Обновить</button><button id="return-game">К игре</button></div>
+    <div class="header-right"><span class="badge">Локальный редактор</span><button id="reload">Обновить</button><button id="return-game">К игре</button></div>
   </header>
   <div id="notice" class="notice" role="status">Загрузка локального банка…</div>
   <div class="shell">
@@ -33,12 +34,12 @@
         <label>Сложность<select id="difficulty"><option value="">Все</option><option value="easy">Лёгкая</option><option value="medium">Средняя</option><option value="hard">Сложная</option></select></label>
         <label>Модификатор<select id="special"><option value="">Все</option><option value="none">Нет</option><option value="cat">Кот в мешке</option><option value="auction">Аукцион</option></select></label>
         <label>Изображение<select id="image"><option value="">Все</option><option value="explicit">Задано</option><option value="fallback">Legacy fallback</option><option value="none">Явно нет</option><option value="pending">Требуется медиа</option></select></label>
-        <label>Статус<select id="status"><option value="">Все</option><option value="playable">Игровые</option><option value="pending-media">Ожидают медиа</option></select></label>
+        <label>Статус<select id="status"><option value="">Все</option><option value="playable">Готовые</option><option value="incomplete">Не готовы</option><option value="pending-media">Ожидают медиа</option></select></label>
         <label>Набор<select id="set"><option value="">Все</option></select></label>
       </div>
       <div class="topic-grid">
-        <div class="column"><h3>Темы</h3><div id="topics-list" class="list"></div></div>
-        <div class="column"><h3>Карточки</h3><div id="cards-list" class="list"></div></div>
+        <div class="column"><h3>Темы</h3><div id="topic-tools" class="actions"></div><div id="topics-list" class="list"></div></div>
+        <div class="column"><h3>Карточки</h3><div id="card-tools" class="actions"></div><div id="cards-list" class="list"></div></div>
         <article class="column details" id="card-detail"><p class="muted">Выберите вопрос.</p></article>
       </div>
     </section>
