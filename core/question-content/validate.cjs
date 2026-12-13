@@ -153,7 +153,9 @@ function validateContent(input, { mediaExists } = {}) {
         add('draft.projectionConflict', 'topic', theme.id, 'questions', 'Playable draft and active bank differ');
       }
     }
-    checkRounds(draft, 'draft', localTopics);
+    if (draft.status === 'draft' && Array.isArray(draft.rounds) && draft.rounds.length === 0) {
+      if (draft.final !== null && draft.final !== undefined) checkFinal(draft.final, 'draft', draft.id, 'warning');
+    } else checkRounds(draft, 'draft', localTopics, draft.status === 'draft');
     for (const [pack, doc] of Object.entries(record(setsByPack) ? setsByPack : {})) {
       for (const set of items(doc?.sets).filter(set => set?.id === draft.id && set.status !== 'draft')) {
         const final = Object.fromEntries(['category', 'question', 'answer'].map(key => [key, draft.final?.[key]]));

@@ -72,7 +72,7 @@
         cover: { src: topic.illustration, alt: topic.name },
         cards: topic.questions.map(question => {
           const card = { ...question, id: id++, questionId: question.id, title: topic.name, price: question.value };
-          if (question.presentation === 'image' && question.image?.src) {
+          if (question.image?.src && (question.presentation === 'image' || /^media\/questions\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(question.image.src))) {
             card.image = { ...question.image, src: '../../question-bank/' + question.image.src };
           }
           if (question.answerImage?.src) {

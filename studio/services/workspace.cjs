@@ -9,6 +9,7 @@ const { createHash, randomUUID } = require('node:crypto');
 const { parseContent, serializeContent, validId, record } = require('../../core/question-content/model.cjs');
 const { buildIndexes } = require('../../core/question-content/references.cjs');
 const { validateContent } = require('../../core/question-content/validate.cjs');
+const { inspectImage } = require('./media.cjs');
 const { planEdits, classified, blocking } = require('./editing.cjs');
 const { isDeepStrictEqual: same } = require('node:util');
 
@@ -379,6 +380,7 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
     return current;
   }
   const journalRoot = await checked(root,'journals',{directory:true,create:true});
+  const uploadRoot = await checked(root,'uploads',{directory:true,create:true});
   async function config(){
     const value=await read(root,'editor-config.json',8192).catch(e=>{if(notFound(e))return null;throw e;});
     if(!value)return {revisionLimit:MAX_REVISIONS};
@@ -411,8 +413,9 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
     if(!same(data.bank,current.data.bank))documents['question-bank/bank.json']=Buffer.from(serializeContent(data.bank));
     const draftNames=Object.keys(current.documents).filter(name=>name.startsWith('question-bank/drafts/'));
     for(const [index,draft] of data.drafts.entries()){
-      if(!same(draft,current.data.drafts[index]))documents[draftNames[index]]=Buffer.from(serializeContent(draft));
+      if(!same(draft,current.data.drafts[index]))documents[draftNames[index]??('question-bank/drafts/'+draft.id+'.json')]=Buffer.from(serializeContent(draft));
     }
+    if(!same(data.archive,current.data.archive))documents['question-bank/additional-questions.json']=Buffer.from(serializeContent(data.archive));
     if(!same(data.metadata,current.data.metadata))documents['question-bank/editor-metadata.json']=Buffer.from(serializeContent(data.metadata));
     let total=0;
     for(const bytes of Object.values(documents)){total+=bytes.length;if(bytes.length>MAX_JSON||total>32*1024*1024)throw new WorkspaceError('size_limit','Documents exceed limit');}
@@ -427,10 +430,82 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
     }
     return entries.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
   }
+  function uploadId(id){if(typeof id!=='string'||!REV.test(id))throw new WorkspaceError('bad_request','Invalid upload ID');return id;}
+  async function uploadInfo(id){
+    await checked(root,'uploads',{directory:true});uploadId(id);
+    const bytes=await read(uploadRoot,id+'.json',8192).catch(e=>{if(notFound(e))throw new WorkspaceError('not_found','Upload not found');throw e;});
+    const value=parseContent(bytes.toString('utf8'));
+    if(value.id!==id||!['cover','question'].includes(value.kind)||!SHA.test(value.hash??'')||
+      !['.png','.jpg','.webp'].includes(value.extension)||value.path!=='question-bank/media/'+(value.kind==='cover'?'topics':'questions')+'/studio-'+id+value.extension)
+      throw new WorkspaceError('corrupt','Invalid upload descriptor');
+    return value;
+  }
+  async function uploadBytes(id){
+    const info=await uploadInfo(id),bytes=await read(uploadRoot,id+'.bin',MAX_MEDIA);
+    const shape=inspectImage(bytes,info.mime);
+    if(digest(bytes)!==info.hash||!Object.keys(shape).every(k=>shape[k]===info[k]))throw new WorkspaceError('corrupt','Upload checksum mismatch');
+    return {info,bytes};
+  }
+  async function uploadList(){
+    await checked(root,'uploads',{directory:true});
+    const list=[],names=await fs.readdir(uploadRoot),known=new Set();
+    for(const name of names)if(name.endsWith('.json')&&REV.test(name.slice(0,-5))){const id=name.slice(0,-5);known.add(id);list.push(await uploadInfo(id));}
+    for(const name of names)if(name.endsWith('.bin')&&REV.test(name.slice(0,-4))&&!known.has(name.slice(0,-4))){const info=await fs.stat(await checked(uploadRoot,name));list.push({id:name.slice(0,-4),incomplete:true,createdAt:info.mtime.toISOString()});}
+    return list.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  }
+  async function removeUpload(id){
+    await checked(root,'uploads',{directory:true});uploadId(id);
+    // Remove only the explicitly identified staging files; immutable blobs and revisions are never deleted.
+    for(const suffix of ['.json','.bin']){
+      const file=await checked(uploadRoot,id+suffix).catch(e=>{if(notFound(e))return null;throw e;});
+      if(file)await fs.unlink(file);
+    }
+    await syncDirectory(uploadRoot);
+  }
+  async function planFor(request,snapshot=current){
+    const uploads={};
+    for(const c of request.commands)if(c?.type==='attachMedia'&&c.uploadId&&!Object.hasOwn(uploads,c.uploadId)){
+      const {info}=await uploadBytes(c.uploadId);uploads[c.uploadId]=info;
+    }
+    return planEdits(snapshot.data,request.commands,{media:snapshot.manifest.media,uploads});
+  }
+  async function installUploads(plan){
+    if(!plan.attached.length)return;
+    const dir=await checked(root,'media',{directory:true});
+    let total=0;for(const name of await fs.readdir(dir))if(SHA.test(name))total+=(await fs.stat(await checked(root,'media/'+name))).size;
+    for(const id of plan.attached){
+      const {info,bytes}=await uploadBytes(id);
+      if(plan.media[info.path]!==info.hash)continue;
+      const previous=await read(root,'media/'+info.hash,MAX_MEDIA).catch(e=>{if(notFound(e))return null;throw e;});
+      if(previous){if(digest(previous)!==info.hash)throw new WorkspaceError('corrupt','Media checksum mismatch');continue;}
+      if(total+bytes.length>MAX_BLOBS)throw new WorkspaceError('size_limit','Media storage limit reached');
+      const temp=path.join(dir,'.blob-'+randomUUID());
+      try{await durableWrite(temp,bytes);await fs.rename(temp,path.join(dir,info.hash));await syncDirectory(dir);total+=bytes.length;}
+      finally{await fs.unlink(temp).catch(e=>{if(!notFound(e))throw e;});}
+    }
+  }
   return {
+    async uploads(){return uploadList();},
+    async stageUpload(bytes,mime,kind,baseRevision){
+      if(!['cover','question'].includes(kind))throw new WorkspaceError('bad_request','Invalid media kind');
+      const shape=inspectImage(bytes,mime);
+      return serial(async()=>{
+        await refresh();stale(baseRevision);await checked(root,'uploads',{directory:true});
+        let count=0,total=0;
+        for(const name of await fs.readdir(uploadRoot))if(name.endsWith('.bin')&&REV.test(name.slice(0,-4))){count++;total+=(await fs.stat(await checked(uploadRoot,name))).size;}
+        if(count>=50||total+bytes.length>200*1024*1024)throw new WorkspaceError('size_limit','Upload staging limit reached');
+        const id=randomUUID(),name='question-bank/media/'+(kind==='cover'?'topics':'questions')+'/studio-'+id+shape.extension;
+        const info={id,kind,path:name,hash:digest(bytes),...shape,createdAt:new Date().toISOString()};
+        try{await durableWrite(path.join(uploadRoot,id+'.bin'),bytes);await replacePointer(uploadRoot,id+'.json',info);}
+        catch(error){await removeUpload(id).catch(()=>{});throw error;}
+        return info;
+      });
+    },
+    async stagedMedia(id){const {info,bytes}=await uploadBytes(id);return {bytes,extension:info.extension};},
+    async discardUpload(id){return serial(async()=>{await removeUpload(id);return {id};});},
     async preview(body){
       const request=envelope(body);await refresh();stale(request.baseRevision);
-      return resultFor(planEdits(current.data,request.commands,{media:current.manifest.media}),summarize(current.manifest));
+      const snapshot=current;return resultFor(await planFor(request,snapshot),summarize(snapshot.manifest));
     },
     async commands(body){
       const request=envelope(body);
@@ -448,17 +523,19 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
           return {...old.receipt.result,revision:summarize(old),replayed:true};
         }
         stale(request.baseRevision);
-        const plan=planEdits(current.data,request.commands,{media:current.manifest.media});
+        const plan=await planFor(request);
         if(!plan.changed)return resultFor(plan,summarize(current.manifest));
         const {documents,total}=documentsFor(plan);await capacity(total);
         const files=stable(Object.fromEntries(Object.entries(documents).map(([name,bytes])=>[name,digest(bytes)])));
-        const snapshot={documents,manifest:{...current.manifest,files}};
+        await installUploads(plan);
+        const snapshot={documents,manifest:{...current.manifest,files,media:plan.media}};
         // Keep receipt bounded: issues are returned from current validation,
         // not duplicated in the persisted retry record.
         const result=resultFor(plan,null);const receipt={requestId:request.requestId,fingerprint:request.fingerprint,
           result:{...result,issues:[]}};
         const manifest=await createRevision(root,snapshot,current.manifest.id,null,receipt);
         current=await loadSnapshot(root,'revision',manifest.id,{verifyMedia:false});recovery=null;
+        for(const id of plan.attached)await removeUpload(id).catch(()=>{});
         return {...result,revision:summarize(manifest)};
       });
     },
@@ -473,7 +550,7 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
         if(list.length>=100&&!list.some(j=>j.id===id))throw new WorkspaceError('size_limit','Too many recovery drafts');
         // Validate command structure and dependencies before persisting.
         // Readiness errors are allowed in the working draft.
-        planEdits(current.data,request.commands,{media:current.manifest.media});
+        await planFor(request);
         const entry={id,body,updatedAt:new Date().toISOString()};
         await replacePointer(journalRoot,id+'.json',entry);
         return {id,updatedAt:entry.updatedAt};
