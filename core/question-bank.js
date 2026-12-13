@@ -7,57 +7,76 @@
   });
   const PRICE_BY_DIFFICULTY = Object.freeze({ easy: [100, 200], medium: [300, 400], hard: [500] });
 
-  function validateBank(bank) {
-    const errors = [];
-    if (!bank || bank.schemaVersion !== 1 || !Array.isArray(bank.topics)) {
-      return ['Ожидается банк вопросов версии 1 со списком topics.'];
+  // Browser and Node share the same active-bank rules. The legacy API still
+  // returns human-readable strings; Studio consumes the structured variant.
+  function validateBankIssues(bank) {
+    const issues = [];
+    const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const nonempty = value => typeof value === 'string' && Boolean(value.trim());
+    const add = (code, entityType, entityId, field, message) =>
+      issues.push({ severity: 'error', code, entityType, entityId, field, message });
+    if (!record(bank) || bank.schemaVersion !== 1 || !Array.isArray(bank.topics)) {
+      add('bank.schema', 'bank', null, 'schemaVersion', 'Ожидается банк вопросов версии 1 со списком topics.');
+      return issues;
     }
-    if (bank.topics.length < 5) errors.push('Для одного раунда требуется не менее пяти тем.');
+    if (bank.topics.length < 5) add('bank.minimumTopics', 'bank', null, 'topics', 'Для одного раунда требуется не менее пяти тем.');
     const topicIds = new Set();
     const questionIds = new Set();
     for (const [topicIndex, topic] of bank.topics.entries()) {
       const label = 'Темы[' + topicIndex + ']';
-      if (!topic || typeof topic.id !== 'string' || !topic.id.trim()) errors.push(label + ': отсутствует id.');
-      else if (topicIds.has(topic.id)) errors.push(label + ': повторяется id темы ' + topic.id + '.');
-      else topicIds.add(topic.id);
-      if (typeof topic.name !== 'string' || !topic.name.trim()) errors.push(label + ': отсутствует название.');
-      if (typeof topic.description !== 'string' || topic.description.length > 256) errors.push(label + ': описание должно содержать не более 256 символов.');
-      if (typeof topic.illustration !== 'string' || !topic.illustration.trim()) errors.push(label + ': укажите картинку-иллюстрацию темы.');
-      if (!Array.isArray(topic.questions) || topic.questions.length < 5) {
-        errors.push(label + ': нужно не менее пяти вопросов.');
+      const topicId = nonempty(topic?.id) ? topic.id : null;
+      const t = (code, field, message) => add(code, 'topic', topicId, field, label + ': ' + message);
+      if (!record(topic)) {
+        t('topic.invalid', '', 'ожидается объект темы.');
         continue;
       }
+      if (!topicId) t('id.missing', 'id', 'отсутствует id.');
+      else if (topicIds.has(topicId)) t('id.duplicate', 'id', 'повторяется id темы ' + topicId + '.');
+      else topicIds.add(topicId);
+      if (!nonempty(topic.name)) t('topic.name', 'name', 'отсутствует название.');
+      if (typeof topic.description !== 'string' || topic.description.length > 256) t('topic.description', 'description', 'описание должно содержать не более 256 символов.');
+      if (!nonempty(topic.illustration)) t('topic.illustration', 'illustration', 'укажите картинку-иллюстрацию темы.');
+      if (!Array.isArray(topic.questions) || topic.questions.length < 5) t('topic.minimumQuestions', 'questions', 'нужно не менее пяти вопросов.');
+      if (!Array.isArray(topic.questions)) continue;
       const values = new Set();
       for (const [questionIndex, question] of topic.questions.entries()) {
         const qLabel = label + '.questions[' + questionIndex + ']';
-        if (!question || typeof question.id !== 'string' || !question.id.trim()) errors.push(qLabel + ': отсутствует id.');
-        else if (questionIds.has(question.id)) errors.push(qLabel + ': повторяется id вопроса ' + question.id + '.');
-        else questionIds.add(question.id);
-        if (!question) continue;
+        const id = nonempty(question?.id) ? question.id : null;
+        const q = (code, field, message) => add(code, 'question', id, field, qLabel + ': ' + message);
+        if (!record(question)) {
+          q('question.invalid', '', 'ожидается объект вопроса.');
+          continue;
+        }
+        if (!id) q('id.missing', 'id', 'отсутствует id.');
+        else if (questionIds.has(id)) q('id.duplicate', 'id', 'повторяется id вопроса ' + id + '.');
+        else questionIds.add(id);
         const imageFirst = question.presentation === 'image';
-        if (question.presentation !== undefined && !imageFirst) errors.push(qLabel + ': неизвестный формат показа.');
-        if (typeof question.question !== 'string' || (!imageFirst && !question.question.trim())) errors.push(qLabel + ': отсутствует текст вопроса.');
-        if (imageFirst && (typeof question.image?.src !== 'string' ||
-          !/^media\/questions\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(question.image.src) ||
-          typeof question.image?.alt !== 'string' || !question.image.alt.trim())) {
-          errors.push(qLabel + ': для формата image нужны файл из media/questions и описание изображения.');
+        if (question.presentation !== undefined && !imageFirst) q('question.presentation', 'presentation', 'неизвестный формат показа.');
+        if (typeof question.question !== 'string' || (!imageFirst && !question.question.trim())) q('question.text', 'question', 'отсутствует текст вопроса.');
+        const validImage = image => typeof image?.src === 'string' &&
+          /^media\/questions\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(image.src) && nonempty(image.alt);
+        if (imageFirst && !validImage(question.image)) q('question.image', 'image', 'для формата image нужны файл из media/questions и описание изображения.');
+        if (question.answerImage !== undefined && !validImage(question.answerImage)) q('question.answerImage', 'answerImage', 'некорректная иллюстрация ответа.');
+        if (!nonempty(question.answer)) q('question.answer', 'answer', 'отсутствует ответ.');
+        const allowed = typeof question.difficulty === 'string' && Object.hasOwn(PRICE_BY_DIFFICULTY, question.difficulty) ? PRICE_BY_DIFFICULTY[question.difficulty] : null;
+        if (!allowed) q('question.difficulty', 'difficulty', 'difficulty должен быть easy, medium или hard.');
+        else if (!allowed.includes(question.value)) q('question.value', 'value', 'цена не соответствует уровню сложности.');
+        if (question.special !== undefined && (!record(question.special) ||
+          !['cat', 'auction'].includes(question.special.type) ||
+          (question.special.topic !== undefined && typeof question.special.topic !== 'string'))) {
+          q('question.special', 'special', 'некорректный специальный вопрос.');
         }
-        if (question.answerImage !== undefined && (typeof question.answerImage?.src !== 'string' ||
-          !/^media\/questions\/[a-z0-9_-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(question.answerImage.src) ||
-          typeof question.answerImage?.alt !== 'string' || !question.answerImage.alt.trim())) {
-          errors.push(qLabel + ': некорректная иллюстрация ответа.');
-        }
-        if (typeof question.answer !== 'string' || !question.answer.trim()) errors.push(qLabel + ': отсутствует ответ.');
-        const allowed = PRICE_BY_DIFFICULTY[question.difficulty];
-        if (!allowed) errors.push(qLabel + ': difficulty должен быть easy, medium или hard.');
-        else if (!allowed.includes(question.value)) errors.push(qLabel + ': цена не соответствует уровню сложности.');
         if (Number.isInteger(question.value)) values.add(question.value);
       }
       for (const value of [100, 200, 300, 400, 500]) {
-        if (!values.has(value)) errors.push(label + ': нет вопроса стоимостью ' + value + '.');
+        if (!values.has(value)) t('topic.missingPrice', 'questions', 'нет вопроса стоимостью ' + value + '.');
       }
     }
-    return errors;
+    return issues;
+  }
+
+  function validateBank(bank) {
+    return validateBankIssues(bank).map(issue => issue.message);
   }
 
   function shuffle(items, random) {
@@ -176,7 +195,7 @@
     return { ...bank, topics: bank.topics.filter(topic => ids.has(topic.id)) };
   }
 
-  const api = Object.freeze({ sortedSets, isPlayableSet, bankForSet, DEFAULT_BACKGROUNDS, PRICE_BY_DIFFICULTY, validateBank, generate, roundTitle, createHistoryStore });
+  const api = Object.freeze({ sortedSets, isPlayableSet, bankForSet, DEFAULT_BACKGROUNDS, PRICE_BY_DIFFICULTY, validateBank, validateBankIssues, generate, roundTitle, createHistoryStore });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.TriviaQuestionBank = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
