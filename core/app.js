@@ -21,11 +21,13 @@
   // Discard obsolete or mixed saved rounds. Legacy random selections may contain
   // questions from multiple sets, so a new setup must be chosen.
   const storedSet = preparedById.get(questionSetup?.setId);
-  const storedTopics = new Set(storedSet?.rounds.flatMap(round => round.themeIds) || []);
   const invalidSetup = bankMode && Boolean(questionSetup) && (
     !window.TriviaQuestionBank.isPlayableSet(storedSet) ||
-    !Array.isArray(questionSetup.rounds) || !questionSetup.rounds.length ||
-    questionSetup.rounds.some(round => round.topics.some(topic => !storedTopics.has(topic.id)))
+    !Array.isArray(questionSetup.rounds) || questionSetup.rounds.length !== storedSet.rounds.length ||
+    questionSetup.preferUnasked === true ||
+    questionSetup.rounds.some((round, index) => !Array.isArray(round.topics) ||
+      round.topics.length !== storedSet.rounds[index].themeIds.length ||
+      round.topics.some((topic, position) => topic.id !== storedSet.rounds[index].themeIds[position]))
   );
   if (invalidSetup) {
     questionSetup = undefined;
@@ -36,9 +38,8 @@
   let board = [];
   let cards = [];
 
-  function buildPreparedRounds(set, count, preferUnasked, backgroundOverride) {
-    const history = questionHistory.read();
-    return set.rounds.slice(0, count).map((source, index) => {
+  function buildPreparedRounds(set, backgroundOverride) {
+    return set.rounds.map((source, index) => {
       const background = backgroundOverride || source.background || defaultBackgrounds[index];
       const topics = source.themeIds.map(id => {
         const topic = topicById.get(id);
@@ -46,10 +47,8 @@
         return {
           id: topic.id, name: topic.name, description: topic.description, illustration: topic.illustration,
           questions: [100, 200, 300, 400, 500].map(value => {
-            const candidates = topic.questions.filter(item => item.value === value);
-            const unseen = preferUnasked ? candidates.filter(item => !history[item.id]?.length) : candidates;
-            const pool = unseen.length ? unseen : candidates;
-            return { ...(pool[Math.floor(Math.random() * pool.length)]), topicId: topic.id, topicName: topic.name, value };
+            const selected = topic.questions.find(item => item.value === value);
+            return { ...selected, topicId: topic.id, topicName: topic.name, value };
           })
         };
       });
@@ -93,7 +92,7 @@
 
   if (bankMode) {
     if (!rounds.length) {
-      rounds = buildPreparedRounds(defaultSet, defaultSet.rounds.length, false, null);
+      rounds = buildPreparedRounds(defaultSet, null);
       finalForGame = [defaultSet.final.category, defaultSet.final.question, defaultSet.final.answer];
     } else {
       const savedSet = preparedById.get(questionSetup?.setId);
@@ -256,18 +255,17 @@
     for (const [id, direction] of [['prev-round', -1], ['next-round', 1]]) {
       const button = el(id);
       if (!button) continue;
-      button.hidden = !bankMode || rounds.length < 2;
-      button.disabled = !rounds[roundIndex + direction];
+      button.hidden = false;
+      button.disabled = !bankMode || !rounds[roundIndex + direction] || Boolean(current.final);
       button.onclick = () => changeRound(direction);
     }
     el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
       '<div class="column"><div class="category">' +
       (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="' + escapeText(cover.alt || '') + '">' : '') +
-      '<span class="category-name" title="' + escapeText(title) + '">' + escapeText(title) + '</span></div>' + columnCards.map(({ id, price, special }) => {
+      '<span class="category-name" title="' + escapeText(title) + '">' + escapeText(title) + '</span></div>' + columnCards.map(({ id, price }) => {
         const used = current.played.includes(id);
-        const auction = special?.type === 'auction' ? ' · аукцион' : '';
-        return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+auction+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>' +
-          (used ? '✓' : price+(auction ? '<span class="tile-kind">Аукцион</span>' : ''))+'</button>';
+        return '<button class="tile" data-card="'+id+'" aria-label="'+escapeText(title)+', '+price+(used?' — сыграно':'')+'" '+(used||current.final?'disabled':'')+'>' +
+          (used ? '✓' : price)+'</button>';
       }).join('')+'</div>'
     ).join('') + '</div><div class="footer"><p class="turn" id="turn"></p>' +
       (current.final || canOpenFinal() ? '<button class="primary" id="final">' +
@@ -320,59 +318,41 @@
       (window.TriviaQuestionBank.isPlayableSet(set) ? '' : ' disabled') + '>' +
       escapeText(set.name) + '</option>').join('');
     open(heading('Настройка игры') +
-      '<p>Выберите набор и число раундов. Наборы в подготовке недоступны для запуска. Финал добавляется всегда.</p>' +
+      '<p>Выберите набор. Все его раунды и финал будут сыграны в заданном порядке. Наборы в подготовке недоступны для запуска.</p>' +
       '<label>Набор вопросов <select id="question-set">' + options + '</select></label>' +
-      '<label>Число раундов <select id="round-count">' + [1,2,3,4,5].map(n => '<option value="' + n + '">' + n + '</option>').join('') + '</select></label>' +
-      '<label><input id="prefer-unasked" type="checkbox"> Сначала вопросы и темы, которые ещё не задавались</label>' +
+      '<p id="round-summary" role="status"></p>' +
       '<label>Фон всех раундов <select id="round-background"><option value="">Фон по умолчанию для каждого раунда</option>' +
       Object.entries(window.TriviaQuestionBank.DEFAULT_BACKGROUNDS).map(([id,label]) => '<option value="' + id + '">' + escapeText(label) + '</option>').join('') +
       '</select></label><div class="row"><button id="apply-setup" class="primary">Начать игру</button></div>');
     const setSelect = el('question-set');
-    const countSelect = el('round-count');
     setSelect.value = preparedById.has(questionSetup?.setId) ? questionSetup.setId : defaultSet.id;
-    function updateRoundChoices(preferredCount) {
+    function updateRoundSummary() {
       const set = preparedById.get(setSelect.value);
-      const max = Math.min(set?.rounds.length || 0, 5);
-      countSelect.innerHTML = Array.from({ length: max }, (_, i) =>
-        '<option value="' + (i + 1) + '">' + (i + 1) + '</option>').join('');
-      countSelect.value = String(Math.min(preferredCount || max, max));
-      el('apply-setup').disabled = !window.TriviaQuestionBank.isPlayableSet(set);
+      const playable = window.TriviaQuestionBank.isPlayableSet(set);
+      el('round-summary').textContent = playable ? 'Раундов: ' + set.rounds.length + ' + финал' : 'Набор в подготовке';
+      el('apply-setup').disabled = !playable;
     }
-    updateRoundChoices(questionSetup?.roundCount);
-    setSelect.onchange = () => updateRoundChoices();
-    el('prefer-unasked').checked = Boolean(questionSetup?.preferUnasked);
+    updateRoundSummary();
+    setSelect.onchange = updateRoundSummary;
     el('round-background').value = questionSetup?.backgroundOverride || '';
     el('apply-setup').onclick = () => {
       const setId = el('question-set').value;
-      const count = Number(el('round-count').value);
-      const prefer = el('prefer-unasked').checked;
       const backgroundOverride = el('round-background').value || null;
-      if (!applyQuestionSetup(setId, count, prefer, backgroundOverride)) return;
+      if (!applyQuestionSetup(setId, backgroundOverride)) return;
       close();
       render();
     };
   }
 
-  function applyQuestionSetup(setId, count, prefer, backgroundOverride, roomId) {
-    const legacyRandom = setId === 'random';
-    const set = preparedById.get(legacyRandom ? 'polnoch-complete' : setId);
-    if (!window.TriviaQuestionBank.isPlayableSet(set) || !Number.isInteger(count) ||
-        count < 1 || count > Math.min(set.rounds.length, 5)) {
-      alert('Набор не готов или в нём недостаточно раундов.');
+  function applyQuestionSetup(setId, backgroundOverride, roomId) {
+    const set = preparedById.get(setId === 'random' ? 'polnoch-complete' : setId);
+    if (!window.TriviaQuestionBank.isPlayableSet(set)) {
+      alert('Набор не готов к игре.');
       return false;
     }
-    let nextRounds;
-    if (legacyRandom) {
-      const backgrounds = backgroundOverride ? Array(count).fill(backgroundOverride) : undefined;
-      nextRounds = window.TriviaQuestionBank.generate(window.TriviaQuestionBank.bankForSet(questionBank, set), count, {
-        history: questionHistory.read(), preferUnasked: prefer, backgrounds
-      });
-    } else {
-      nextRounds = buildPreparedRounds(set, count, prefer, backgroundOverride);
-    }
-    setId = set.id;
+    const nextRounds = buildPreparedRounds(set, backgroundOverride);
     finalForGame = [set.final.category, set.final.question, set.final.answer];
-    questionSetup = { setId, roundCount: count, preferUnasked: prefer, backgroundOverride, roomId, rounds: nextRounds, final: finalForGame };
+    questionSetup = { setId: set.id, roundCount: nextRounds.length, backgroundOverride, roomId, rounds: nextRounds, final: finalForGame };
     try { localStorage.setItem(setupKey, JSON.stringify(questionSetup)); } catch {}
     state.games.quiz = fresh(state.names.length);
     activateRounds(nextRounds);
@@ -1167,7 +1147,7 @@
 
   stage?.connect();
   if (room) {
-    el('players').hidden = true;
+    el('players').disabled = true;
     el('lobby').hidden = false;
     el('host-game').hidden = true;
     const start = el('start-game');
@@ -1195,16 +1175,16 @@
     };
     room.subscribe(view => {
       connectionView = view;
-      joinToggle.hidden = !view.started || !view.joinAddresses?.length;
+      joinToggle.disabled = !view.started || !view.joinAddresses?.length;
       if (!view.started && !el('lobby-join').firstElementChild && view.joinAddresses?.length) renderJoin(el('lobby-join'), view);
       profiles = view.players;
       settings = view.settings;
       if (bankMode && view.launchSetup && questionSetup?.roomId !== view.roomId) {
-        const { setId, count, prefer, background } = view.launchSetup;
-        applyQuestionSetup(setId, count, prefer, background, view.roomId);
+        const { setId } = view.launchSetup;
+        applyQuestionSetup(setId, null, view.roomId);
         render();
       }
-      if (el('configure-settings')) el('configure-settings').hidden = Boolean(view.started);
+      if (el('configure-settings')) el('configure-settings').disabled = Boolean(view.started);
       if (!view.started) {
         const ready = view.players.filter(player => player.ready).length;
         el('lobby-status').textContent = 'Готовы ' + ready + ' из ' + view.players.length + ' · игроков от ' + settings.minPlayers + ' до ' + settings.maxPlayers;
@@ -1244,6 +1224,7 @@
     };
   }
   if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+    el('fullscreen').disabled = false;
     el('fullscreen').hidden = false;
     el('fullscreen').onclick = async () => {
       try {
@@ -1260,7 +1241,7 @@
   window.addEventListener('trivia-appearance-change', render);
   render();
   const configuredInLauncher = room && new URLSearchParams(location.search).has('launcher');
-  if (configuredInLauncher && el('configure-game')) el('configure-game').hidden = true;
+  if (el('configure-game')) el('configure-game').disabled = Boolean(configuredInLauncher || !bankMode);
   if (bankMode && !questionSetup && !configuredInLauncher) openQuestionSetup();
 }
 

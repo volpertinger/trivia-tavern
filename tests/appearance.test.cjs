@@ -198,3 +198,35 @@ test('image-only clue uses the shared desktop photo layout without a blank quest
   assert.match(html, /src="media\/example.jpg"/);
   assert.doesNotMatch(html, /class="question"/);
 });
+
+test('next track remains visible and is disabled whenever music is not playing', () => {
+  const buttons = Object.fromEntries(['sound', 'next-track', 'track-name'].map(id => [id, {
+    hidden: false, disabled: id === 'next-track', before() {}, setAttribute() {}
+  }]));
+  let skipped = 0, layer;
+  const music = { catalog: [], setVolume() {}, setPlaylist() {}, skip() { skipped++; } };
+  const window = { quizMusic: music };
+  const document = { getElementById: id => id === 'tavern-background' ? layer : buttons[id],
+    createElement: () => ({ style: {}, setAttribute() {} }),
+    body: { classList: { contains: () => false }, style: {}, toggleAttribute() {}, prepend: v => layer = v } };
+  compile(stage, ['window', 'document', 'location', 'localStorage', 'gameContent'])(window, document,
+    { protocol: 'file:' }, { getItem: () => null }, {});
+  window.quizStage.connect();
+  const next = buttons['next-track'];
+  assert.equal(next.hidden, false);
+  assert.equal(next.disabled, true);
+  next.onclick();
+  assert.equal(skipped, 0);
+  music.onChange('A track');
+  assert.equal(next.disabled, false);
+  next.onclick();
+  assert.equal(skipped, 1);
+  music.onChange('');
+  assert.equal(next.hidden, false);
+  assert.equal(next.disabled, true);
+  next.onclick();
+  assert.equal(skipped, 1);
+  for (const pack of ['demo', 'polnoch']) {
+    assert.match(read('games/' + pack + '/index.html'), /id="next-track" disabled/);
+  }
+});

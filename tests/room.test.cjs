@@ -963,3 +963,9 @@ test('launcher rejects the empty future scenario', { timeout: 10_000 }, async ()
  assert.match(output,/Проверьте сценарий/);
  assert.doesNotMatch(output,/TRIVIA_READY/);
 });
+
+test('new launcher sends only a named set; no round count or random preference is required', { timeout: 10_000 }, async t => {
+  const setup = { setId: 'kimr-santa' };
+  const { snapshot } = await launch(t, 'polnoch', undefined, root, setup);
+  assert.deepEqual((await snapshot()).launchSetup, setup);
+});

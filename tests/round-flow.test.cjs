@@ -97,3 +97,33 @@ test('shared answer art is resolved without changing the source bank and is hidd
   assert.equal(render('Answer', card.image, false, false, card.answerImage), '');
   assert.match(render('Answer', card.image, false, true, card.answerImage), /answer\.svg/);
 });
+
+test('prepared sets use all ordered rounds and select fixed cards without history or randomness', () => {
+  const start = source.indexOf('  function buildPreparedRounds(');
+  const end = source.indexOf('  function activateRounds(', start);
+  const topic = id => ({ id, name: id, questions: [100, 200, 300, 400, 500].flatMap(value =>
+    [{ id: id + '-' + value, value }, { id: id + '-alternative-' + value, value }]) });
+  const map = new Map(['a', 'b', 'c'].map(id => [id, topic(id)]));
+  const set = { rounds: [{ themeIds: ['b'] }, { themeIds: ['a'] }, { themeIds: ['c'] }] };
+  const window = { TriviaQuestionBank: { roundTitle: (background, n) => background + n } };
+  const build = compileFunction(source.slice(start, end) + 'return buildPreparedRounds;',
+    ['topicById', 'defaultBackgrounds', 'window'])(map, ['winter', 'royal', 'magic'], window);
+  const rounds = build(set, null);
+  assert.deepEqual(rounds.map(round => round.topics[0].id), ['b', 'a', 'c']);
+  assert.deepEqual(rounds.map(round => round.background), ['winter', 'royal', 'magic']);
+  assert.deepEqual(rounds[0].topics[0].questions.map(q => q.id), [100,200,300,400,500].map(v => 'b-' + v));
+  assert.deepEqual(build(set, 'classic').map(round => round.background), ['classic', 'classic', 'classic']);
+  assert.deepEqual(build(set, null), rounds);
+});
+
+test('unopened board tiles do not disclose special question types even in accessible labels', () => {
+  const start = source.indexOf('columnCards.map(({ id, price }) => {');
+  const end = source.indexOf("}).join('')", start);
+  const markup = compileFunction('return ' + source.slice(start, end) + '});',
+    ['columnCards', 'current', 'title', 'escapeText'])([
+      { id: 1, price: 500, special: { type: 'auction' } },
+      { id: 2, price: 500, special: { type: 'cat' } }
+    ], { played: [], final: false }, 'Тема', String);
+  assert.doesNotMatch(markup.join(''), /auction|аукцион|кот|tile-kind/i);
+  assert.ok(markup.every(tile => tile.includes('aria-label="Тема, 500"')));
+});

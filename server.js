@@ -467,11 +467,17 @@ async function start() {
     const selected = sets.find(set => set.id === (choice.setId === 'random' ? 'polnoch-complete' : choice.setId));
     const max = isPlayableSet(selected) ? selected.rounds.length : 0;
     const backgrounds = [null, 'classic', 'winter', 'travelers', 'royal', 'magic'];
-    if (!Number.isInteger(choice.count) || choice.count < 1 || choice.count > Math.min(max ?? 0, 5) ||
-        !backgrounds.includes(choice.background) || typeof choice.prefer !== 'boolean') {
+    if (!max) throw new Error('Проверьте сценарий: выбранный набор не готов к игре.');
+    // Older launchers still send the former fields; retain the wire format
+    // for compatibility, but the browser always plays the entire named set.
+    const legacy = Object.hasOwn(choice, 'count');
+    if (legacy && (!Number.isInteger(choice.count) || choice.count < 1 || choice.count > Math.min(max, 5) ||
+        !backgrounds.includes(choice.background) || typeof choice.prefer !== 'boolean')) {
       throw new Error('Проверьте сценарий и настройки раундов.');
     }
-    launchSetup = { setId: choice.setId, count: choice.count, background: choice.background, prefer: choice.prefer };
+    launchSetup = legacy
+      ? { setId: choice.setId, count: choice.count, background: choice.background, prefer: choice.prefer }
+      : { setId: selected.id };
   }
   server.listen(port, '0.0.0.0', announce);
 }

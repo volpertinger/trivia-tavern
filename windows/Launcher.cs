@@ -60,14 +60,10 @@ internal sealed class Launcher : Form
     private readonly Button serverButton = new Button();
     private readonly Button studioButton = new Button();
     private readonly ComboBox scenario = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 245 };
-    private readonly NumericUpDown rounds = new NumericUpDown { Minimum = 1, Maximum = 5, Value = 5, Width = 48 };
-    private readonly CheckBox prefer = new CheckBox { AutoSize = true, Text = "Сначала новые вопросы и темы" };
-    private readonly ComboBox background = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 138 };
     private readonly FlowLayoutPanel setup = new FlowLayoutPanel { Dock = DockStyle.Fill };
     private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
     private readonly List<string> scenarioIds = new List<string>();
     private readonly List<int> scenarioRounds = new List<int>();
-    private static readonly string[] BackgroundIds = { null, "classic", "winter", "travelers", "royal", "magic" };
     private readonly System.Windows.Forms.Timer startup = new System.Windows.Forms.Timer { Interval = 15000 };
     private Process server;
     private Uri hostUrl;
@@ -174,13 +170,13 @@ internal sealed class Launcher : Form
             entries.Sort((a, b) => comparer.Compare((string)a["name"], (string)b["name"]));
             foreach (var set in entries)
             {
-                int max = Math.Min(5, ((object[])set["rounds"]).Length);
+                int max = ((object[])set["rounds"]).Length;
                 object stage;
                 if ((set.TryGetValue("status", out stage) && (string)stage == "draft") ||
                     !set.ContainsKey("final") || set["final"] == null) max = 0;
                 scenarioIds.Add((string)set["id"]);
                 scenarioRounds.Add(max);
-                scenario.Items.Add((string)set["name"]);
+                scenario.Items.Add((string)set["name"] + (max > 0 ? " · раундов: " + max : " · в подготовке"));
             }
         }
         catch (Exception error)
@@ -195,9 +191,6 @@ internal sealed class Launcher : Form
         scenario.SelectedIndexChanged += delegate
         {
             int max = scenario.SelectedIndex >= 0 ? scenarioRounds[scenario.SelectedIndex] : 0;
-            rounds.Maximum = Math.Max(1, max);
-            rounds.Value = Math.Max(1, max);
-            rounds.Enabled = max > 0;
             serverButton.Enabled = max > 0;
             status.Text = max > 0 ? "Выберите сеть и нажмите «Запустить игру»." :
                 "Набор в подготовке. В нём пока нет вопросов.";
@@ -205,13 +198,7 @@ internal sealed class Launcher : Form
         int defaultIndex = scenarioIds.IndexOf("polnoch-complete");
         if (scenario.Items.Count > 0)
             scenario.SelectedIndex = defaultIndex >= 0 ? defaultIndex : 0;
-        background.Items.AddRange(new object[] { "Фон по раундам", "Классическая", "Зимняя", "Путников", "Королевская", "Магическая" });
-        background.SelectedIndex = 0;
         setup.Controls.Add(scenario);
-        setup.Controls.Add(new Label { AutoSize = true, Text = "Раунды", Margin = new Padding(4, 7, 0, 0) });
-        setup.Controls.Add(rounds);
-        setup.Controls.Add(background);
-        setup.Controls.Add(prefer);
     }
 
     private static Bitmap DrawQr(string matrix)
@@ -326,10 +313,7 @@ internal sealed class Launcher : Form
         if (scenario.SelectedIndex >= 0)
         {
             info.EnvironmentVariables["TRIVIA_SETUP"] = serializer.Serialize(new {
-                setId = scenarioIds[scenario.SelectedIndex],
-                count = (int)rounds.Value,
-                prefer = prefer.Checked,
-                background = BackgroundIds[background.SelectedIndex]
+                setId = scenarioIds[scenario.SelectedIndex]
             });
         }
         setup.Enabled = false;
