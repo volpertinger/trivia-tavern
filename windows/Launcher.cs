@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
@@ -137,7 +138,11 @@ internal sealed class Launcher : Form
         panel.Controls.Add(buttons);
         Controls.Add(panel);
         startup.Tick += delegate { StopServer("Сервер долго запускается. Проверьте порт и запустите игру ещё раз."); };
-        Shown += delegate { status.Text = "Выберите сеть и нажмите «Запустить игру»."; };
+        Shown += delegate
+        {
+            if (scenario.SelectedIndex < 0 || scenarioRounds[scenario.SelectedIndex] > 0)
+                status.Text = "Выберите сеть и нажмите «Запустить игру».";
+        };
         FormClosed += delegate { StopServer(null); startup.Dispose(); };
     }
 
@@ -150,11 +155,17 @@ internal sealed class Launcher : Form
         try
         {
             var data = (Dictionary<string, object>)serializer.DeserializeObject(File.ReadAllText(path));
+            var entries = new List<Dictionary<string, object>>();
             foreach (var item in (object[])data["sets"])
+                entries.Add((Dictionary<string, object>)item);
+            var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("ru-RU"), true);
+            entries.Sort((a, b) => comparer.Compare((string)a["name"], (string)b["name"]));
+            foreach (var set in entries)
             {
-                var set = (Dictionary<string, object>)item;
                 int max = Math.Min(5, ((object[])set["rounds"]).Length);
-                if (max == 0) continue;
+                object stage;
+                if ((set.TryGetValue("status", out stage) && (string)stage == "draft") ||
+                    !set.ContainsKey("final") || set["final"] == null) max = 0;
                 scenarioIds.Add((string)set["id"]);
                 scenarioRounds.Add(max);
                 scenario.Items.Add((string)set["name"]);
@@ -165,13 +176,23 @@ internal sealed class Launcher : Form
             if (!(error is IOException || error is ArgumentException || error is InvalidOperationException ||
                 error is InvalidCastException || error is KeyNotFoundException)) throw;
             scenario.Items.Clear();
+            scenarioIds.Clear();
+            scenarioRounds.Clear();
             return;
         }
-        scenarioIds.Add("random");
-        scenarioRounds.Add(5);
-        scenario.Items.Add("Случайная генерация");
-        scenario.SelectedIndexChanged += delegate { rounds.Maximum = scenarioRounds[scenario.SelectedIndex]; };
-        scenario.SelectedIndex = 0;
+        scenario.SelectedIndexChanged += delegate
+        {
+            int max = scenario.SelectedIndex >= 0 ? scenarioRounds[scenario.SelectedIndex] : 0;
+            rounds.Maximum = Math.Max(1, max);
+            rounds.Value = Math.Max(1, max);
+            rounds.Enabled = max > 0;
+            serverButton.Enabled = max > 0;
+            status.Text = max > 0 ? "Выберите сеть и нажмите «Запустить игру»." :
+                "Набор в подготовке. В нём пока нет вопросов.";
+        };
+        int defaultIndex = scenarioIds.IndexOf("polnoch-complete");
+        if (scenario.Items.Count > 0)
+            scenario.SelectedIndex = defaultIndex >= 0 ? defaultIndex : 0;
         background.Items.AddRange(new object[] { "Фон по раундам", "Классическая", "Зимняя", "Путников", "Королевская", "Магическая" });
         background.SelectedIndex = 0;
         setup.Controls.Add(scenario);
@@ -265,6 +286,11 @@ internal sealed class Launcher : Form
     {
         var choice = adapter.SelectedItem as NetworkChoice;
         if (choice == null) return;
+        if (scenario.SelectedIndex >= 0 && scenarioRounds[scenario.SelectedIndex] == 0)
+        {
+            status.Text = "Набор в подготовке. В нём пока нет вопросов.";
+            return;
+        }
         string folder = AppDomain.CurrentDomain.BaseDirectory;
         string node = Path.Combine(folder, "runtime", "node.exe");
         string script = Path.Combine(folder, "server.js");

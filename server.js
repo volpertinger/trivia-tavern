@@ -462,7 +462,10 @@ async function start() {
   if (process.env.TRIVIA_LAUNCHER === '1' && process.env.TRIVIA_SETUP) {
     const choice = JSON.parse(process.env.TRIVIA_SETUP);
     const sets = JSON.parse(await fs.readFile(diskPath(pack + 'questions/sets.json'), 'utf8')).sets;
-    const max = choice.setId === 'random' ? 5 : sets.find(set => set.id === choice.setId)?.rounds.length;
+    const { isPlayableSet } = require('./core/question-bank.js');
+    // Keep compatibility with old launcher payloads, but random is limited to the test bank.
+    const selected = sets.find(set => set.id === (choice.setId === 'random' ? 'polnoch-complete' : choice.setId));
+    const max = isPlayableSet(selected) ? selected.rounds.length : 0;
     const backgrounds = [null, 'classic', 'winter', 'travelers', 'royal', 'magic'];
     if (!Number.isInteger(choice.count) || choice.count < 1 || choice.count > Math.min(max ?? 0, 5) ||
         !backgrounds.includes(choice.background) || typeof choice.prefer !== 'boolean') {

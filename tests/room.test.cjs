@@ -949,3 +949,17 @@ test('real browser auction commits mixed results and preserves played cards acro
   assert.equal(await host.evaluate('document.querySelector("[data-card=\\"4\\"]").disabled'), true);
   assert.deepEqual(await scores(host), [200, 50]);
 });
+
+test('launcher rejects the empty future scenario', { timeout: 10_000 }, async () => {
+ const setup = { setId: 'mighty-russian-santa', count: 1, prefer: false, background: null };
+ const env = { ...process.env, PORT: '0', TRIVIA_PACK: 'polnoch', TRIVIA_IP: '127.0.0.1',
+   TRIVIA_LAUNCHER: '1', TRIVIA_SETUP: JSON.stringify(setup) };
+ const child = spawn(process.execPath, [path.join(root,'server.js')], { cwd: root, env, stdio: ['ignore','pipe','pipe'] });
+ let output = '';
+ child.stdout.on('data', chunk => { output += chunk; });
+ child.stderr.on('data', chunk => { output += chunk; });
+ const [code] = await once(child,'close');
+ assert.notEqual(code,0);
+ assert.match(output,/Проверьте сценарий/);
+ assert.doesNotMatch(output,/TRIVIA_READY/);
+});

@@ -100,3 +100,31 @@ test('Kimr Santa contains all 75 playable cards and a published three-round set'
   assert.ok(fs.existsSync(path.join(shared,credit.file)));
  }
 });
+
+test('the three named data sets are sorted, disjoint, and the future set has no questions',()=>{
+ const { sortedSets, isPlayableSet, bankForSet, generate } = require('../core/question-bank.js');
+ assert.deepEqual(sets.sets.map(set=>set.name),['Кимрский Санта','Могучий Русский Санта','Тест']);
+ assert.deepEqual(sortedSets(sets.sets.slice().reverse()).map(set=>set.name),sets.sets.map(set=>set.name));
+ const [kimr, future, testSet] = sets.sets;
+ assert.equal(future.status,'draft');
+ assert.deepEqual(future.rounds,[]);
+ assert.equal(future.final,null);
+ assert.equal(isPlayableSet(future),false);
+ assert.throws(()=>bankForSet(bank,future),/не готов/);
+ assert.equal(isPlayableSet(kimr),true);
+ assert.equal(isPlayableSet(testSet),true);
+ const ids = set=>new Set(set.rounds.flatMap(round=>round.themeIds));
+ const testIds = ids(testSet), kimrIds = ids(kimr);
+ assert.equal(testIds.size,25);
+ assert.equal(kimrIds.size,15);
+ assert.ok([...testIds].every(id=>!kimrIds.has(id)));
+ assert.deepEqual(new Set([...testIds,...kimrIds]),new Set(bank.topics.map(topic=>topic.id)));
+ const testBank = bankForSet(bank,testSet);
+ const testQuestionIds = new Set(testBank.topics.flatMap(topic=>topic.questions.map(q=>q.id)));
+ const kimrQuestionIds = new Set(bankForSet(bank,kimr).topics.flatMap(topic=>topic.questions.map(q=>q.id)));
+ assert.equal(testQuestionIds.size,125);
+ assert.equal(kimrQuestionIds.size,75);
+ assert.ok([...testQuestionIds].every(id=>!kimrQuestionIds.has(id)));
+ assert.ok(generate(testBank,5).flatMap(round=>round.topics).every(topic=>testIds.has(topic.id)));
+ assert.notDeepEqual(testSet.final,kimr.final);
+});

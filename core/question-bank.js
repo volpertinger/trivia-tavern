@@ -161,7 +161,22 @@
     };
   }
 
-  const api = Object.freeze({ DEFAULT_BACKGROUNDS, PRICE_BY_DIFFICULTY, validateBank, generate, roundTitle, createHistoryStore });
+  function sortedSets(sets) {
+    return sets.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  }
+
+  function isPlayableSet(set) {
+    return Boolean(set && set.status !== 'draft' && Array.isArray(set.rounds) &&
+      set.rounds.length > 0 && set.final?.question && set.final?.answer && set.final?.category);
+  }
+
+  function bankForSet(bank, set) {
+    if (!isPlayableSet(set)) throw new TypeError('Набор ещё не готов.');
+    const ids = new Set(set.rounds.flatMap(round => round.themeIds));
+    return { ...bank, topics: bank.topics.filter(topic => ids.has(topic.id)) };
+  }
+
+  const api = Object.freeze({ sortedSets, isPlayableSet, bankForSet, DEFAULT_BACKGROUNDS, PRICE_BY_DIFFICULTY, validateBank, generate, roundTitle, createHistoryStore });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.TriviaQuestionBank = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
