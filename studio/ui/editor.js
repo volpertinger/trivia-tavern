@@ -90,6 +90,7 @@ async function discardEdit(){
   catch(error){edit.message.textContent=editorError(error);return false;}
 }
 async function guardEditor(){
+  if(actionBusy)return false;
   if(!activeEdit)return true;
   if(activeEdit.saving)return false;
   if(!activeEdit.dirty){activeEdit=null;return true;}
@@ -205,8 +206,8 @@ function editorForm(kind,entry,wrapper,{create=false,value=100,recovered=null}={
   (controls.name??controls.question)?.focus();
 }
 async function runEditorCommand(command,{confirm=false,follow=true}={}){
-  if(actionBusy||!(await guardEditor()))return;
-  actionBusy=true;const body={baseRevision:state.revision.id,requestId:newRequestId(),commands:[command]};
+  if(actionBusy||!(await guardEditor())||actionBusy)return;
+  actionBusy=true;main.inert=true;main.setAttribute('aria-busy','true');const body={baseRevision:state.revision.id,requestId:newRequestId(),commands:[command]};
   try{
     const preview=await postEditor('/commands/preview',body);
     if(confirm&&!window.confirm('Подтвердить операцию? '+preview.dependencies.map(d=>d.topicId+' · '+d.uses.map(u=>u.entityId+' / '+(u.roundIndex+1)).join(', ')).join('; ')+'\nПредыдущая ревизия и медиа сохранятся.'))return;
@@ -222,7 +223,7 @@ async function runEditorCommand(command,{confirm=false,follow=true}={}){
     }
     await refresh();status('Сохранено в ревизию '+result.revision.id+' · игра не изменена.');
   }catch(error){status(editorError(error),true);}
-  finally{actionBusy=false;}
+  finally{actionBusy=false;main.inert=false;main.removeAttribute('aria-busy');}
 }
 function editorMove(entry,wrapper){
   const root=$('#card-detail');root.replaceChildren(node('h3','Переместить или скопировать вопрос'));

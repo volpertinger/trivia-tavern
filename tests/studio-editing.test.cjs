@@ -185,7 +185,7 @@ test('Chromium editor creates full topic, previews, edits, duplicates, removes a
   const call=(method,params={})=>new Promise((resolve,reject)=>{pending.set(++seq,{resolve,reject});socket.send(JSON.stringify({id:seq,method,params}));});
   const evalJS=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.text);return r.result.value;};
   const wait=(expression,label)=>waitUntil(()=>evalJS(expression),label);
-  const click=async selector=>{await wait('Boolean(document.querySelector('+JSON.stringify(selector)+')&&!document.querySelector('+JSON.stringify(selector)+').disabled)',selector);await evalJS('document.querySelector('+JSON.stringify(selector)+').click()');};
+  const click=async selector=>{await wait('Boolean(!document.querySelector("main[aria-busy=true]")&&document.querySelector('+JSON.stringify(selector)+')&&!document.querySelector('+JSON.stringify(selector)+').disabled)',selector);await evalJS('document.querySelector('+JSON.stringify(selector)+').click()');};
   const fill=async(selector,value)=>evalJS('(()=>{const e=document.querySelector('+JSON.stringify(selector)+');e.value='+JSON.stringify(String(value))+';e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));})()');
   const saved=()=>wait('!document.querySelector("#editor-save")&&document.querySelector("#notice").textContent.includes("Сохранено")','saved');
   await call('Page.navigate',{url:studio.loginUrl});
@@ -219,10 +219,10 @@ test('Chromium editor creates full topic, previews, edits, duplicates, removes a
   await click('[data-entity="'+duplicateId+'"]');await click('#move-question');await fill('#edit-target',copyId);
   await evalJS('Array.from(document.querySelectorAll("#card-detail button")).find(b=>b.textContent==="Переместить").click()');
   await waitUntil(async()=> (await workspace.get()).data.bank.topics.find(t=>t.id===copyId).questions.some(q=>q.id===duplicateId),'moved');
-  await wait('document.querySelector("#card-detail").textContent.includes("Копия: Новая тема")','copy selected');
+  await wait('!document.querySelector("main[aria-busy=true]")&&document.querySelector("#card-detail").textContent.includes("Копия: Новая тема")','copy selected');
   await click('[data-entity="'+duplicateId+'"]');await click('#remove-question');
   await waitUntil(async()=> !(await workspace.get()).data.bank.topics.find(t=>t.id===copyId).questions.some(q=>q.id===duplicateId),'removed card');
-  await wait('document.querySelector("#card-detail").textContent.includes("Копия: Новая тема")','removed card UI');
+  await wait('!document.querySelector("main[aria-busy=true]")&&document.querySelector("#card-detail").textContent.includes("Копия: Новая тема")','removed card UI');
   await click('#remove-topic');await wait('!document.querySelector("#card-detail").textContent.includes("Копия: Новая тема")','removed copy');
   await click('[data-entity="topic-0"]');assert.equal(await evalJS('document.querySelector("#remove-topic").disabled'),true);
   await click('[data-entity="topic-0-100"]');await click('#edit-question');await fill('#edit-answer','Новый ответ');
