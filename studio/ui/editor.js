@@ -77,6 +77,7 @@ async function saveEdit(){
     const created=result.mappings?.filter(x=>x.index===0).at(-1);
     if(created?.kind==='topic'){selectedTopic=created.id;selectedCard=null;}
     if(created?.kind==='question'){selectedTopic=edit.topicId;selectedCard=created.id;}
+    if(created?.kind==='archive')selectedArchive=created.id;
     Object.keys(filters).forEach(k=>filters[k]='');
     await refresh();status('Сохранено в ревизию '+result.revision.id+' · игра не изменена.');
     return true;
@@ -123,16 +124,16 @@ function editorForm(kind,entry,wrapper,{create=false,value=100,recovered=null}={
     controls.answer=editorControl(f,'answer','Правильный ответ',initial.answer,{long:true,max:16000});
     controls.special=editorControl(f,'special','Модификатор',initial.special?.type??'',{choices:[['','Обычный'],['cat','Кот в мешке'],['auction','Аукцион']]});
     controls.specialTopic=editorControl(f,'special-topic','Подпись модификатора',initial.special?.topic??'',{max:256});
+    controls.presentation=editorControl(f,'presentation','Формат',initial.presentation??'',{choices:[['','Текст'],['image','Фото-вопрос']]});
     if(!pending){
-      controls.presentation=editorControl(f,'presentation','Формат',initial.presentation??'',{choices:[['','Текст'],['image','Фото-вопрос']]});
       imageControls.mode=editorControl(f,'image-mode','Изображение вопроса',Object.hasOwn(initial,'image')?(initial.image===null?'none':'explicit'):'fallback',{choices:[['fallback','Legacy fallback'],['none','Нет изображения'],['explicit','Существующее изображение']]});
       imageControls.src=editorControl(f,'image-src','Файл вопроса',initial.image?.src??'',{choices:mediaChoices('clue',initial.image?.src)});
       imageControls.alt=editorControl(f,'image-alt','Alt вопроса',initial.image?.alt??'',{max:500});
       imageControls.answerSrc=editorControl(f,'answer-src','Файл ответа',initial.answerImage?.src??'',{choices:mediaChoices('answer',initial.answerImage?.src)});
       imageControls.answerAlt=editorControl(f,'answer-alt','Alt ответа',initial.answerImage?.alt??'',{max:500});
     }else{
-      field(f,'Ожидается изображение вопроса',wrapper.pendingClue);
-      field(f,'Ожидается изображение ответа',wrapper.pendingAnswer);
+      field(f,'Ожидается изображение вопроса',wrapper?.pendingClue);
+      field(f,'Ожидается изображение ответа',wrapper?.pendingAnswer);
     }
     if(wrapper?.source)field(f,'Исходный источник',wrapper.source);
   }
@@ -150,8 +151,8 @@ function editorForm(kind,entry,wrapper,{create=false,value=100,recovered=null}={
     else{
       set.value=Number(controls.value.value);set.question=controls.question.value;set.answer=controls.answer.value;
       if(controls.special.value)set.special={type:controls.special.value,...(controls.specialTopic.value?{topic:controls.specialTopic.value}:{topic:''})};else unset.push('special');
+      if(controls.presentation.value)set.presentation='image';else unset.push('presentation');
       if(!pending){
-        if(controls.presentation.value)set.presentation='image';else unset.push('presentation');
         if(imageControls.mode.value==='fallback')unset.push('image');
         else if(imageControls.mode.value==='none')set.image=null;
         else if(imageControls.src.value)set.image={src:imageControls.src.value,alt:imageControls.alt.value};
@@ -216,6 +217,7 @@ async function runEditorCommand(command,{confirm=false,follow=true}={}){
       const created=result.mappings?.filter(x=>x.index===0).at(-1);
       if(created?.kind==='topic'){selectedTopic=created.id;selectedCard=null;}
       if(created?.kind==='question'){selectedTopic=command.topicId??selectedTopic;selectedCard=created.id;}
+      if(created?.kind==='archive')selectedArchive=created.id;
       if(command.type==='moveQuestion')selectedTopic=command.topicId;
       if(command.type==='removeQuestion')selectedCard=null;
       if(command.type==='removeTopic'){selectedTopic=null;selectedCard=null;}
@@ -227,7 +229,7 @@ async function runEditorCommand(command,{confirm=false,follow=true}={}){
 }
 function editorMove(entry,wrapper){
   const root=$('#card-detail');root.replaceChildren(node('h3','Переместить или скопировать вопрос'));
-  const choices=entries().filter(t=>t.status!=='pending-media').map(t=>[t.topic.id,t.topic.name]);
+  const choices=entries().filter(t=>(t.status==='pending-media')===(entry.status==='pending-media')).map(t=>[t.topic.id,t.topic.name]);
   const target=editorControl(root,'target','Тема назначения',entry.topic.id,{choices});
   root.append(append(node('div',null,'actions'),
     button('Переместить',()=>runEditorCommand({type:'moveQuestion',questionId:wrapper.card.id,topicId:target.value},{confirm:true})),
@@ -246,6 +248,7 @@ async function recoverEditor(){
       if(journal.body.baseRevision===state.revision.id){
         row.append(button('Восстановить форму',async()=>{
           if(!(await guardEditor()))return;
+          if(cmd.type.endsWith('Archive')){view='archive';render();archiveForm($('#archive-detail'),state.data.archive.questions.find(q=>q.id===cmd.archiveId)??null,journal);banner.remove();return;}
           const all=entries(),entry=all.find(t=>t.topic.id===cmd.topicId||t.cards.some(w=>w.card.id===cmd.questionId));
           const wrapper=entry?.cards.find(w=>w.card.id===cmd.questionId);
           selectedTopic=entry?.topic.id??null;selectedCard=wrapper?.card.id??null;

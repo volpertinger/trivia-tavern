@@ -3,6 +3,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomBytes, timingSafeEqual } = require('node:crypto');
+const { MAX_MEDIA } = require('./services/media.cjs');
 const { parseContent } = require('../core/question-content/model.cjs');
 
 const random = () => randomBytes(32).toString('hex');
@@ -15,6 +16,7 @@ const staticFiles = new Map([
   [prefix + '/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   [prefix + '/main.js', ['main.js', 'text/javascript; charset=utf-8']],
   [prefix + '/editor.js', ['editor.js', 'text/javascript; charset=utf-8']],
+  [prefix + '/media-ui.js', ['media-ui.js', 'text/javascript; charset=utf-8']],
 ]);
 const imageTypes = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
@@ -33,9 +35,7 @@ function reply(res, code, body, extra = {}) {
 function json(res, code, data) {
   reply(res, code, JSON.stringify(data), { 'Content-Type': 'application/json; charset=utf-8' });
 }
-async function readBody(req, maxBytes = 8192) {
-  if (req.headers['content-type'] !== 'application/json') throw Object.assign(new Error('JSON required'), { code: 'bad_request' });
-  const limit = maxBytes;
+async function readBytes(req, limit) {
   if (Number(req.headers['content-length']) > limit) {
     req.resume(); throw Object.assign(new Error('Request too large'), { code: 'size_limit' });
   }
@@ -54,7 +54,11 @@ async function readBody(req, maxBytes = 8192) {
     req.on('error', reject);
     req.on('aborted', () => reject(new Error('Request aborted')));
   });
-  return parseContent(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)), { maxBytes: limit, maxDepth: maxBytes === 8192 ? 8 : 16 });
+  return Buffer.concat(chunks);
+}
+async function readBody(req,maxBytes=8192){
+  if(req.headers['content-type']!=='application/json')throw Object.assign(new Error('JSON required'),{code:'bad_request'});
+  return parseContent(new TextDecoder('utf-8',{fatal:true}).decode(await readBytes(req,maxBytes)),{maxBytes,maxDepth:maxBytes===8192?8:16});
 }
 const codes = { bad_request: 400, unsafe_path: 403, not_found: 404, conflict: 409, busy: 409, size_limit: 413, schema: 422 };
 function errorResponse(res, err) {
@@ -76,6 +80,7 @@ function imageMatches(bytes, extension) {
 
 function createRoutes(workspace, getOrigin, { ui = path.join(__dirname, 'ui') } = {}) {
   let bootstrap = random();
+  let inFlightUploads=0;
   const session = random();
   const csrf = random();
   const cookieName = 'triviaStudio_' + randomBytes(8).toString('hex');
@@ -115,6 +120,28 @@ function createRoutes(workspace, getOrigin, { ui = path.join(__dirname, 'ui') } 
         if (!Object.hasOwn(imageTypes, extension) || !imageMatches(bytes, extension)) return json(res, 415, { error: 'unsupported_image' });
         return reply(res, 200, bytes, { 'Content-Type': imageTypes[extension],
           'Content-Security-Policy': "default-src 'none'; sandbox; frame-ancestors 'none'" });
+      }
+      if(req.method==='GET'&&url.pathname===api+'/uploads')return json(res,200,{uploads:await workspace.uploads()});
+      const staged=new RegExp('^'+api+'/uploads/([a-f0-9-]{36})$').exec(url.pathname);
+      if(req.method==='GET'&&staged){
+        const {bytes,extension}=await workspace.stagedMedia(staged[1]);
+        if(!Object.hasOwn(imageTypes,extension)||!imageMatches(bytes,extension))return json(res,415,{error:'unsupported_image'});
+        return reply(res,200,bytes,{'Content-Type':imageTypes[extension],'Content-Security-Policy':"default-src 'none'; sandbox; frame-ancestors 'none'"});
+      }
+      if(req.method==='POST'&&url.pathname===api+'/media'){
+        if(req.headers.origin!==origin||!equal(req.headers['x-studio-csrf'],csrf))return json(res,403,{error:'forbidden'});
+        if(!['image/png','image/jpeg','image/webp'].includes(req.headers['content-type']))return json(res,415,{error:'unsupported_image'});
+        if(inFlightUploads>=2){req.resume();return json(res,409,{error:'busy'});}
+        inFlightUploads++;
+        try{
+          const bytes=await readBytes(req,MAX_MEDIA);
+          return json(res,201,await workspace.stageUpload(bytes,req.headers['content-type'],req.headers['x-studio-media-kind'],req.headers['x-studio-revision']));
+        }finally{inFlightUploads--;}
+      }
+      if(req.method==='POST'&&url.pathname===api+'/uploads/discard'){
+        if(req.headers.origin!==origin||!equal(req.headers['x-studio-csrf'],csrf))return json(res,403,{error:'forbidden'});
+        const body=await readBody(req);
+        return json(res,200,await workspace.discardUpload(body?.id));
       }
       if (req.method === 'GET' && url.pathname === api + '/journals') return json(res,200,{journals:await workspace.journals()});
       const editorRoutes = ['/commands','/commands/preview','/journals/save','/journals/discard','/revision-limit'];

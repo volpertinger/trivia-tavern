@@ -12,7 +12,8 @@ const packPattern = new RegExp('^(assets|media)/' + filename + '$', 'i');
 function mediaPath(src, { kind = 'question', pack = 'polnoch' } = {}) {
   if (typeof src !== 'string') return null;
   if (kind === 'illustration') return /^media\/topics\/[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|svg)$/.test(src) ? 'question-bank/' + src : null;
-  if (kind === 'archive') return sharedPattern.test(src) && /^media\/(polnoch|demo)\//.test(src) ? 'question-bank/' + src : null;
+  if (kind === 'archive') return sharedPattern.test(src) && /^media\/(polnoch|demo|questions)\//.test(src) ? 'question-bank/' + src : null;
+  if (kind === 'credit' && sharedPattern.test(src)) return 'question-bank/' + src;
   if (/^media\/questions\//.test(src) && sharedPattern.test(src)) return 'question-bank/' + src;
   if (kind === 'answerImage' || kind === 'imageFirst' || kind === 'credit') return null;
   return validId(pack) && packPattern.test(src) ? 'games/' + pack + '/' + src : null;
