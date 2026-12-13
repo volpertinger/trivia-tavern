@@ -3,9 +3,46 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { readFile } = require('node:fs/promises');
+const { readFile, mkdtemp, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
+
+async function smokeStudio(root, launcher) {
+  const workspace = await mkdtemp(path.join(tmpdir(), 'trivia-studio-package-'));
+  const bank = path.join(root, 'question-bank', 'bank.json');
+  const original = await readFile(bank);
+  const child = spawn(launcher || process.execPath, launcher ? ['--studio'] : ['studio/server.cjs'], {
+    cwd: root, env: { ...process.env, TRIVIA_STUDIO_HOME: workspace, TRIVIA_STUDIO_PORT: '0', TRIVIA_STUDIO_LAUNCHER: '1' },
+    stdio: ['pipe', 'pipe', 'inherit']
+  });
+  const lines = createInterface({ input: child.stdout });
+  const completed = once(child, 'close'); completed.catch(() => {});
+  const timeout = setTimeout(() => child.kill(), 120_000);
+  try {
+    const [line] = await Promise.race([once(lines,'line'),completed.then(([code])=>{throw new Error('Packaged Studio exited: '+code);})]);
+    const [status,login] = line.split('\t');
+    assert.equal(status,'TRIVIA_STUDIO_READY');
+    const origin = new URL(login).origin;
+    assert.equal(new URL(login).hostname,'127.0.0.1');
+    assert.equal((await fetch(origin+'/studio/api/v1/workspace')).status,401);
+    const admission = await fetch(login,{redirect:'manual'});
+    assert.equal(admission.status,303);
+    const cookie = admission.headers.get('set-cookie').split(';')[0];
+    const page = await fetch(origin+'/studio/',{headers:{cookie}});
+    assert.equal(page.status,200); assert.match(await page.text(),/Банк вопросов/);
+    const state = await (await fetch(origin+'/studio/api/v1/workspace',{headers:{cookie}})).json();
+    assert.ok(state.statistics.activeTopics >= 25);
+    assert.ok(state.statistics.activeQuestions >= 125);
+    assert.equal(state.issues.filter(issue=>issue.severity==='error').length,0);
+    const cover = await fetch(origin+'/studio/api/v1/media/'+state.media['question-bank/media/topics/world.svg'],{headers:{cookie}});
+    assert.equal(cover.status,200);assert.match(await cover.text(),/<svg/);
+    assert.deepEqual(await readFile(bank),original);
+  } finally {
+    lines.close(); child.stdin.end();
+    try { await completed; } finally { clearTimeout(timeout); await rm(workspace,{recursive:true,force:true}); }
+  }
+}
 
 async function smoke() {
   const [, , directory, architecture, launcher] = process.argv;
@@ -70,6 +107,7 @@ async function smoke() {
     server.stdin.end();
     try { await completed; } finally { clearTimeout(timeout); }
   }
+  await smokeStudio(root, launcher);
 }
 
 smoke().catch(error => {

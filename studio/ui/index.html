@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Банк вопросов · Trivia Tavern</title>
+  <link rel="stylesheet" href="/studio/styles.css">
+  <script src="/studio/main.js" defer></script>
+</head>
+<body>
+  <header>
+    <div><div class="eyebrow">TRIVIA TAVERN / QUESTION STUDIO</div><h1>Банк вопросов</h1></div>
+    <div class="header-right"><span class="badge">Только просмотр</span><button id="reload">Обновить</button><button id="return-game">К игре</button></div>
+  </header>
+  <div id="notice" class="notice" role="status">Загрузка локального банка…</div>
+  <div class="shell">
+    <nav aria-label="Разделы банка" id="navigation">
+      <button data-view="overview" aria-current="page">Обзор</button>
+      <button data-view="topics">Темы и вопросы</button>
+      <button data-view="sets">Наборы</button>
+      <button data-view="drafts">Черновики</button>
+      <button data-view="archive">Архив</button>
+      <button data-view="revisions">Ревизии</button>
+    </nav>
+    <main id="main" tabindex="-1" aria-label="Содержимое банка"></main>
+  </div>
+  <template id="topic-template">
+    <section class="panel">
+      <div class="section-head"><h2>Темы и вопросы</h2><span id="match-count"></span></div>
+      <div class="filters">
+        <label class="wide">Поиск по теме, ID, вопросу или ответу<input id="search" type="search" placeholder="Например, кино"></label>
+        <label>Цена<select id="price"><option value="">Все</option><option>100</option><option>200</option><option>300</option><option>400</option><option>500</option></select></label>
+        <label>Сложность<select id="difficulty"><option value="">Все</option><option value="easy">Лёгкая</option><option value="medium">Средняя</option><option value="hard">Сложная</option></select></label>
+        <label>Модификатор<select id="special"><option value="">Все</option><option value="none">Нет</option><option value="cat">Кот в мешке</option><option value="auction">Аукцион</option></select></label>
+        <label>Изображение<select id="image"><option value="">Все</option><option value="explicit">Задано</option><option value="fallback">Legacy fallback</option><option value="none">Явно нет</option><option value="pending">Требуется медиа</option></select></label>
+        <label>Статус<select id="status"><option value="">Все</option><option value="playable">Игровые</option><option value="pending-media">Ожидают медиа</option></select></label>
+        <label>Набор<select id="set"><option value="">Все</option></select></label>
+      </div>
+      <div class="topic-grid">
+        <div class="column"><h3>Темы</h3><div id="topics-list" class="list"></div></div>
+        <div class="column"><h3>Карточки</h3><div id="cards-list" class="list"></div></div>
+        <article class="column details" id="card-detail"><p class="muted">Выберите вопрос.</p></article>
+      </div>
+    </section>
+  </template>
+</body>
+</html>

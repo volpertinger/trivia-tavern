@@ -21,12 +21,16 @@ curl --fail --silent --show-error --location --retry 3 "$distribution/SHASUMS256
 
 package="$temporary/TriviaTavern"
 mkdir -p "$package/runtime" dist
-cp -R core games question-bank server.js settings.json README.md "$package/"
+cp -R core games question-bank studio server.js settings.json README.md "$package/"
 cp "$temporary/node-$version-$os-$arch/bin/node" "$temporary/node-$version-$os-$arch/LICENSE" "$package/runtime/"
 cat > "$package/trivia-tavern" <<'LAUNCHER'
 #!/bin/sh
 set -eu
 directory=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+if [ "${1:-}" = "--studio" ]; then
+  shift
+  exec "$directory/runtime/node" "$directory/studio/server.cjs" "$@"
+fi
 exec "$directory/runtime/node" "$directory/server.js" "$@"
 LAUNCHER
 chmod +x "$package/trivia-tavern"

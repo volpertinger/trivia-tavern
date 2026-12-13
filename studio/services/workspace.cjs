@@ -1,0 +1,447 @@
+'use strict';
+
+const fs = require('node:fs/promises');
+const { constants } = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const net = require('node:net');
+const { createHash, randomUUID } = require('node:crypto');
+const { parseContent, serializeContent, validId, record } = require('../../core/question-content/model.cjs');
+const { buildIndexes } = require('../../core/question-content/references.cjs');
+const { validateContent } = require('../../core/question-content/validate.cjs');
+
+const SHA = /^[a-f0-9]{64}$/;
+const REV = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const MAX_JSON = 8 * 1024 * 1024;
+const MAX_MEDIA = 20 * 1024 * 1024;
+const MAX_REVISIONS = 20;
+const MAX_BLOBS = 2 * 1024 ** 3;
+const digest = data => createHash('sha256').update(data).digest('hex');
+const stable = data => Object.fromEntries(Object.entries(data).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+const jsonPath = value => typeof value === 'string' && (/^question-bank\/(bank|additional-questions|editor-metadata)\.json$/.test(value) ||
+  /^question-bank\/drafts\/[a-z0-9]+(?:[-_][a-z0-9]+)*\.json$/.test(value) ||
+  /^games\/[a-z0-9]+(?:[-_][a-z0-9]+)*\/questions\/sets\.json$/.test(value));
+const mediaPath = value => typeof value === 'string' && /^(?:question-bank\/media\/(?:topics|questions|polnoch|demo)|games\/[a-z0-9_-]+\/(?:assets|media))\/[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|svg)$/i.test(value);
+const notFound = error => error?.code === 'ENOENT';
+class WorkspaceError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+
+function workspaceDirectory({ platform = process.platform, env = process.env, home = os.homedir() } = {}) {
+  if (env.TRIVIA_STUDIO_HOME) return path.resolve(env.TRIVIA_STUDIO_HOME);
+  const base = platform === 'win32' ? env.LOCALAPPDATA || path.join(home, 'AppData', 'Local') :
+    platform === 'darwin' ? path.join(home, 'Library', 'Application Support') :
+      env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : path.join(home, '.local', 'share');
+  return path.join(base, 'TriviaTavern', 'question-studio');
+}
+
+// All paths below a resolved root must be ordinary filesystem objects. No
+// symlinks, junctions or caller-controlled absolute paths are accepted.
+function segments(relative) {
+  if (typeof relative !== 'string' || !relative.split('/').every(part => /^[a-zA-Z0-9_.-]+$/.test(part) && part !== '.' && part !== '..')) {
+    throw new WorkspaceError('unsafe_path', 'Unsafe relative path');
+  }
+  return relative.split('/');
+}
+async function checked(root, relative, { directory = false, create = false } = {}) {
+  const parts = segments(relative);
+  let current = root;
+  for (let i = 0; i < parts.length; i++) {
+    current = path.join(current, parts[i]);
+    const dir = i < parts.length - 1 || directory;
+    if (create && dir) await fs.mkdir(current, { mode: 0o700 }).catch(error => { if (error.code !== 'EEXIST') throw error; });
+    const stat = await fs.lstat(current);
+    if (stat.isSymbolicLink() || (dir ? !stat.isDirectory() : !stat.isFile())) throw new WorkspaceError('unsafe_path', 'Unexpected filesystem object');
+    const resolved = await fs.realpath(current);
+    if (path.relative(current, resolved) !== '') throw new WorkspaceError('unsafe_path', 'Filesystem redirection is not allowed');
+  }
+  return current;
+}
+async function read(root, relative, max = MAX_JSON) {
+  const file = await checked(root, relative);
+  const handle = await fs.open(file, constants.O_RDONLY | (process.platform === 'win32' ? 0 : (constants.O_NOFOLLOW ?? 0)));
+  try {
+    const stat = await handle.stat();
+    const actual = await fs.lstat(file);
+    if (!stat.isFile() || actual.isSymbolicLink() || stat.dev !== actual.dev || stat.ino !== actual.ino ||
+        path.relative(file, await fs.realpath(file)) !== '') throw new WorkspaceError('unsafe_path', 'Filesystem redirection is not allowed');
+    if (stat.size > max) throw new WorkspaceError('size_limit', 'File exceeds size limit');
+    const bytes = Buffer.alloc(stat.size + 1);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const result = await handle.read(bytes, offset, bytes.length - offset, offset);
+      if (!result.bytesRead) break;
+      offset += result.bytesRead;
+    }
+    if (offset !== stat.size) throw new WorkspaceError('corrupt', 'File size changed during read');
+    return bytes.subarray(0, offset);
+  } finally { await handle.close(); }
+}
+async function optionalDirectory(root, relative) {
+  return checked(root, relative, { directory: true }).catch(error => { if (notFound(error)) return null; throw error; });
+}
+async function durableWrite(file, bytes) {
+  const handle = await fs.open(file, 'wx', 0o600);
+  try { await handle.writeFile(bytes); await handle.sync(); }
+  finally { await handle.close(); }
+}
+async function syncDirectory(directory) {
+  // Windows cannot fsync a directory through Node; rename preserves the old
+  // pointer on failure. POSIX fsync additionally orders directory metadata.
+  if (process.platform === 'win32') return;
+  const handle = await fs.open(directory, 'r');
+  try { await handle.sync(); } finally { await handle.close(); }
+}
+async function replacePointer(root, name, value) {
+  const target = path.join(root, name);
+  // Check any existing pointer rather than following a link.
+  await checked(root, name).catch(error => { if (!notFound(error)) throw error; });
+  const temporary = path.join(root, '.pointer-' + randomUUID());
+  try {
+    await durableWrite(temporary, serializeContent(value));
+    await fs.rename(temporary, target);
+    await syncDirectory(root);
+  } finally { await fs.unlink(temporary).catch(error => { if (!notFound(error)) throw error; }); }
+}
+async function initRoot(directory) {
+  await fs.mkdir(directory, { recursive: true, mode: 0o700 });
+  const stat = await fs.lstat(directory);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) throw new WorkspaceError('unsafe_path', 'Workspace must be a regular directory');
+  return fs.realpath(directory);
+}
+
+// A short-lived OS-owned exclusive loopback socket serializes writers across
+// processes without stale PID/lock-file races after a crash. Port collisions
+// fail closed (no files are changed); no workspace data traverses this socket.
+async function writerLock(root, work) {
+  const key = process.platform === 'win32' ? root.toLowerCase() : root;
+  const port = 12000 + parseInt(digest(key).slice(0, 8), 16) % 8000;
+  const lock = net.createServer(socket => socket.destroy());
+  try {
+    await new Promise((resolve, reject) => {
+      lock.once('error', reject);
+      lock.listen({ host: '127.0.0.1', port, exclusive: true }, resolve);
+    });
+  } catch (error) {
+    if (error.code === 'EADDRINUSE' || error.code === 'EACCES') throw new WorkspaceError('busy', 'Workspace writer is busy; retry shortly');
+    throw error;
+  }
+  try { return await work(); }
+  finally { await new Promise(resolve => lock.close(resolve)); }
+}
+
+function decodeDocuments(documents) {
+  const data = { bank: null, archive: null, drafts: [], setsByPack: {}, metadata: null };
+  for (const [name, bytes] of Object.entries(documents)) {
+    if (!jsonPath(name)) throw new WorkspaceError('unsafe_path', 'Unsupported document');
+    const value = parseContent(typeof bytes === 'string' ? bytes : new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (name === 'question-bank/bank.json') data.bank = value;
+    else if (name === 'question-bank/additional-questions.json') data.archive = value;
+    else if (name === 'question-bank/editor-metadata.json') data.metadata = value;
+    else if (name.startsWith('question-bank/drafts/')) data.drafts.push(value);
+    else data.setsByPack[name.split('/')[1]] = value;
+  }
+  if (data.bank?.schemaVersion !== 1 || !Array.isArray(data.bank.topics) ||
+      data.archive?.schemaVersion !== 1 || !Array.isArray(data.archive.questions) || !Object.keys(data.setsByPack).length ||
+      !Object.values(data.setsByPack).every(doc => doc?.schemaVersion === 1 && Array.isArray(doc.sets)) ||
+      !data.drafts.every(doc => doc?.schemaVersion === 1 && Array.isArray(doc.themes)) ||
+      (data.metadata !== null && data.metadata?.schemaVersion !== 1)) {
+    throw new WorkspaceError('schema', 'Required version 1 documents are missing');
+  }
+  return data;
+}
+async function discover(source) {
+  const names = ['question-bank/bank.json', 'question-bank/additional-questions.json'];
+  if (await checked(source, 'question-bank/editor-metadata.json').catch(error => { if (notFound(error)) return null; throw error; })) names.push('question-bank/editor-metadata.json');
+  const drafts = await optionalDirectory(source, 'question-bank/drafts');
+  if (drafts) for (const name of (await fs.readdir(drafts)).sort()) {
+    if (jsonPath('question-bank/drafts/' + name)) names.push('question-bank/drafts/' + name);
+  }
+  const games = await checked(source, 'games', { directory: true });
+  for (const pack of (await fs.readdir(games)).sort().filter(validId)) {
+    const name = 'games/' + pack + '/questions/sets.json';
+    if (await checked(source, name).catch(error => { if (notFound(error)) return null; throw error; })) names.push(name);
+  }
+  if (names.length > 1000) throw new WorkspaceError('size_limit', 'Too many documents');
+  const documents = {};
+  let total = 0;
+  for (const name of names.sort()) {
+    const bytes = await read(source, name);
+    total += bytes.length;
+    if (total > 32 * 1024 * 1024) throw new WorkspaceError('size_limit', 'Documents exceed total size limit');
+    documents[name] = bytes;
+  }
+  return documents;
+}
+function manifestHash(manifest) {
+  const { hash, ...fields } = manifest;
+  return digest(JSON.stringify(fields));
+}
+function validateManifest(manifest, id, kind) {
+  if (!record(manifest) || manifest.schemaVersion !== 1 || manifest.kind !== kind || manifest.id !== id ||
+      !SHA.test(manifest.hash ?? '') || manifestHash(manifest) !== manifest.hash ||
+      !record(manifest.files) || !record(manifest.media) ||
+      Object.keys(manifest.files).length > 1000 || Object.keys(manifest.media).length > 10000 ||
+      !Object.entries(manifest.files).every(([name, hash]) => jsonPath(name) && typeof hash === 'string' && SHA.test(hash)) ||
+      !Object.entries(manifest.media).every(([name, hash]) => mediaPath(name) && typeof hash === 'string' && SHA.test(hash)) ||
+      !Number.isFinite(Date.parse(manifest.createdAt)) ||
+      (kind === 'revision' && (!SHA.test(manifest.baselineId ?? '') ||
+        (manifest.parent !== null && !REV.test(manifest.parent ?? '')) ||
+        (manifest.restoredFrom !== null && !REV.test(manifest.restoredFrom ?? ''))))) {
+    throw new WorkspaceError('corrupt', 'Invalid snapshot manifest');
+  }
+  if (kind === 'baseline' && id !== digest(JSON.stringify({ files: manifest.files, media: manifest.media }))) {
+    throw new WorkspaceError('corrupt', 'Invalid baseline fingerprint');
+  }
+  return manifest;
+}
+async function loadSnapshot(root, kind, id, { verifyMedia = true } = {}) {
+  if (!(kind === 'baseline' ? SHA : REV).test(id ?? '')) throw new WorkspaceError('corrupt', 'Invalid snapshot ID');
+  const relative = (kind === 'baseline' ? 'baseline/' : 'revisions/') + id;
+  const manifest = validateManifest(parseContent((await read(root, relative + '/manifest.json')).toString('utf8')), id, kind);
+  const documents = {};
+  for (const [name, hash] of Object.entries(manifest.files)) {
+    const bytes = await read(root, relative + '/' + name);
+    if (digest(bytes) !== hash) throw new WorkspaceError('corrupt', 'Snapshot document checksum mismatch');
+    documents[name] = bytes;
+  }
+  const data = decodeDocuments(documents);
+  if (verifyMedia) for (const hash of new Set(Object.values(manifest.media))) {
+    if (digest(await read(root, 'media/' + hash, MAX_MEDIA)) !== hash) throw new WorkspaceError('corrupt', 'Media checksum mismatch');
+  }
+  return { manifest, documents, data };
+}
+async function stageSnapshot(root, kind, fields, documents) {
+  const manifest = { schemaVersion: 1, kind, ...fields };
+  manifest.hash = manifestHash(manifest);
+  const parent = await checked(root, kind === 'baseline' ? 'baseline' : 'revisions', { directory: true });
+  const stage = path.join(parent, '.stage-' + randomUUID());
+  await fs.mkdir(stage, { mode: 0o700 });
+  // Abandoned staging directories are intentionally ignored by recovery.
+  for (const [name, bytes] of Object.entries(documents)) {
+    if (!jsonPath(name) || digest(bytes) !== manifest.files[name]) throw new WorkspaceError('corrupt', 'Snapshot documents do not match manifest');
+    const dir = name.split('/').slice(0, -1).join('/');
+    await checked(stage, dir, { directory: true, create: true });
+    await durableWrite(path.join(stage, ...segments(name)), bytes);
+    // Persist directory entries along the staged path before publishing.
+    const parents = dir.split('/');
+    for (let depth = parents.length; depth > 0; depth--) await syncDirectory(path.join(stage, ...parents.slice(0, depth)));
+  }
+  await durableWrite(path.join(stage, 'manifest.json'), serializeContent(manifest));
+  // Verify the bytes that will become visible before the atomic rename.
+  for (const [name, hash] of Object.entries(manifest.files)) {
+    if (digest(await read(stage, name)) !== hash) throw new WorkspaceError('corrupt', 'Staged checksum mismatch');
+  }
+  await syncDirectory(stage);
+  await fs.rename(stage, path.join(parent, manifest.id));
+  await syncDirectory(parent);
+  return manifest;
+}
+async function collectBaseline(root, source) {
+  const documents = await discover(source);
+  const data = decodeDocuments(documents);
+  const indexes = buildIndexes(data);
+  const files = stable(Object.fromEntries(Object.entries(documents).map(([name, bytes]) => [name, digest(bytes)])));
+  const media = {};
+  const blobDir = await checked(root, 'media', { directory: true });
+  let size = 0;
+  for (const entry of await fs.readdir(blobDir)) {
+    if (SHA.test(entry)) size += (await fs.stat(await checked(root, 'media/' + entry))).size;
+  }
+  for (const name of [...indexes.media.keys()].sort()) {
+    if (!mediaPath(name)) throw new WorkspaceError('unsafe_path', 'Invalid indexed media path');
+    const bytes = await read(source, name, MAX_MEDIA).catch(error => { if (notFound(error)) return null; throw error; });
+    if (!bytes) continue; // Explicit absent files become domain issues.
+    const hash = digest(bytes);
+    media[name] = hash;
+    const previous = await read(root, 'media/' + hash, MAX_MEDIA).catch(error => { if (notFound(error)) return null; throw error; });
+    if (previous && digest(previous) === hash) continue;
+    if (!previous && size + bytes.length > MAX_BLOBS) throw new WorkspaceError('size_limit', 'Media storage limit reached');
+    const temp = path.join(blobDir, '.blob-' + randomUUID());
+    try {
+      await durableWrite(temp, bytes);
+      await fs.rename(temp, path.join(blobDir, hash));
+      await syncDirectory(blobDir);
+      if (!previous) size += bytes.length;
+    } finally { await fs.unlink(temp).catch(error => { if (!notFound(error)) throw error; }); }
+  }
+  const id = digest(JSON.stringify({ files, media }));
+  const existing = await loadSnapshot(root, 'baseline', id, { verifyMedia: false }).catch(async error => {
+    if (error?.code === 'EACCES' || error?.code === 'EPERM' || error?.code === 'unsafe_path') throw error;
+    const damaged = await optionalDirectory(root, 'baseline/' + id);
+    if (damaged) await fs.rename(damaged, path.join(root, 'baseline', '.corrupt-' + randomUUID()));
+    return null;
+  });
+  if (existing) return existing;
+  await stageSnapshot(root, 'baseline', { id, createdAt: new Date().toISOString(), files, media }, documents);
+  return loadSnapshot(root, 'baseline', id, { verifyMedia: false });
+}
+async function revisions(root) {
+  const dir = await checked(root, 'revisions', { directory: true });
+  const result = [];
+  for (const id of (await fs.readdir(dir)).filter(name => REV.test(name))) {
+    try {
+      const snapshot = await loadSnapshot(root, 'revision', id, { verifyMedia: false });
+      result.push(snapshot.manifest);
+    } catch (error) {
+      if (error?.code === 'EACCES' || error?.code === 'EPERM') throw error;
+      // Corrupt revisions are never selected, nor are they silently deleted.
+    }
+  }
+  return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+}
+async function currentSnapshot(root, baseline, { initialize = true, verifyMedia = true } = {}) {
+  let pointer, hadPointer = false;
+  try { const bytes = await read(root, 'current.json'); hadPointer = true; pointer = parseContent(bytes.toString('utf8')); }
+  catch (error) { if (error?.code === 'EACCES' || error?.code === 'EPERM' || error?.code === 'unsafe_path') throw error; }
+  if (pointer?.schemaVersion === 1 && REV.test(pointer.id ?? '')) {
+    try {
+      const snapshot = await loadSnapshot(root, 'revision', pointer.id, { verifyMedia });
+      if (snapshot.manifest.hash !== pointer.hash) throw new WorkspaceError('corrupt', 'Pointer checksum mismatch');
+      await loadSnapshot(root, 'baseline', snapshot.manifest.baselineId, { verifyMedia: false });
+      return { snapshot, recovery: null };
+    } catch (error) { if (error?.code === 'EACCES' || error?.code === 'EPERM' || error?.code === 'unsafe_path') throw error; }
+  }
+  if (!initialize) throw new WorkspaceError('corrupt', 'Current revision unavailable');
+  for (const manifest of await revisions(root)) {
+    try {
+      const snapshot = await loadSnapshot(root, 'revision', manifest.id);
+      await loadSnapshot(root, 'baseline', manifest.baselineId, { verifyMedia: false });
+      await replacePointer(root, 'current.json', { schemaVersion: 1, id: manifest.id, hash: manifest.hash });
+      return { snapshot, recovery: 'Recovered last valid revision' };
+    } catch (error) { if (error?.code === 'EACCES' || error?.code === 'EPERM' || error?.code === 'unsafe_path') throw error; }
+  }
+  const manifest = await createRevision(root, baseline, null, null);
+  return { snapshot: await loadSnapshot(root, 'revision', manifest.id), recovery: hadPointer ? 'Previous revision invalid; initialized from supplied baseline' : null };
+}
+async function createRevision(root, source, parent, restoredFrom) {
+  const id = randomUUID();
+  for (const hash of new Set(Object.values(source.manifest.media))) {
+    if (digest(await read(root, 'media/' + hash, MAX_MEDIA)) !== hash) throw new WorkspaceError('corrupt', 'Media checksum mismatch');
+  }
+  const previous = parent ? await loadSnapshot(root, 'revision', parent, { verifyMedia: false }) : null;
+  const createdAt = new Date(Math.max(Date.now(), previous ? Date.parse(previous.manifest.createdAt) + 1 : 0)).toISOString();
+  const baselineId = source.manifest.kind === 'baseline' ? source.manifest.id : source.manifest.baselineId;
+  const manifest = await stageSnapshot(root, 'revision', { id, baselineId, createdAt,
+    parent, restoredFrom, files: source.manifest.files, media: source.manifest.media }, source.documents);
+  await replacePointer(root, 'current.json', { schemaVersion: 1, id, hash: manifest.hash });
+  return manifest;
+}
+function summarize(manifest) {
+  return { id: manifest.id, baselineId: manifest.baselineId ?? manifest.id, createdAt: manifest.createdAt,
+    hash: manifest.hash, restoredFrom: manifest.restoredFrom ?? null };
+}
+async function openWorkspace({ directory = workspaceDirectory(), source = path.resolve(__dirname, '../..') } = {}) {
+  const install = await fs.realpath(source);
+  function outside(candidate) {
+    const relative = path.relative(install, candidate);
+    if (relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative))) {
+      throw new WorkspaceError('unsafe_path', 'Workspace cannot be inside the installation');
+    }
+  }
+  outside(path.resolve(directory));
+  // Resolve the existing ancestor before creating anything (junctions and
+  // symlinks may otherwise redirect an apparently outside path).
+  let ancestor = path.resolve(directory);
+  while (true) {
+    try {
+      const resolved = await fs.realpath(ancestor);
+      outside(path.resolve(resolved, path.relative(ancestor, path.resolve(directory))));
+      break;
+    } catch (error) {
+      if (!notFound(error)) throw error;
+      const parent = path.dirname(ancestor);
+      if (parent === ancestor) throw error;
+      ancestor = parent;
+    }
+  }
+  const root = await initRoot(directory);
+  outside(root);
+  const initialized = await writerLock(root, async () => {
+    for (const name of ['baseline', 'revisions', 'media']) await checked(root, name, { directory: true, create: true });
+    const baseline = await collectBaseline(root, install);
+    return { baseline, ...await currentSnapshot(root, baseline) };
+  });
+  let current = initialized.snapshot;
+  let recovery = initialized.recovery;
+  const baseline = initialized.baseline;
+  let queue = Promise.resolve();
+  function serial(work) {
+    const pending = queue.then(() => writerLock(root, work));
+    queue = pending.catch(() => {});
+    return pending;
+  }
+  async function refresh() {
+    const found = await currentSnapshot(root, baseline, { initialize: false, verifyMedia: false });
+    current = found.snapshot;
+    return current;
+  }
+  return {
+    async get() {
+      await refresh();
+      const { data, manifest } = current;
+      const { issues, indexes } = validateContent(data, { mediaExists: name => Object.hasOwn(manifest.media, name) });
+      return { data, revision: summarize(manifest), baseline: summarize(baseline.manifest), active: null,
+        recovery, statistics: indexes.statistics, issues, media: manifest.media,
+        mediaReferences: Object.fromEntries(indexes.media), topicUses: Object.fromEntries(indexes.topicUses) };
+    },
+    async list() { return (await revisions(root)).map(summarize); },
+    // Internal domain/storage boundary for a future editor; no HTTP editing
+    // endpoint in read-only stage 2. A complete valid document set is saved
+    // atomically, reusing only existing immutable media.
+    async save(documents, baseRevision) {
+      if (!record(documents) || typeof baseRevision !== 'string' || !REV.test(baseRevision) ||
+          Object.keys(documents).length > 1000) throw new WorkspaceError('bad_request', 'Invalid document set');
+      return serial(async () => {
+        await refresh();
+        if (baseRevision !== current.manifest.id) throw new WorkspaceError('conflict', 'Working revision changed; reload');
+        if ((await revisions(root)).length >= MAX_REVISIONS) throw new WorkspaceError('size_limit', 'Revision limit reached; history retained');
+        const encoded = {};
+        let total = 0;
+        for (const [name, content] of Object.entries(documents)) {
+          if (!jsonPath(name) || typeof content !== 'string' || Buffer.byteLength(content) > MAX_JSON) throw new WorkspaceError('bad_request', 'Unsupported document');
+          encoded[name] = Buffer.from(content, 'utf8');
+          total += encoded[name].length;
+          if (total > 32 * 1024 * 1024) throw new WorkspaceError('size_limit', 'Documents exceed total size limit');
+        }
+        const data = decodeDocuments(encoded);
+        const { media } = current.manifest;
+        const { issues } = validateContent(data, { mediaExists: name => Object.hasOwn(media, name) });
+        if (issues.some(issue => issue.severity === 'error')) throw new WorkspaceError('schema', 'Invalid working documents');
+        const files = stable(Object.fromEntries(Object.entries(encoded).map(([name, bytes]) => [name, digest(bytes)])));
+        const snapshot = { documents: encoded, manifest: { ...current.manifest, files, media } };
+        const manifest = await createRevision(root, snapshot, current.manifest.id, null);
+        current = await loadSnapshot(root, 'revision', manifest.id);
+        recovery = null;
+        return summarize(manifest);
+      });
+    },
+    async restore(id, baseRevision) {
+      if (typeof id !== 'string' || typeof baseRevision !== 'string' || !REV.test(id) || !REV.test(baseRevision)) throw new WorkspaceError('bad_request', 'Invalid revision ID');
+      return serial(async () => {
+        await refresh();
+        if (baseRevision !== current.manifest.id) throw new WorkspaceError('conflict', 'Working revision changed; reload');
+        if (id === current.manifest.id) return summarize(current.manifest);
+        const history = await revisions(root);
+        if (history.length >= MAX_REVISIONS) throw new WorkspaceError('size_limit', 'Revision limit reached; history retained');
+        const selected = await loadSnapshot(root, 'revision', id).catch(error => { if (notFound(error)) throw new WorkspaceError('not_found', 'Revision not found'); throw error; });
+        await loadSnapshot(root, 'baseline', selected.manifest.baselineId, { verifyMedia: false });
+        const manifest = await createRevision(root, selected, current.manifest.id, id);
+        current = await loadSnapshot(root, 'revision', manifest.id);
+        recovery = null;
+        return summarize(manifest);
+      });
+    },
+    async media(hash) {
+      if (typeof hash !== 'string' || !SHA.test(hash)) throw new WorkspaceError('not_found', 'Media not found');
+      const snapshot = await refresh();
+      const name = Object.keys(snapshot.manifest.media).find(key => snapshot.manifest.media[key] === hash);
+      if (!name) throw new WorkspaceError('not_found', 'Media not found');
+      const bytes = await read(root, 'media/' + hash, MAX_MEDIA);
+      if (digest(bytes) !== hash) throw new WorkspaceError('corrupt', 'Media checksum mismatch');
+      return { bytes, extension: path.extname(name).toLowerCase() };
+    }
+  };
+}
+
+module.exports = { openWorkspace, workspaceDirectory, WorkspaceError };
