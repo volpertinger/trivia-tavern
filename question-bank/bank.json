@@ -1892,6 +1892,256 @@
           }
         }
       ]
+    },
+    {
+      "id": "kimr-ai-patents",
+      "name": "ИИ защитил патент",
+      "description": "Реальные патенты и заявки, абсурдные ИИ-описания и оригинальные иллюстрации изобретений.",
+      "illustration": "media/topics/inventions.svg",
+      "questions": [
+        {
+          "id": "kimr-ai-patents-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Переносная крыша для собеседования с таксой. Что изобрели? (Иллюстрация ИИ.)",
+          "answer": "Поводок с зонтом для собаки.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-patents-100.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-ai-patents-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Пешеходный дальний свет: препятствия должны уступать дорогу ещё до встречи с мизинцем. Что изобрели? (Иллюстрация ИИ.)",
+          "answer": "Тапочки с фарами; опубликованная патентная заявка.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-patents-200.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-ai-patents-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Вокзал для воробьёв с турникетом для нежелательных посетителей. Что изобрели? (Иллюстрация ИИ.)",
+          "answer": "Кормушка с вращающейся защитой от белок.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-patents-300.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-ai-patents-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Автоматический освежитель переговорной с настройкой «аромат отчаяния». Что изобрели? (Иллюстрация ИИ.)",
+          "answer": "Будильник, пробуждающий запахом.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-patents-400.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-ai-patents-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Промышленный стандарт для яиц: исправляем за курами недостатки геометрии. Что изобрели? (Иллюстрация ИИ.)",
+          "answer": "Кубическая яичная закуска из соединённых слоёв варёных белка и желтка.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-ai-patents-500.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-animal-traces",
+      "name": "Зверь был здесь",
+      "description": "Определите животное по фотографии или реалистичной ИИ-реконструкции следа его деятельности.",
+      "illustration": "media/topics/animals.svg",
+      "questions": [
+        {
+          "id": "kimr-animal-traces-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Кто оставил этот след? (Реконструкция ИИ.)",
+          "answer": "Крот.",
+          "answerImage": {
+            "src": "media/questions/kimr-animal-traces-100-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-animal-traces-100.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-animal-traces-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Кто оставил этот след? (Реконструкция ИИ.)",
+          "answer": "Кошка; кошачье.",
+          "answerImage": {
+            "src": "media/questions/kimr-animal-traces-200-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-animal-traces-200.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-animal-traces-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Кто перекопал землю? (Реконструкция ИИ.)",
+          "answer": "Кабан.",
+          "answerImage": {
+            "src": "media/questions/kimr-animal-traces-300-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-animal-traces-300.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-animal-traces-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Кто обработал эту шишку?",
+          "answer": "Белка.",
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-trace-04.jpg",
+            "alt": "Фотография следа животного"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-animal-traces-400-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          }
+        },
+        {
+          "id": "kimr-animal-traces-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "Кто оставил эти шарики из песка?",
+          "answer": "Краб; краб-песочник.",
+          "special": {
+            "type": "auction"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-trace-05.jpg",
+            "alt": "Фотография следа животного"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-animal-traces-500-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kimr-vintage-ads",
+      "name": "Как это вообще продавали?",
+      "description": "Угадайте товар по оригинальной ИИ-иллюстрации в стиле исторической рекламы с закрытым названием.",
+      "illustration": "media/topics/art.svg",
+      "questions": [
+        {
+          "id": "kimr-vintage-ads-100",
+          "difficulty": "easy",
+          "value": 100,
+          "question": "Что рекламируется? (Иллюстрация ИИ.)",
+          "answer": "Автомобильные шины Michelin.",
+          "answerImage": {
+            "src": "media/questions/kimr-vintage-ads-100-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-vintage-ads-100.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-vintage-ads-200",
+          "difficulty": "easy",
+          "value": 200,
+          "question": "Вы нажимаете кнопку, остальное делаем мы. Какой товар рекламируется? (Иллюстрация ИИ.)",
+          "answer": "Фотоаппарат Kodak.",
+          "answerImage": {
+            "src": "media/questions/kimr-vintage-ads-200-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-vintage-ads-200.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-vintage-ads-300",
+          "difficulty": "medium",
+          "value": 300,
+          "question": "Что рекламируется? (Иллюстрация ИИ.)",
+          "answer": "Кофе Эйнем.",
+          "answerImage": {
+            "src": "media/questions/kimr-vintage-ads-300-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-vintage-ads-300.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-vintage-ads-400",
+          "difficulty": "medium",
+          "value": 400,
+          "question": "Вечно подружка невесты, никогда не невеста. Реклама связывает это с неприятным запахом изо рта. Что продавали? (Иллюстрация ИИ.)",
+          "answer": "Ополаскиватель для рта Listerine.",
+          "answerImage": {
+            "src": "media/questions/kimr-vintage-ads-400-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-vintage-ads-400.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        },
+        {
+          "id": "kimr-vintage-ads-500",
+          "difficulty": "hard",
+          "value": 500,
+          "question": "1000 листов 4½ × 5 дюймов. Что рекламируется? (Иллюстрация ИИ.)",
+          "answer": "Туалетная бумага.",
+          "special": {
+            "type": "auction"
+          },
+          "answerImage": {
+            "src": "media/questions/kimr-vintage-ads-500-answer.png",
+            "alt": "Иллюстрация ответа, созданная ИИ"
+          },
+          "presentation": "image",
+          "image": {
+            "src": "media/questions/kimr-vintage-ads-500.png",
+            "alt": "Оригинальная иллюстрация ИИ"
+          }
+        }
+      ]
     }
   ]
 }

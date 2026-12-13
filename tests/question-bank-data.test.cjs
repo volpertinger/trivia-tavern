@@ -60,10 +60,10 @@ test('retired game questions retain answers and illustrations in the shared bank
  }
 });
 
-test('Kimr Santa draft preserves all 75 cards and exposes only playable topics',()=>{
+test('Kimr Santa contains all 75 playable cards and a published three-round set',()=>{
  const draft=JSON.parse(fs.readFileSync(path.join(shared,'drafts','kimr-santa.json'),'utf8'));
  assert.equal(draft.name,'Кимрский Санта');
- assert.equal(draft.status,'draft');
+ assert.equal(draft.status,'playable');
  assert.equal(draft.rounds.length,3);
  assert.equal(draft.themes.length,15);
  assert.deepEqual(draft.rounds.flatMap(round=>round.themeIds),draft.themes.map(topic=>topic.id));
@@ -71,6 +71,7 @@ test('Kimr Santa draft preserves all 75 cards and exposes only playable topics',
  assert.ok(draft.final.question && draft.final.answer && draft.final.category);
  for(const topic of draft.themes){
   assert.deepEqual(topic.questions.map(q=>q.card.value),[100,200,300,400,500]);
+  assert.equal(topic.status,'playable',topic.id);
   const active=bank.topics.find(t=>t.id===topic.id);
   if(topic.status==='playable'){
    assert.ok(active,topic.id);
@@ -88,7 +89,11 @@ test('Kimr Santa draft preserves all 75 cards and exposes only playable topics',
    }
   }
  }
- assert.ok(!sets.sets.some(set=>set.id===draft.id));
+ const published=sets.sets.find(set=>set.id===draft.id);
+ assert.ok(published);
+ assert.equal(published.name,draft.name);
+ assert.deepEqual(published.rounds,draft.rounds);
+ assert.deepEqual(published.final,{category:draft.final.category,question:draft.final.question,answer:draft.final.answer});
  assert.ok(draft.credits.length>=7);
  for(const credit of draft.credits){
   assert.ok(credit.author && credit.source && credit.license,credit.file);

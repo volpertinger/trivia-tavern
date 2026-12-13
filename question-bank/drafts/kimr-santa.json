@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "kimr-santa",
   "name": "Кимрский Санта",
-  "status": "draft",
+  "status": "playable",
   "rounds": [
     {
       "themeIds": [
@@ -630,115 +630,147 @@
     {
       "id": "kimr-ai-patents",
       "name": "ИИ защитил патент",
-      "description": "Реальные патентные документы (включая заявки) и абсурдные ИИ-описания.",
+      "description": "Реальные патенты и заявки, абсурдные ИИ-описания и оригинальные иллюстрации изобретений.",
       "illustration": "media/topics/inventions.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
             "id": "kimr-ai-patents-100",
             "difficulty": "easy",
             "value": 100,
-            "question": "Переносная крыша для собеседования с таксой. Что изобрели?",
-            "answer": "Поводок с зонтом для собаки."
+            "question": "Переносная крыша для собеседования с таксой. Что изобрели? (Иллюстрация ИИ.)",
+            "answer": "Поводок с зонтом для собаки.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-patents-100.png",
+              "alt": "Оригинальная иллюстрация ИИ"
+            }
           },
-          "source": "https://patents.google.com/patent/US20040200437A1/en",
-          "pendingClue": "patent diagram"
+          "source": "https://patents.google.com/patent/US20040200437A1/en"
         },
         {
           "card": {
             "id": "kimr-ai-patents-200",
             "difficulty": "easy",
             "value": 200,
-            "question": "Пешеходный дальний свет: препятствия должны уступать дорогу ещё до встречи с мизинцем. Что изобрели?",
-            "answer": "Тапочки с фарами; опубликованная патентная заявка."
+            "question": "Пешеходный дальний свет: препятствия должны уступать дорогу ещё до встречи с мизинцем. Что изобрели? (Иллюстрация ИИ.)",
+            "answer": "Тапочки с фарами; опубликованная патентная заявка.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-patents-200.png",
+              "alt": "Оригинальная иллюстрация ИИ"
+            }
           },
-          "source": "https://patents.google.com/patent/CN111280587A/en",
-          "pendingClue": "patent diagram"
+          "source": "https://patents.google.com/patent/CN111280587A/en"
         },
         {
           "card": {
             "id": "kimr-ai-patents-300",
             "difficulty": "medium",
             "value": 300,
-            "question": "Вокзал для воробьёв с турникетом для нежелательных посетителей. Что изобрели?",
-            "answer": "Кормушка с вращающейся защитой от белок."
+            "question": "Вокзал для воробьёв с турникетом для нежелательных посетителей. Что изобрели? (Иллюстрация ИИ.)",
+            "answer": "Кормушка с вращающейся защитой от белок.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-patents-300.png",
+              "alt": "Оригинальная иллюстрация ИИ"
+            }
           },
-          "source": "https://patents.google.com/patent/US4323035A/en",
-          "pendingClue": "patent diagram"
+          "source": "https://patents.google.com/patent/US4323035A/en"
         },
         {
           "card": {
             "id": "kimr-ai-patents-400",
             "difficulty": "medium",
             "value": 400,
-            "question": "Автоматический освежитель переговорной с настройкой «аромат отчаяния». Что изобрели?",
-            "answer": "Будильник, пробуждающий запахом."
+            "question": "Автоматический освежитель переговорной с настройкой «аромат отчаяния». Что изобрели? (Иллюстрация ИИ.)",
+            "answer": "Будильник, пробуждающий запахом.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-patents-400.png",
+              "alt": "Оригинальная иллюстрация ИИ"
+            }
           },
-          "source": "https://patents.google.com/patent/US4407585A/en",
-          "pendingClue": "patent diagram"
+          "source": "https://patents.google.com/patent/US4407585A/en"
         },
         {
           "card": {
             "id": "kimr-ai-patents-500",
             "difficulty": "hard",
             "value": 500,
-            "question": "Промышленный стандарт для яиц: исправляем за курами недостатки геометрии. Что изобрели?",
-            "answer": "Кубическая яичная закуска из соединённых слоёв варёных белка и желтка."
+            "question": "Промышленный стандарт для яиц: исправляем за курами недостатки геометрии. Что изобрели? (Иллюстрация ИИ.)",
+            "answer": "Кубическая яичная закуска из соединённых слоёв варёных белка и желтка.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-ai-patents-500.png",
+              "alt": "Оригинальная иллюстрация ИИ"
+            }
           },
-          "source": "https://patents.google.com/patent/US4822628A/en",
-          "pendingClue": "patent diagram"
+          "source": "https://patents.google.com/patent/US4822628A/en"
         }
       ]
     },
     {
       "id": "kimr-animal-traces",
       "name": "Зверь был здесь",
-      "description": "Определите животное по подлинному следу его деятельности.",
+      "description": "Определите животное по фотографии или реалистичной ИИ-реконструкции следа его деятельности.",
       "illustration": "media/topics/animals.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
             "id": "kimr-animal-traces-100",
             "difficulty": "easy",
             "value": 100,
-            "question": "Кто оставил этот след?",
+            "question": "Кто оставил этот след? (Реконструкция ИИ.)",
             "answer": "Крот.",
             "answerImage": {
               "src": "media/questions/kimr-animal-traces-100-answer.png",
               "alt": "Иллюстрация ответа, созданная ИИ"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-animal-traces-100.png",
+              "alt": "Оригинальная иллюстрация ИИ"
             }
-          },
-          "pendingClue": "molehill"
+          }
         },
         {
           "card": {
             "id": "kimr-animal-traces-200",
             "difficulty": "easy",
             "value": 200,
-            "question": "Кто оставил этот след?",
+            "question": "Кто оставил этот след? (Реконструкция ИИ.)",
             "answer": "Кошка; кошачье.",
             "answerImage": {
               "src": "media/questions/kimr-animal-traces-200-answer.png",
               "alt": "Иллюстрация ответа, созданная ИИ"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-animal-traces-200.png",
+              "alt": "Оригинальная иллюстрация ИИ"
             }
-          },
-          "pendingClue": "cat paw tracks"
+          }
         },
         {
           "card": {
             "id": "kimr-animal-traces-300",
             "difficulty": "medium",
             "value": 300,
-            "question": "Кто перекопал землю?",
+            "question": "Кто перекопал землю? (Реконструкция ИИ.)",
             "answer": "Кабан.",
             "answerImage": {
               "src": "media/questions/kimr-animal-traces-300-answer.png",
               "alt": "Иллюстрация ответа, созданная ИИ"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-animal-traces-300.png",
+              "alt": "Оригинальная иллюстрация ИИ"
             }
-          },
-          "pendingClue": "wild boar rooting"
+          }
         },
         {
           "card": {
@@ -843,75 +875,91 @@
     {
       "id": "kimr-vintage-ads",
       "name": "Как это вообще продавали?",
-      "description": "Угадайте товар по подлинной старой рекламе с закрытым названием.",
+      "description": "Угадайте товар по оригинальной ИИ-иллюстрации в стиле исторической рекламы с закрытым названием.",
       "illustration": "media/topics/art.svg",
-      "status": "pending-media",
+      "status": "playable",
       "questions": [
         {
           "card": {
             "id": "kimr-vintage-ads-100",
             "difficulty": "easy",
             "value": 100,
-            "question": "Что рекламируется?",
+            "question": "Что рекламируется? (Иллюстрация ИИ.)",
             "answer": "Автомобильные шины Michelin.",
             "answerImage": {
               "src": "media/questions/kimr-vintage-ads-100-answer.png",
               "alt": "Иллюстрация ответа, созданная ИИ"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-vintage-ads-100.png",
+              "alt": "Оригинальная иллюстрация ИИ"
             }
           },
-          "source": "https://michelinmedia.com/the-history-of-the-michelin-man/",
-          "pendingClue": "Michelin Bibendum 1898 Nunc est bibendum"
+          "source": "https://michelinmedia.com/the-history-of-the-michelin-man/"
         },
         {
           "card": {
             "id": "kimr-vintage-ads-200",
             "difficulty": "easy",
             "value": 200,
-            "question": "Вы нажимаете кнопку, остальное делаем мы. Какой товар рекламируется?",
+            "question": "Вы нажимаете кнопку, остальное делаем мы. Какой товар рекламируется? (Иллюстрация ИИ.)",
             "answer": "Фотоаппарат Kodak.",
             "answerImage": {
               "src": "media/questions/kimr-vintage-ads-200-answer.png",
               "alt": "Иллюстрация ответа, созданная ИИ"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-vintage-ads-200.png",
+              "alt": "Оригинальная иллюстрация ИИ"
             }
           },
-          "source": "https://artsandculture.google.com/asset/lgGXR6am_WvVAA",
-          "pendingClue": "Kodak 1889 ad"
+          "source": "https://artsandculture.google.com/asset/lgGXR6am_WvVAA"
         },
         {
           "card": {
             "id": "kimr-vintage-ads-300",
             "difficulty": "medium",
             "value": 300,
-            "question": "Что рекламируется?",
+            "question": "Что рекламируется? (Иллюстрация ИИ.)",
             "answer": "Кофе Эйнем.",
             "answerImage": {
               "src": "media/questions/kimr-vintage-ads-300-answer.png",
               "alt": "Иллюстрация ответа, созданная ИИ"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-vintage-ads-300.png",
+              "alt": "Оригинальная иллюстрация ИИ"
             }
-          },
-          "pendingClue": "Einem coffee samovar advert"
+          }
         },
         {
           "card": {
             "id": "kimr-vintage-ads-400",
             "difficulty": "medium",
             "value": 400,
-            "question": "Вечно подружка невесты, никогда не невеста. Реклама связывает это с неприятным запахом изо рта. Что продавали?",
+            "question": "Вечно подружка невесты, никогда не невеста. Реклама связывает это с неприятным запахом изо рта. Что продавали? (Иллюстрация ИИ.)",
             "answer": "Ополаскиватель для рта Listerine.",
             "answerImage": {
               "src": "media/questions/kimr-vintage-ads-400-answer.png",
               "alt": "Иллюстрация ответа, созданная ИИ"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-vintage-ads-400.png",
+              "alt": "Оригинальная иллюстрация ИИ"
             }
           },
-          "source": "https://www.usmodernist.org/HG/HG-1924-03.pdf#page=55",
-          "pendingClue": "Listerine March 1924 ad"
+          "source": "https://www.usmodernist.org/HG/HG-1924-03.pdf#page=55"
         },
         {
           "card": {
             "id": "kimr-vintage-ads-500",
             "difficulty": "hard",
             "value": 500,
-            "question": "1000 листов 4½ × 5 дюймов. Что рекламируется?",
+            "question": "1000 листов 4½ × 5 дюймов. Что рекламируется? (Иллюстрация ИИ.)",
             "answer": "Туалетная бумага.",
             "special": {
               "type": "auction"
@@ -919,9 +967,13 @@
             "answerImage": {
               "src": "media/questions/kimr-vintage-ads-500-answer.png",
               "alt": "Иллюстрация ответа, созданная ИИ"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-vintage-ads-500.png",
+              "alt": "Оригинальная иллюстрация ИИ"
             }
-          },
-          "pendingClue": "1919 toilet tissue bathroom ad"
+          }
         }
       ]
     },

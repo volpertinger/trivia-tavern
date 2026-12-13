@@ -114,6 +114,45 @@
         "question": "Какой древнегреческий герой победил Медузу Горгону, глядя на её отражение в отполированном щите?",
         "answer": "Персей."
       }
+    },
+    {
+      "id": "kimr-santa",
+      "name": "Кимрский Санта",
+      "description": "Три раунда новогодней викторины: 15 тем, 75 вопросов и финал.",
+      "rounds": [
+        {
+          "themeIds": [
+            "kimr-cropped-cinema",
+            "kimr-new-year",
+            "kimr-menu",
+            "kimr-ai-insides",
+            "kimr-one-star"
+          ]
+        },
+        {
+          "themeIds": [
+            "kimr-photo-places",
+            "kimr-salary",
+            "kimr-ai-patents",
+            "kimr-animal-traces",
+            "kimr-closest"
+          ]
+        },
+        {
+          "themeIds": [
+            "kimr-vintage-ads",
+            "kimr-ai-movies",
+            "kimr-instructions",
+            "kimr-bestiary",
+            "kimr-idioms"
+          ]
+        }
+      ],
+      "final": {
+        "category": "Неопознанный летательный объект",
+        "question": "В декабре 1955 года случайный телефонный звонок ребёнка в командный центр противовоздушной обороны США положил начало необычной ежегодной традиции. За кем с тех пор ежегодно следит командование ПВО Северной Америки в канун Рождества?",
+        "answer": "Санта-Клаус (Санта)."
+      }
     }
   ]
 }
