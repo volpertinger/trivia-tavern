@@ -212,7 +212,11 @@ test('mobile player: touch, rotation, connection, auction, final and private ans
   await fit(page, '#join button');
   assert.ok(await page.evaluate(() => navigator.maxTouchPoints > 0 || 'ontouchstart' in window), 'touch support missing');
   await page.locator('#nickname').fill('Mobile player');
-  await page.locator('.avatar-choice').nth(3).tap();
+  // Close the Android keyboard before touching a target whose position changes.
+  await page.locator('#nickname').blur();
+  const dragon = page.locator('.avatar-choice').filter({ has: page.locator('input[value="dragon"]') });
+  await dragon.tap();
+  await page.waitForFunction(() => document.querySelector('input[name="avatar"][value="dragon"]').checked);
   await tap(page, '#join button');
   await waitText(page, '#identity', 'Mobile player');
   assert.match(await page.locator('#profile-avatar').getAttribute('src'), /dragon\.svg$/);
