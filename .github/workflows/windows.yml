@@ -29,6 +29,21 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
+      - name: Install pinned Chromium for Node browser tests
+        working-directory: .github/mobile
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund --no-package-lock
+          npx --no-install playwright install --with-deps chromium
+          binary=$(node -p "require('playwright').chromium.executablePath()")
+          wrapper="$RUNNER_TEMP/trivia-chromium"
+          cat > "$wrapper" <<'BROWSER'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          exec "$TRIVIA_CHROMIUM_BINARY" --no-first-run --no-default-browser-check --disable-dev-shm-usage "$@"
+          BROWSER
+          chmod +x "$wrapper"
+          printf 'TRIVIA_CHROMIUM_BINARY=%s\nTRIVIA_BROWSER=%s\n' "$binary" "$wrapper" >> "$GITHUB_ENV"
       - name: Run tests
         if: matrix.node != 26
         run: node --test --test-concurrency=1
