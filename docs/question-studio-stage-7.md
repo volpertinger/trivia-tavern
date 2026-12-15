@@ -33,3 +33,7 @@ macOS/Linux: `./trivia-tavern --studio`; игра — `./trivia-tavern`. Вст�
 ## Воспроизводимость Chromium в CI
 
 Node E2E используют Chromium из закреплённого Playwright (.github/mobile/package.json), установленный в каждом matrix job. TRIVIA_BROWSER указывает на wrapper с --no-first-run, --no-default-browser-check и --disable-dev-shm-usage. Это исключает зависимость от обновляемого Chrome в образе runner и ограниченного /dev/shm. Аргументы тестов передаются без изменения; проверки и тайм-ауты не ослабляются. Браузерные файлы выполняются последовательно. Сбой установки Chromium останавливает job до тестов.
+
+## macOS ARM runner
+
+Apple Silicon CI закреплён на macos-26 (arm64), Intel остаётся macos-15-intel. Переход с macos-15 вызван длительным queued без начала шагов, а не ошибкой сборки. Категория архитектуры и smoke не меняются: пакет содержит официальный Node darwin-arm64, реальный запуск проверяется на ARM Mac. Смена pool не гарантирует отсутствие очередей GitHub. Требования к конечной macOS определяются bundled Node, а не версией ОС runner. Справочник labels: https://docs.github.com/en/actions/reference/runners/github-hosted-runners .
