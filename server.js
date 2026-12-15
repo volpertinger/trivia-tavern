@@ -5,6 +5,7 @@ const os = require('node:os');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+let contentSession;
 
 const settingsFile = path.join(__dirname, 'settings.json');
 const defaultSettings = Object.freeze({
@@ -441,7 +442,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' || !(asset || publicFiles.has(file) || (hostFiles.has(file) && authorized(req)))) {
       return json(res, 404, {});
     }
-    const contents = await fs.readFile(diskPath(file)).catch(error => {
+    const pinned = hostFiles.has(file) ? contentSession?.active?.generated.get(file) : asset ? contentSession?.active?.media.get(file) : null;
+    const contents = pinned ?? await fs.readFile(diskPath(file)).catch(error => {
       if (error.code !== 'ENOENT') throw error;
       return null;
     });
@@ -455,6 +457,11 @@ const server = http.createServer(async (req, res) => {
 });
 
 async function start() {
+  // Legacy/minimal installations can run the supplied bank without Studio.
+  // When Studio is installed, failures are fatal rather than bypassing leases.
+  if (require('node:fs').existsSync(path.join(__dirname, 'studio/services/publish.cjs'))) {
+    contentSession = await require('./studio/services/publish.cjs').beginGameSession({ source: __dirname });
+  }
   try {
     settings = await loadSettings();
   } catch (error) {
@@ -470,7 +477,7 @@ async function start() {
   }
   if (process.env.TRIVIA_LAUNCHER === '1' && process.env.TRIVIA_SETUP) {
     const choice = JSON.parse(process.env.TRIVIA_SETUP);
-    const sets = JSON.parse(await fs.readFile(diskPath(pack + 'questions/sets.json'), 'utf8')).sets;
+    const sets = contentSession.active?.setsByPack[packId]?.sets ?? JSON.parse(await fs.readFile(diskPath(pack + 'questions/sets.json'), 'utf8')).sets;
     const { isPlayableSet } = require('./core/question-bank.js');
     // Keep compatibility with old launcher payloads, but random is limited to the test bank.
     const selected = sets.find(set => set.id === (choice.setId === 'random' ? 'polnoch-complete' : choice.setId));
@@ -507,6 +514,7 @@ function announce() {
 }
 
 start().catch(error => {
+  contentSession?.close();
   console.error(error.message);
   process.exitCode = 1;
 });

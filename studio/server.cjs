@@ -25,7 +25,10 @@ async function startStudio({ workspace, directory, source, port = 0 } = {}) {
   return { server, origin, loginUrl: routes.loginUrl(), close };
 }
 
-if (require.main === module) {
+if (require.main === module && process.argv.includes('--catalog')) {
+  require('./services/publish.cjs').resolveGameSets({ source: require('node:path').resolve(__dirname, '..'), pack: process.env.TRIVIA_PACK ?? 'polnoch' })
+    .then(sets => console.log(JSON.stringify(sets))).catch(() => { console.error('Согласуйте и примените банк в Studio.'); process.exitCode = 1; });
+} else if (require.main === module) {
   startStudio({ port: Number(process.env.TRIVIA_STUDIO_PORT ?? 0) }).then(studio => {
     if (process.env.TRIVIA_STUDIO_LAUNCHER === '1') {
       process.stdin.on('end', () => studio.close().then(() => process.exit(0)));

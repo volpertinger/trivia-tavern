@@ -159,7 +159,7 @@ test('authenticated command routes require CSRF and preserve the stage 2 boundar
   assert.equal((await post('/commands',payload)).status,200);
   assert.equal((await post('/commands',{...payload,commands:[{type:'createTopic'}]})).status,409);
   assert.equal((await post('/commands',{...payload,commands:[{type:'createTopic',set:{name:'x'.repeat(140000)}}]})).status,413);
-  assert.equal((await post('/apply',{})).status,404);
+  assert.equal((await post('/apply',{})).status,400);
 });
 
 const {existsSync}=require('node:fs');

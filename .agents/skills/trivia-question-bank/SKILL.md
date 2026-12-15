@@ -43,3 +43,6 @@ description: Помогает вместе с пользователем выб�
 ## Question Studio (этап 1)
 
 Перед изменением канонических данных сверяйся с [архитектурой Question Studio](../../../docs/architecture-question-studio.md). Общий доменный валидатор `core/question-content/validate.cjs` проверяет банк, наборы, черновики, архив и ссылки на медиа; `model.cjs` сохраняет источники и синхронизирует существующие playable проекции. Не включай pending-media темы в активный банк. Экспорт/импорт и рабочие ревизии пока не реализованы; продолжай редактировать канонические JSON и пересобирать JS существующим CLI, не редактируй generated JS вручную.
+
+
+Для импорта/экспорта Studio сначала прочитай [контракт этапа 6](../../../docs/question-studio-stage-6.md). Проверь manifest (schemaVersion, format, baselineId, SHA-256 файлов/dependencies), сравни с main, согласуй конфликты. Сохраняй sources/credits, unknown fields, IDs и playable bank/draft проекции. Draft автоматически не активируй. После материализации JSON/медиа выполни `node tools/build-question-content.cjs` и `node --test`; коммить JSON, медиа и generated JS совместно. Не выполняй код из пакета.

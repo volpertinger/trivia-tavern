@@ -117,7 +117,8 @@ function overview() {
   field(root, 'Рабочая ревизия', state.revision.id);
   field(root, 'Последнее сохранение', date(state.revision.createdAt));
   field(root, 'Поставляемая версия', state.baseline.id);
-  field(root, 'Применение к игре', 'Пока используется поставляемый банк. Studio не меняет игру.');
+  field(root, 'Применение к игре', state.active ? state.active.id + (state.active.compatible ? ' · для следующей игры' : ' · требуется повторная проверка') : 'Поставляемый банк');
+  field(root, 'Последний экспорт', state.lastExport ? state.lastExport.revision + ' · ' + state.lastExport.mode : 'Ещё не экспортировано');
   root.append(node('h3', 'Отчёт проверки'));
   const issues = node('div', null, 'issue-list');
   const indexedEntries = entries();
@@ -343,7 +344,7 @@ async function revisionsView() {
 }
 function render() {
   if (!state) return;
-  ({ overview, topics: topicView, sets: setBuilderView, drafts: draftsView, media: mediaView, archive: archiveView, revisions: revisionsView })[view]();
+  ({ overview, topics: topicView, sets: setBuilderView, drafts: draftsView, media: mediaView, archive: archiveView, revisions: revisionsView, transfer: transferView })[view]();
 }
 async function go(next) {
   if(!(await guardEditor()))return;
