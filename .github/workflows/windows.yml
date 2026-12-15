@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         node: [22, 24, 26]
     steps:
@@ -30,13 +31,13 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Run tests
         if: matrix.node != 26
-        run: node --test --test-concurrency=2
+        run: node --test --test-concurrency=1
       - name: Run tests and measure JavaScript coverage
         if: matrix.node == 26
         shell: bash
         run: |
           mkdir ci-metrics
-          node --test --test-concurrency=2 --experimental-test-coverage --test-coverage-include-all \
+          node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include-all \
             --test-coverage-include='server.js' --test-coverage-include='core/**/*.js' \
             --test-coverage-include='games/**/*.js' --test-coverage-exclude='core/qrcode.js' \
             --test-reporter=spec --test-reporter-destination=stdout \
