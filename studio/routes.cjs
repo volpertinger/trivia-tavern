@@ -16,6 +16,7 @@ const staticFiles = new Map([
   [prefix + '/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   [prefix + '/main.js', ['main.js', 'text/javascript; charset=utf-8']],
   [prefix + '/set-builder.js', ['set-builder.js', 'text/javascript; charset=utf-8']],
+  [prefix + '/transfer-ui.js', ['transfer-ui.js', 'text/javascript; charset=utf-8']],
   [prefix + '/editor.js', ['editor.js', 'text/javascript; charset=utf-8']],
   [prefix + '/media-ui.js', ['media-ui.js', 'text/javascript; charset=utf-8']],
 ]);
@@ -59,11 +60,11 @@ async function readBytes(req, limit) {
 }
 async function readBody(req,maxBytes=8192){
   if(req.headers['content-type']!=='application/json')throw Object.assign(new Error('JSON required'),{code:'bad_request'});
-  return parseContent(new TextDecoder('utf-8',{fatal:true}).decode(await readBytes(req,maxBytes)),{maxBytes,maxDepth:maxBytes===8192?8:16});
+  return parseContent(new TextDecoder('utf-8',{fatal:true}).decode(await readBytes(req,maxBytes)),{maxBytes,maxDepth:maxBytes===8192?8:64});
 }
 const codes = { bad_request: 400, unsafe_path: 403, not_found: 404, conflict: 409, busy: 409, size_limit: 413, schema: 422 };
 function errorResponse(res, err) {
-  const code = Object.hasOwn(codes, err?.code) ? codes[err.code] : err instanceof SyntaxError || err instanceof TypeError ? 400 : 500;
+  const code = Object.hasOwn(codes, err?.code) ? codes[err.code] : err instanceof SyntaxError || err instanceof TypeError || err instanceof RangeError ? 400 : 500;
   // Never disclose internal paths or stack traces.
   json(res, code, { error: code === 500 ? 'workspace_error' : err?.code ?? 'bad_request',
     details: code === 409 || code === 422 ? err?.details : undefined,
@@ -115,6 +116,22 @@ function createRoutes(workspace, getOrigin, { ui = path.join(__dirname, 'ui') } 
         return json(res, 200, { ...await workspace.get(), csrf });
       }
       if (req.method === 'GET' && url.pathname === api + '/revisions') return json(res, 200, { revisions: await workspace.list() });
+      const exported = new RegExp('^' + api + '/exports/([a-f0-9-]{36})/(manifest|package)$').exec(url.pathname);
+      if (req.method === 'GET' && exported) {
+        const value = await workspace.exported(exported[1], exported[2]);
+        if (exported[2] === 'package') return reply(res, 200, JSON.stringify(value), { 'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="question-studio-' + exported[1] + '.json"' });
+        return json(res, 200, value);
+      }
+      const transferRoute = url.pathname.slice(api.length);
+      if (req.method === 'POST' && url.pathname.startsWith(api + '/') && ['/validate', '/apply', '/export', '/import/preview', '/import/commit'].includes(transferRoute)) {
+        if (req.headers.origin !== origin || !equal(req.headers['x-studio-csrf'], csrf)) return json(res, 403, { error: 'forbidden' });
+        const body = await readBody(req, transferRoute.startsWith('/import/') ? 64 * 1024 * 1024 : 8192);
+        if (transferRoute === '/validate') return json(res, 200, await workspace.validate(body?.baseRevision));
+        if (transferRoute === '/apply') return json(res, 200, await workspace.apply(body?.baseRevision));
+        if (transferRoute === '/export') return json(res, 201, await workspace.exportPackage(body));
+        return json(res, 200, await workspace[transferRoute === '/import/preview' ? 'previewImport' : 'commitImport'](body));
+      }
       const media = new RegExp('^' + api + '/media/([a-f0-9]{64})$').exec(url.pathname);
       if (req.method === 'GET' && media) {
         const { bytes, extension } = await workspace.media(media[1]);

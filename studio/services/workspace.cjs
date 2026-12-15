@@ -13,6 +13,8 @@ const { inspectImage } = require('./media.cjs');
 const {setDiff}=require('./set-builder.cjs');
 const { planEdits, classified, blocking } = require('./editing.cjs');
 const { isDeepStrictEqual: same } = require('node:util');
+const { readiness, engineHash, liveSessions } = require('./publish.cjs');
+const transfer = require('./import-export.cjs');
 
 const SHA = /^[a-f0-9]{64}$/;
 const REV = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
@@ -401,6 +403,9 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
   function stale(base){
     if(base!==current.manifest.id)throw Object.assign(new WorkspaceError('conflict','Рабочая ревизия изменилась; обновите данные'),{details:{latestRevision:current.manifest.id,baseRevision:base}});
   }
+  function requireBase(base) {
+    if (typeof base !== 'string' || !REV.test(base)) throw new WorkspaceError('bad_request', 'A revision ID is required');
+  }
   function envelope(body){
     if(!record(body)||!Object.keys(body).every(k=>['baseRevision','commands','requestId'].includes(k))||
       typeof body.baseRevision!=='string'||!REV.test(body.baseRevision)||!Array.isArray(body.commands)||!body.commands.length||body.commands.length>50||
@@ -486,7 +491,133 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
       finally{await fs.unlink(temp).catch(e=>{if(!notFound(e))throw e;});}
     }
   }
+  const io = { checked, read, digest, jsonPath, mediaPath };
+  async function activePointer() {
+    const bytes = await read(root, 'active.json', 8192).catch(e => { if (notFound(e)) return null; throw e; });
+    if (!bytes) return null;
+    const pointer = parseContent(bytes.toString('utf8'));
+    const selected = await loadSnapshot(root, 'revision', pointer.id, { verifyMedia: false });
+    if (selected.manifest.hash !== pointer.hash) throw new WorkspaceError('corrupt', 'Active pointer checksum mismatch');
+    return { ...summarize(selected.manifest), compatible: pointer.engineHash === await engineHash(install, digest) && selected.manifest.baselineId === baseline.manifest.id };
+  }
+  async function importPlan(body) {
+    if (!record(body) || !record(body.choices ?? {}) || Object.values(body.choices ?? {}).some(v => !['local', 'incoming'].includes(v))) throw new WorkspaceError('bad_request', 'Invalid import choices');
+    requireBase(body.baseRevision); stale(body.baseRevision);
+    if (body.rebase !== undefined && typeof body.rebase !== 'boolean') throw new WorkspaceError('bad_request', 'Invalid rebase mode');
+    const inputPackage = body.rebase ? { files: Object.fromEntries(Object.entries(baseline.documents).map(([name, bytes]) => [name, bytes.toString('utf8')])) } : body.package;
+    const packet = transfer.decodePackage(inputPackage, io);
+    const ancestor = await loadSnapshot(root, 'baseline', body.rebase ? current.manifest.baselineId : packet.manifest?.baselineId ?? current.manifest.baselineId).catch(e => { if (notFound(e)) throw new WorkspaceError('conflict', 'Unknown import baseline'); throw e; });
+    const conflicts = [], documents = { ...current.documents }, choices = body.choices ?? {};
+    const merge = (a, b, c, at) => transfer.mergeValue(a, b, c, at, choices, conflicts);
+    const names = new Set(Object.keys(packet.documents));
+    if (packet.manifest || body.rebase) for (const name of Object.keys(ancestor.documents)) names.add(name);
+    const decode = bytes => bytes === undefined ? undefined : parseContent(bytes.toString('utf8'));
+    for (const name of names) {
+      const value = merge(decode(ancestor.documents[name]), decode(current.documents[name]), decode(packet.documents[name]), name);
+      if (value === undefined) delete documents[name]; else documents[name] = Buffer.from(serializeContent(value));
+    }
+    const data = decodeDocuments(documents), media = { ...current.manifest.media }, binaries = new Map();
+    const incomingMedia = { ...(body.rebase ? baseline.manifest.media : packet.manifest?.dependencies ?? {}) };
+    for (const [name, bytes] of Object.entries(packet.binaries)) {
+      incomingMedia[name] = transfer.verifyImportMedia(name, bytes, ancestor, current, io);
+      binaries.set(incomingMedia[name], bytes);
+    }
+    for (const [name, hash] of Object.entries(packet.manifest?.dependencies ?? {})) {
+      if (ancestor.manifest.media[name] !== hash || digest(await read(root, 'media/' + hash, MAX_MEDIA)) !== hash) throw new WorkspaceError('schema', 'Missing baseline media dependency');
+    }
+    for (const [name, hash] of Object.entries(incomingMedia)) {
+      const selected = merge(ancestor.manifest.media[name], current.manifest.media[name], hash, 'media/' + name);
+      if (selected === undefined) delete media[name]; else media[name] = selected;
+    }
+    const issues = classified(data, media).issues;
+    const errors = blocking(issues, classified(current.data, current.manifest.media).issues);
+    const diff = transfer.changes(current.manifest.files, Object.fromEntries(Object.entries(documents).map(([name, bytes]) => [name, digest(bytes)])));
+    const planHash = digest(JSON.stringify({ revision: current.manifest.id, package: inputPackage, choices, diff, media, rebase: body.rebase === true }));
+    return { documents, data, media, binaries, conflicts, issues, errors, diff, planHash };
+  }
   return {
+    async validate(baseRevision) {
+      requireBase(baseRevision); await refresh(); stale(baseRevision);
+      const report = readiness(current, baseline, { publication: true });
+      return { revision: summarize(current.manifest), issues: report.issues, warnings: report.warnings, ready: !report.issues.length };
+    },
+    async apply(baseRevision) {
+      requireBase(baseRevision);
+      return serial(async () => {
+        await refresh(); stale(baseRevision);
+        if ((await liveSessions(root, io)).length) throw new WorkspaceError('conflict', 'Остановите игровой сервер перед применением.');
+        if (current.manifest.baselineId !== baseline.manifest.id) throw new WorkspaceError('conflict', 'Rebase workspace on the current release before applying');
+        const verified = await loadSnapshot(root, 'revision', current.manifest.id);
+        const report = readiness(verified, baseline);
+        if (report.issues.length) throw Object.assign(new WorkspaceError('schema', 'Revision is not playable'), { details: report.issues });
+        // Compilation is validated before changing the pointer.
+        const { compileQuestionContent } = require('../../core/question-content/compiler.cjs');
+        for (const doc of Object.values(report.playable.setsByPack)) compileQuestionContent(report.playable.bank, doc);
+        await replacePointer(root, 'active.json', { schemaVersion: 1, id: verified.manifest.id, hash: verified.manifest.hash, engineHash: await engineHash(install, digest) });
+        return { active: await activePointer() };
+      });
+    },
+    async exportPackage(body) {
+      requireBase(body?.baseRevision);
+      return serial(async () => {
+        await refresh(); stale(body?.baseRevision);
+        if (!['draft', 'publishable'].includes(body.mode) || (body.selfContained !== undefined && typeof body.selfContained !== 'boolean')) throw new WorkspaceError('bad_request', 'Invalid export mode');
+        const snapshot = await loadSnapshot(root, 'revision', current.manifest.id);
+        const origin = await loadSnapshot(root, 'baseline', snapshot.manifest.baselineId);
+        const report = readiness(snapshot, origin, { publication: true });
+        if (body.mode === 'publishable' && report.issues.length) throw Object.assign(new WorkspaceError('schema', 'Export is not publishable'), { details: report.issues });
+        const blobs = new Map();
+        for (const hash of new Set(Object.values(snapshot.manifest.media))) blobs.set(hash, await read(root, 'media/' + hash, MAX_MEDIA));
+        const packet = transfer.exportPackage(snapshot, origin, body, blobs, io, classified(snapshot.data, snapshot.manifest.media).issues);
+        // Round-trip validates hashes, paths and schemas before publication.
+        const decoded = transfer.decodePackage(packet, io);
+        if (!same(decodeDocuments(decoded.documents), snapshot.data)) throw new WorkspaceError('corrupt', 'Export round-trip mismatch');
+        const packetBytes = Buffer.from(serializeContent(packet));
+        if (packetBytes.length > transfer.MAX_PACKAGE) throw new WorkspaceError('size_limit', 'Export package exceeds limit');
+        const exports = await checked(root, 'exports', { directory: true, create: true });
+        const names = (await fs.readdir(exports)).filter(name => REV.test(name));
+        if (names.length >= 20) throw new WorkspaceError('size_limit', 'Export history limit reached');
+        const id = randomUUID(), stage = path.join(exports, '.stage-' + id);
+        await fs.mkdir(stage, { mode: 0o700 });
+        for (const [name, value] of Object.entries(packet.files)) {
+          const dir = path.dirname(name).split(path.sep).join('/');
+          if (dir !== '.') await checked(stage, dir, { directory: true, create: true });
+          await durableWrite(path.join(stage, ...segments(name)), typeof value === 'string' ? value : Buffer.from(value.data, 'base64'));
+        }
+        await durableWrite(path.join(stage, 'manifest.json'), serializeContent(packet.manifest));
+        await durableWrite(path.join(stage, 'package.json'), packetBytes);
+        await syncDirectory(stage); await fs.rename(stage, path.join(exports, id)); await syncDirectory(exports);
+        await replacePointer(root, 'last-export.json', { id, revision: snapshot.manifest.id, mode: body.mode });
+        return { id, manifest: packet.manifest, paths: Object.keys(packet.files), download: '/studio/api/v1/exports/' + id + '/package' };
+      });
+    },
+    async exported(id, kind) {
+      if (!REV.test(id ?? '') || !['manifest', 'package'].includes(kind)) throw new WorkspaceError('not_found', 'Export not found');
+      return parseContent((await read(root, 'exports/' + id + '/' + (kind === 'manifest' ? 'manifest' : 'package') + '.json', transfer.MAX_PACKAGE)).toString('utf8'), { maxBytes: transfer.MAX_PACKAGE });
+    },
+    async previewImport(body) {
+      await refresh(); const plan = await importPlan(body);
+      return { planHash: plan.planHash, conflicts: plan.conflicts, diff: plan.diff, issues: plan.issues, canCommit: !plan.conflicts.length && !plan.errors.length };
+    },
+    async commitImport(body) {
+      return serial(async () => {
+        await refresh(); const plan = await importPlan(body);
+        if (body.planHash !== plan.planHash || plan.conflicts.length) throw Object.assign(new WorkspaceError('conflict', 'Review the current import plan'), { details: plan.conflicts });
+        if (plan.errors.length) throw Object.assign(new WorkspaceError('schema', 'Invalid imported documents'), { details: plan.errors });
+        await capacity(Object.values(plan.documents).reduce((n, b) => n + b.length, 0));
+        let size = 0;
+        for (const name of await fs.readdir(path.join(root, 'media'))) if (SHA.test(name)) size += (await fs.stat(await checked(root, 'media/' + name))).size;
+        for (const [hash, bytes] of plan.binaries) {
+          if (await read(root, 'media/' + hash, MAX_MEDIA).catch(e => { if (notFound(e)) return null; throw e; })) continue;
+          if ((size += bytes.length) > MAX_BLOBS) throw new WorkspaceError('size_limit', 'Media storage limit reached');
+          await durableWrite(path.join(root, 'media', hash), bytes);
+        }
+        const files = stable(Object.fromEntries(Object.entries(plan.documents).map(([name, bytes]) => [name, digest(bytes)])));
+        const manifest = await createRevision(root, { documents: plan.documents, manifest: { ...current.manifest, baselineId: body.rebase ? baseline.manifest.id : current.manifest.baselineId, files, media: plan.media } }, current.manifest.id, null);
+        current = await loadSnapshot(root, 'revision', manifest.id); recovery = null;
+        return { revision: summarize(manifest), diff: plan.diff };
+      });
+    },
     async uploads(){return uploadList();},
     async stageUpload(bytes,mime,kind,baseRevision){
       if(!['cover','question'].includes(kind))throw new WorkspaceError('bad_request','Invalid media kind');
@@ -574,7 +705,9 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
       await refresh();
       const { data, manifest } = current;
       const { issues, indexes } = classified(data,manifest.media);
-      return { data, revision: summarize(manifest), baseline: summarize(baseline.manifest), active: null,
+      const lastExportBytes = await read(root, 'last-export.json',8192).catch(e=>{if(notFound(e))return null;throw e;});
+      return { data, revision: summarize(manifest), baseline: summarize(baseline.manifest), active: await activePointer(),
+        lastExport: lastExportBytes ? parseContent(lastExportBytes.toString('utf8')) : null,
         recovery, setDiff:setDiff(baseline.data.setsByPack,data.setsByPack),revisionLimit:(await config()).revisionLimit, revisionCount:(await revisions(root)).length, statistics: indexes.statistics, issues, media: manifest.media,
         mediaReferences: Object.fromEntries(indexes.media), topicUses: Object.fromEntries(indexes.topicUses) };
     },
@@ -638,4 +771,5 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
   };
 }
 
-module.exports = { openWorkspace, workspaceDirectory, WorkspaceError };
+module.exports = { openWorkspace, workspaceDirectory, WorkspaceError,
+  _storage: { checked, read, digest, jsonPath, mediaPath, initRoot, writerLock, durableWrite, loadSnapshot, discover } };

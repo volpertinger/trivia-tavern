@@ -1,5 +1,7 @@
 # Trivia Tavern
 
+Question Studio: применение сохранённой ревизии к следующему запуску игры, импорт с разрешением конфликтов и экспорт JSON/медиа доступны в «Банк вопросов» → «Проверка и экспорт». Перед применением остановите игровой сервер. [Формат пакета и инструкция](docs/question-studio-stage-6.md).
+
 [![CI/CD в main](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml/badge.svg?branch=main&event=push)](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml?query=branch%3Amain+event%3Apush)
 [![Тесты последнего выпуска](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-tests.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
 [![Покрытие строк JavaScript](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-coverage.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json)
@@ -163,3 +165,4 @@
 Рабочая область находится в `%LOCALAPPDATA%/TriviaTavern/question-studio` (Windows), `~/Library/Application Support/TriviaTavern/question-studio` (macOS), `$XDG_DATA_HOME/TriviaTavern/question-studio` или `~/.local/share/TriviaTavern/question-studio` (Linux). Для тестов можно задать `TRIVIA_STUDIO_HOME` вне папки установки. Первый запуск копирует используемые медиа локально и может занять несколько секунд. [Архитектура](docs/architecture-question-studio.md).
 
 Этап 5: в Question Studio доступен конструктор наборов, раундов и финала, проверка готовности и просмотр изменений относительно поставляемого банка. Сохранение и подтверждение готовности работают только в локальной ревизии; применение к игре, импорт и экспорт — этап 6.
+

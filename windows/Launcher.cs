@@ -68,6 +68,7 @@ internal sealed class Launcher : Form
     private Process server;
     private Uri hostUrl;
     private Process studio;
+    private bool scenariosBound;
     private Uri studioUrl;
     private readonly System.Windows.Forms.Timer studioStartup = new System.Windows.Forms.Timer { Interval = 120000 };
 
@@ -111,6 +112,7 @@ internal sealed class Launcher : Form
         hostQr.Dock = DockStyle.Fill;
         hostQr.SizeMode = PictureBoxSizeMode.CenterImage;
         LoadScenarios();
+        Activated += delegate { if (server == null) LoadScenarios(); };
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         ConfigureButton(serverButton, "Запустить игру", 145);
@@ -162,7 +164,29 @@ internal sealed class Launcher : Form
         if (!File.Exists(path)) return;
         try
         {
-            var data = (Dictionary<string, object>)serializer.DeserializeObject(File.ReadAllText(path));
+            string selectedId = scenario.SelectedIndex >= 0 && scenario.SelectedIndex < scenarioIds.Count ? scenarioIds[scenario.SelectedIndex] : null;
+            string json = File.ReadAllText(path);
+            string folder = AppDomain.CurrentDomain.BaseDirectory;
+            string node = Path.Combine(folder, "runtime", "node.exe");
+            if (File.Exists(node) && File.Exists(Path.Combine(folder, "studio", "server.cjs")))
+            {
+                var info = new ProcessStartInfo(node, "studio/server.cjs --catalog") { WorkingDirectory = folder,
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
+                info.EnvironmentVariables.Remove("NODE_OPTIONS");
+                using (var process = Process.Start(info))
+                {
+                    var output = process.StandardOutput.ReadToEndAsync();
+                    if (!process.WaitForExit(10000)) { process.Kill(); throw new InvalidOperationException("Catalog timed out"); }
+                    process.WaitForExit();
+                    if (process.ExitCode != 0) throw new InvalidOperationException("Catalog unavailable");
+                    json = output.Result;
+                }
+            }
+            scenario.Items.Clear();
+            scenarioIds.Clear();
+            scenarioRounds.Clear();
+            var data = (Dictionary<string, object>)serializer.DeserializeObject(json);
             var entries = new List<Dictionary<string, object>>();
             foreach (var item in (object[])data["sets"])
                 entries.Add((Dictionary<string, object>)item);
@@ -178,16 +202,23 @@ internal sealed class Launcher : Form
                 scenarioRounds.Add(max);
                 scenario.Items.Add((string)set["name"] + (max > 0 ? " · раундов: " + max : " · в подготовке"));
             }
+            int nextIndex = selectedId == null ? -1 : scenarioIds.IndexOf(selectedId);
+            if (nextIndex < 0) nextIndex = scenarioIds.IndexOf("polnoch-complete");
+            if (scenario.Items.Count > 0) scenario.SelectedIndex = nextIndex >= 0 ? nextIndex : 0;
         }
         catch (Exception error)
         {
-            if (!(error is IOException || error is ArgumentException || error is InvalidOperationException ||
+            if (!(error is IOException || error is ArgumentException || error is InvalidOperationException || error is System.ComponentModel.Win32Exception ||
                 error is InvalidCastException || error is KeyNotFoundException)) throw;
             scenario.Items.Clear();
             scenarioIds.Clear();
             scenarioRounds.Clear();
+            serverButton.Enabled = false;
+            status.Text = "Не удалось прочитать наборы. Проверьте и примените банк в Studio.";
             return;
         }
+        if (scenariosBound) return;
+        scenariosBound = true;
         scenario.SelectedIndexChanged += delegate
         {
             int max = scenario.SelectedIndex >= 0 ? scenarioRounds[scenario.SelectedIndex] : 0;
