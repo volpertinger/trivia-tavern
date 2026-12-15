@@ -78,6 +78,7 @@ async function saveEdit(){
     if(created?.kind==='topic'){selectedTopic=created.id;selectedCard=null;}
     if(created?.kind==='question'){selectedTopic=edit.topicId;selectedCard=created.id;}
     if(created?.kind==='archive')selectedArchive=created.id;
+    if(created?.kind==='set')selectedSet=body.commands[0].pack+':'+created.id;
     Object.keys(filters).forEach(k=>filters[k]='');
     await refresh();status('Сохранено в ревизию '+result.revision.id+' · игра не изменена.');
     return true;
@@ -248,6 +249,7 @@ async function recoverEditor(){
       if(journal.body.baseRevision===state.revision.id){
         row.append(button('Восстановить форму',async()=>{
           if(!(await guardEditor()))return;
+          if(['upsertSet','promoteSet'].includes(cmd.type)){view='sets';render();const detail=main.querySelector('.entity-grid .details');openSetForm(detail,cmd.pack,state.data.setsByPack[cmd.pack]?.sets.find(s=>s.id===cmd.setId)??null,state.data.drafts.find(d=>d.id===cmd.draftId)??null,journal);banner.remove();return;}
           if(cmd.type.endsWith('Archive')){view='archive';render();archiveForm($('#archive-detail'),state.data.archive.questions.find(q=>q.id===cmd.archiveId)??null,journal);banner.remove();return;}
           const all=entries(),entry=all.find(t=>t.topic.id===cmd.topicId||t.cards.some(w=>w.card.id===cmd.questionId));
           const wrapper=entry?.cards.find(w=>w.card.id===cmd.questionId);

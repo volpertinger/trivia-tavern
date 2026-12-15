@@ -10,6 +10,7 @@ const { parseContent, serializeContent, validId, record } = require('../../core/
 const { buildIndexes } = require('../../core/question-content/references.cjs');
 const { validateContent } = require('../../core/question-content/validate.cjs');
 const { inspectImage } = require('./media.cjs');
+const {setDiff}=require('./set-builder.cjs');
 const { planEdits, classified, blocking } = require('./editing.cjs');
 const { isDeepStrictEqual: same } = require('node:util');
 
@@ -415,13 +416,14 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
     for(const [index,draft] of data.drafts.entries()){
       if(!same(draft,current.data.drafts[index]))documents[draftNames[index]??('question-bank/drafts/'+draft.id+'.json')]=Buffer.from(serializeContent(draft));
     }
+    for(const [pack,doc] of Object.entries(data.setsByPack))if(!same(doc,current.data.setsByPack[pack]))documents['games/'+pack+'/questions/sets.json']=Buffer.from(serializeContent(doc));
     if(!same(data.archive,current.data.archive))documents['question-bank/additional-questions.json']=Buffer.from(serializeContent(data.archive));
     if(!same(data.metadata,current.data.metadata))documents['question-bank/editor-metadata.json']=Buffer.from(serializeContent(data.metadata));
     let total=0;
     for(const bytes of Object.values(documents)){total+=bytes.length;if(bytes.length>MAX_JSON||total>32*1024*1024)throw new WorkspaceError('size_limit','Documents exceed limit');}
     return {documents,total};
   }
-  function resultFor(plan,revision){return {revision,mappings:plan.mappings,changes:plan.changes,dependencies:plan.dependencies,issues:plan.issues,changed:plan.changed};}
+  function resultFor(plan,revision){return {revision,mappings:plan.mappings,changes:plan.changes,dependencies:plan.dependencies,setDiff:plan.setDiff,issues:plan.issues,changed:plan.changed};}
   async function journalList(){
     const entries=[];
     for(const name of (await fs.readdir(journalRoot)).filter(n=>REV.test(n.slice(0,-5))&&n.endsWith('.json'))){
@@ -573,7 +575,7 @@ async function openWorkspace({ directory = workspaceDirectory(), source = path.r
       const { data, manifest } = current;
       const { issues, indexes } = classified(data,manifest.media);
       return { data, revision: summarize(manifest), baseline: summarize(baseline.manifest), active: null,
-        recovery, revisionLimit:(await config()).revisionLimit, revisionCount:(await revisions(root)).length, statistics: indexes.statistics, issues, media: manifest.media,
+        recovery, setDiff:setDiff(baseline.data.setsByPack,data.setsByPack),revisionLimit:(await config()).revisionLimit, revisionCount:(await revisions(root)).length, statistics: indexes.statistics, issues, media: manifest.media,
         mediaReferences: Object.fromEntries(indexes.media), topicUses: Object.fromEntries(indexes.topicUses) };
     },
     async list() { return (await revisions(root)).map(summarize); },

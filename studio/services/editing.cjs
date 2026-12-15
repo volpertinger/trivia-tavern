@@ -1,6 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const { isDeepStrictEqual: same } = require('node:util');
+const {editSet,setDiff}=require('./set-builder.cjs');
 const { validCredit, credited } = require('./media.cjs');
 const { record, validId, matchesProjection, projectPlayableTopic } = require('../../core/question-content/model.cjs');
 const { buildIndexes, mediaPath } = require('../../core/question-content/references.cjs');
@@ -111,7 +112,7 @@ function planEdits(input,commands,{media={},uploads={},makeId=kind=>kind+'-'+ran
   check(Array.isArray(commands)&&commands.length>0&&commands.length<=50,'Нужен пакет из 1–50 команд');
   const originalMedia=structuredClone(media);media=structuredClone(media);
   const data=structuredClone(input),before=classified(input,media), mappings=[],changes=[],dependencies=[],attached=[];
-  const newIds=new Set(), ids=new Set([...before.indexes.topics.keys(),...before.indexes.questions.keys(),...before.indexes.draftTopics.keys(),...before.indexes.draftQuestions.keys(),...before.indexes.archived.keys(),...data.drafts.map(d=>d.id)]);
+  const newIds=new Set(), ids=new Set([...before.indexes.topics.keys(),...before.indexes.questions.keys(),...before.indexes.draftTopics.keys(),...before.indexes.draftQuestions.keys(),...before.indexes.archived.keys(),...data.drafts.map(d=>d.id),...Object.values(data.setsByPack).flatMap(d=>d.sets.map(s=>s.id))]);
   for(const k of Object.keys(data.metadata?.entities??{}))ids.add(k.split(':')[1]);
   function newId(kind){for(let i=0;i<20;i++){const id=makeId(kind);if(idOkay(id)&&!ids.has(id)){ids.add(id);newIds.add(id);return id;}}check(false,'Не удалось создать уникальный ID','conflict');}
   const allDrafts=id=>data.drafts.flatMap(draft=>(draft.themes??[]).filter(t=>t.id===id).map(topic=>({draft,topic})));
@@ -165,6 +166,7 @@ function planEdits(input,commands,{media={},uploads={},makeId=kind=>kind+'-'+ran
     t.bank.questions=t.bank.questions.filter(q=>q.id!==id);sync(t);
   }
   const allowed={
+    upsertSet:['pack','setId','draftId','set','mode'],promoteSet:['pack','setId','draftId','set'],duplicateSet:['pack','setId'],removeSet:['pack','setId'],
     createTopic:['set','unset','metadata'], updateTopic:['topicId','set','unset','metadata'],
     createDraft:['name'],updateDraft:['draftId','name'],createPendingTopic:['draftId','set','unset','metadata'],promoteTopic:['topicId'],setPending:['questionId','role','description'],resolvePending:['questionId','role'],setImageState:['questionId','role','mode'],
     attachMedia:['entityId','role','uploadId','path','alt','credit'],updateMediaCredit:['path','credit'],removeMedia:['path'],
@@ -177,7 +179,9 @@ function planEdits(input,commands,{media={},uploads={},makeId=kind=>kind+'-'+ran
     check(record(c)&&typeof c.type==='string'&&own(allowed,c.type)&&keys(c,['type','commandId',...allowed[c.type]]),'Неизвестная команда или поле');
     if(own(c,'commandId'))check(text(c.commandId,100)&&c.commandId.trim(),'Invalid command ID');
     let t,q,newEntity;
-    if(c.type==='createDraft'){
+    if(['upsertSet','promoteSet','duplicateSet','removeSet'].includes(c.type)){
+      const result=editSet(data,c,{newId,classified,media});if(result.created)mappings.push({index,id:result.id,kind:'set'});changes.push({type:c.type,pack:c.pack,setId:result.id});continue;
+    }else if(c.type==='createDraft'){
       check(text(c.name,256)&&c.name.trim(),'Укажите название черновика');
       newEntity={schemaVersion:1,id:newId('draft'),name:c.name,status:'draft',rounds:[],themes:[],final:null,credits:[]};data.drafts.push(newEntity);
     }else if(c.type==='updateDraft'){
@@ -335,6 +339,6 @@ function planEdits(input,commands,{media={},uploads={},makeId=kind=>kind+'-'+ran
   }
   const after=classified(data,media), rejected=blocking(after.issues,before.issues);
   check(!rejected.length,'Рабочие данные не прошли структурную проверку','schema',{issues:rejected});
-  return {data,media,attached:[...new Set(attached)],issues:after.issues,mappings,changes,dependencies,changed:!same(input,data)||!same(originalMedia,media)};
+  return {data,media,attached:[...new Set(attached)],issues:after.issues,mappings,changes,dependencies,setDiff:setDiff(input.setsByPack,data.setsByPack),changed:!same(input,data)||!same(originalMedia,media)};
 }
 module.exports={planEdits,classified,blocking,VALUES,difficulty};
