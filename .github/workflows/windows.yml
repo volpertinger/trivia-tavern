@@ -180,45 +180,10 @@ jobs:
           compression-level: 0
           overwrite: true
 
-  unix:
-    name: ${{ matrix.platform }} ${{ matrix.arch }}
-    needs: test
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { platform: Linux, os: linux, arch: x64, runner: ubuntu-24.04 }
-          - { platform: Linux, os: linux, arch: arm64, runner: ubuntu-24.04-arm }
-          - { platform: macOS, os: darwin, arch: x64, runner: macos-15-intel }
-          - { platform: macOS, os: darwin, arch: arm64, runner: macos-15 }
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Build and check portable archive
-        shell: bash
-        run: |
-          bash .github/scripts/build-unix.sh '${{ matrix.os }}' '${{ matrix.arch }}' '${{ matrix.platform }}'
-          directory="$RUNNER_TEMP/trivia-portable"
-          mkdir -p "$directory"
-          tar -xzf 'dist/TriviaTavern-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz' -C "$directory"
-          package="$directory/TriviaTavern"
-          test -x "$package/trivia-tavern"
-          "$package/runtime/node" .github/scripts/smoke.cjs "$package" '${{ matrix.arch }}' "$package/trivia-tavern"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: TriviaTavern-${{ matrix.platform }}-${{ matrix.arch }}
-          path: dist/TriviaTavern-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz
-          if-no-files-found: error
-          compression-level: 0
-          overwrite: true
-
   release:
     name: Publish GitHub Release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [windows, unix, mobile, android]
+    needs: [windows, mobile, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
