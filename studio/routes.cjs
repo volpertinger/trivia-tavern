@@ -15,6 +15,7 @@ const staticFiles = new Map([
   [prefix + '/', ['index.html', 'text/html; charset=utf-8']],
   [prefix + '/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   [prefix + '/main.js', ['main.js', 'text/javascript; charset=utf-8']],
+  [prefix + '/set-builder.js', ['set-builder.js', 'text/javascript; charset=utf-8']],
   [prefix + '/editor.js', ['editor.js', 'text/javascript; charset=utf-8']],
   [prefix + '/media-ui.js', ['media-ui.js', 'text/javascript; charset=utf-8']],
 ]);

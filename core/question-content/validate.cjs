@@ -36,7 +36,8 @@ function validateContent(input, { mediaExists } = {}) {
     items(container.rounds).forEach((round, index) => {
       const ids = items(round?.themeIds);
       const field = 'rounds[' + index + '].themeIds';
-      if (ids.length !== 5 || new Set(ids).size !== 5) add('round.themes', type, id, field, 'Expected five distinct topic IDs');
+      if (!Array.isArray(round?.themeIds) || ids.length > 5 || new Set(ids).size !== ids.length) add('round.themes', type, id, field, 'Expected five distinct topic IDs');
+      else if(ids.length !== 5) add('round.themes', type,id,field,'Expected five distinct topic IDs',draft?'warning':'error');
       for (const topicId of ids) {
         if (!validId(topicId) || !available.has(topicId)) add('round.missingTopic', type, id, field, 'Unknown topic: ' + label(topicId));
         if (all.has(topicId)) add('round.repeatedTopic', type, id, field, 'Repeated topic: ' + label(topicId), 'warning');

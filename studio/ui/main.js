@@ -127,6 +127,7 @@ function overview() {
     item.append(node('strong', (issue.severity === 'error' ? 'Ошибка' : 'Предупреждение') + ' · ' + issue.code),
       node('div', [issue.entityId, issue.field, issue.message].filter(Boolean).join(' · ')));
     const entry = indexedEntries.find(entry => entry.topic.id === issue.entityId || entry.cards.some(w => w.card.id === issue.entityId));
+    if (issue.entityType==='set')item.append(button('Набор',()=>{const hit=sets().find(x=>x.set.id===issue.entityId);if(hit){selectedSet=hit.pack+':'+hit.set.id;go('sets');}}));
     if (entry) item.append(button('Перейти', () => showQuestion(entry.topic.id, entry.cards.find(w => w.card.id === issue.entityId)?.card.id)));
     issues.append(item);
   }
@@ -342,7 +343,7 @@ async function revisionsView() {
 }
 function render() {
   if (!state) return;
-  ({ overview, topics: topicView, sets: setsView, drafts: draftsView, media: mediaView, archive: archiveView, revisions: revisionsView })[view]();
+  ({ overview, topics: topicView, sets: setBuilderView, drafts: draftsView, media: mediaView, archive: archiveView, revisions: revisionsView })[view]();
 }
 async function go(next) {
   if(!(await guardEditor()))return;
