@@ -207,7 +207,7 @@ jobs:
           set -euo pipefail
           tag="v$APP_VERSION"
           cd dist
-          assets=(TriviaTavern-{Windows-{x64,arm64}{.zip,-Setup.exe},{Linux,macOS}-{x64,arm64}.tar.gz})
+          assets=(TriviaTavern-{Windows-{x64,arm64}{.zip,-Setup.exe})
           assets+=(badge-tests.svg badge-coverage.svg badge-version.svg coverage-summary.json)
           for asset in "${assets[@]}"; do test -s "$asset"; done
           sha256sum "${assets[@]}" > SHA256SUMS.txt
