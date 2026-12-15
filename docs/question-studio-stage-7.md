@@ -29,3 +29,7 @@ macOS/Linux: `./trivia-tavern --studio`; игра — `./trivia-tavern`. Вст�
 ## Для агента
 
 Перед изменениями читайте AGENTS.md и архитектуру Studio. Контракт пакета, baseline и безопасный импорт описаны в question-studio-stage-6.md. Для изменения упаковки запускайте CI для конкретного SHA и проверяйте portable и installed jobs. Сохраняйте runtime, core, games, question-bank и studio вместе. Не записывайте пользовательский контент в Program Files/каталог приложения и не меняйте gameplay или банк в рамках упаковки.
+
+## Воспроизводимость Chromium в CI
+
+Node E2E используют Chromium из закреплённого Playwright (.github/mobile/package.json), установленный в каждом matrix job. TRIVIA_BROWSER указывает на wrapper с --no-first-run, --no-default-browser-check и --disable-dev-shm-usage. Это исключает зависимость от обновляемого Chrome в образе runner и ограниченного /dev/shm. Аргументы тестов передаются без изменения; проверки и тайм-ауты не ослабляются. Браузерные файлы выполняются последовательно. Сбой установки Chromium останавливает job до тестов.
