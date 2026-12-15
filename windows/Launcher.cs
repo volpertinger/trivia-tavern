@@ -14,7 +14,7 @@ using System.Web.Script.Serialization;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -27,7 +27,7 @@ internal static class Program
                     "Trivia Tavern", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            Application.Run(new Launcher());
+            Application.Run(new Launcher(Array.IndexOf(args, "--studio") >= 0));
         }
     }
 }
@@ -72,7 +72,7 @@ internal sealed class Launcher : Form
     private Uri studioUrl;
     private readonly System.Windows.Forms.Timer studioStartup = new System.Windows.Forms.Timer { Interval = 120000 };
 
-    internal Launcher()
+    internal Launcher(bool openStudio = false)
     {
         Text = "Trivia Tavern";
         ClientSize = new Size(640, 580);
@@ -149,6 +149,7 @@ internal sealed class Launcher : Form
         startup.Tick += delegate { StopServer("Сервер долго запускается. Проверьте порт и запустите игру ещё раз."); };
         Shown += delegate
         {
+            if (openStudio) StartStudio();
             if (scenario.SelectedIndex < 0 || scenarioRounds[scenario.SelectedIndex] > 0)
                 status.Text = "Выберите сеть и нажмите «Запустить игру».";
         };

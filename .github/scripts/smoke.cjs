@@ -108,6 +108,7 @@ async function smoke() {
     try { await completed; } finally { clearTimeout(timeout); }
   }
   await smokeStudio(root, launcher);
+  await require('./studio-package.cjs').verifyStudioPackage(root, launcher);
 }
 
 smoke().catch(error => {

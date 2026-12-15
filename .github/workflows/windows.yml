@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         node: [22, 24, 26]
     steps:
@@ -30,13 +31,13 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Run tests
         if: matrix.node != 26
-        run: node --test
+        run: node --test --test-concurrency=1
       - name: Run tests and measure JavaScript coverage
         if: matrix.node == 26
         shell: bash
         run: |
           mkdir ci-metrics
-          node --test --experimental-test-coverage --test-coverage-include-all \
+          node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include-all \
             --test-coverage-include='server.js' --test-coverage-include='core/**/*.js' \
             --test-coverage-include='games/**/*.js' --test-coverage-exclude='core/qrcode.js' \
             --test-reporter=spec --test-reporter-destination=stdout \
@@ -137,6 +138,22 @@ jobs:
           $launcher = Get-Item -LiteralPath (Join-Path $package 'TriviaTavern.exe')
           if ($launcher.VersionInfo.ProductVersion -ne $env:APP_VERSION) { throw 'Launcher version does not match the build.' }
           & (Join-Path $package 'runtime/node.exe') .github/scripts/smoke.cjs $package '${{ matrix.arch }}'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check installed application and upgrade
+        shell: pwsh
+        run: |
+          $installer = (Resolve-Path -LiteralPath 'dist/TriviaTavern-Windows-${{ matrix.arch }}-Setup.exe').Path
+          $installed = Join-Path $env:RUNNER_TEMP 'Trivia Tavern installed'
+          $installArguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', ('/DIR="' + $installed + '"'))
+          $process = Start-Process -FilePath $installer -ArgumentList $installArguments -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode -ne 0) { throw 'Installation failed.' }
+          $settings = Join-Path $installed 'settings.json'
+          [IO.File]::AppendAllText($settings, "`n ")
+          $preserved = (Get-FileHash -LiteralPath $settings).Hash
+          $process = Start-Process -FilePath $installer -ArgumentList $installArguments -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode -ne 0) { throw 'Upgrade failed.' }
+          if ((Get-FileHash -LiteralPath $settings).Hash -ne $preserved) { throw 'Upgrade replaced user settings.' }
+          & (Join-Path $installed 'runtime/node.exe') .github/scripts/smoke.cjs $installed '${{ matrix.arch }}'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v6
         with:
