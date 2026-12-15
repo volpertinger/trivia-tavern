@@ -19,3 +19,4 @@ Source: "{#StagePath}\settings.json"; DestDir: "{app}"; Flags: onlyifdoesntexist
 
 [Icons]
 Name: "{autoprograms}\Trivia Tavern"; Filename: "{app}\TriviaTavern.exe"; WorkingDir: "{app}"
+Name: "{autoprograms}\Trivia Tavern — Банк вопросов"; Filename: "{app}\TriviaTavern.exe"; Parameters: "--studio"; WorkingDir: "{app}"
