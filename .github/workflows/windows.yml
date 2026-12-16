@@ -191,7 +191,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v6
         with:
-          pattern: TriviaTavern-*
+          pattern: TriviaTavern-Windows-*
           path: dist
           merge-multiple: true
       - uses: actions/download-artifact@v6
@@ -207,9 +207,19 @@ jobs:
           set -euo pipefail
           tag="v$APP_VERSION"
           cd dist
-          assets=(TriviaTavern-{Windows-{x64,arm64}{.zip,-Setup.exe})
+          assets=(
+            TriviaTavern-Windows-x64.zip
+            TriviaTavern-Windows-x64-Setup.exe
+            TriviaTavern-Windows-arm64.zip
+            TriviaTavern-Windows-arm64-Setup.exe
+          )
           assets+=(badge-tests.svg badge-coverage.svg badge-version.svg coverage-summary.json)
-          for asset in "${assets[@]}"; do test -s "$asset"; done
+          for asset in "${assets[@]}"; do
+            if [[ ! -s "$asset" ]]; then
+              echo "::error::Missing or empty release asset: $asset" >&2
+              exit 1
+            fi
+          done
           sha256sum "${assets[@]}" > SHA256SUMS.txt
 
           release=$(gh release view "$tag" --json databaseId,isDraft,targetCommitish 2>/dev/null || true)
