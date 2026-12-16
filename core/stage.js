@@ -198,6 +198,7 @@ window.quizStage = (() => {
         appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
         explicitBackground = false;
         enabledTracks = catalog.map(track => track.id);
+        muted = false;
         volume = 100;
         fill();
         updateVolume();
@@ -221,6 +222,7 @@ window.quizStage = (() => {
       };
       sound.onclick = () => {
         muted = music.playing || music.enabled === true;
+        saveMusic();
         if (muted) music.stop();
         else play(phase || activeRound || 'quiz');
       };
