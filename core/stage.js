@@ -211,8 +211,8 @@ window.quizStage = (() => {
       music.onChange = title => {
         currentMusicTitle = title || '';
         if (latest) publish(latest);
-        sound.textContent = title ? 'Музыка: вкл.' : 'Музыка: выкл.';
-        sound.setAttribute('aria-pressed', Boolean(title));
+        sound.textContent = title || music.enabled ? 'Музыка: вкл.' : 'Музыка: выкл.';
+        sound.setAttribute('aria-pressed', Boolean(title || music.enabled));
         if (nextTrack) nextTrack.disabled = !title;
         if (trackName) {
           trackName.textContent = title;
@@ -220,7 +220,7 @@ window.quizStage = (() => {
         }
       };
       sound.onclick = () => {
-        muted = music.playing;
+        muted = music.playing || music.enabled === true;
         if (muted) music.stop();
         else play(phase || activeRound || 'quiz');
       };

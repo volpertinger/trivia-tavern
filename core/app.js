@@ -557,6 +557,7 @@
 
   async function openQuiz(id) {
     if (game().testMode && !state.names.length) {
+      stage?.play('quiz');
       const card = cards[id];
       openTestPreview(card.title + ' · ' + card.price, card.question, card.answer, card.image || media.quiz?.[card.id], id);
       return;
@@ -952,6 +953,7 @@
     if (!canOpenFinal()) return;
     const [topic, question, answer] = finalForGame;
     if (game().testMode && !state.names.length) {
+      stage?.play('final');
       openTestPreview(topic, question, answer, media.final, null, true);
       return;
     }
