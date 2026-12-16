@@ -59,6 +59,8 @@ internal sealed class Launcher : Form
     private readonly Button hostButton = new Button();
     private readonly Button serverButton = new Button();
     private readonly Button studioButton = new Button();
+    private readonly CheckBox testMode = new CheckBox { Text = "Тестовый режим (можно без игроков)", AutoSize = true };
+    private readonly CheckBox startFinal = new CheckBox { Text = "Сразу открыть финал", AutoSize = true, Enabled = false };
     private readonly ComboBox scenario = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 245 };
     private readonly FlowLayoutPanel setup = new FlowLayoutPanel { Dock = DockStyle.Fill };
     private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
@@ -75,7 +77,7 @@ internal sealed class Launcher : Form
     internal Launcher(bool openStudio = false)
     {
         Text = "Trivia Tavern";
-        ClientSize = new Size(640, 580);
+        ClientSize = new Size(640, 630);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -90,7 +92,7 @@ internal sealed class Launcher : Form
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 65));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 115));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
@@ -231,6 +233,9 @@ internal sealed class Launcher : Form
         if (scenario.Items.Count > 0)
             scenario.SelectedIndex = defaultIndex >= 0 ? defaultIndex : 0;
         setup.Controls.Add(scenario);
+        setup.Controls.Add(testMode);
+        setup.Controls.Add(startFinal);
+        testMode.CheckedChanged += delegate { startFinal.Enabled = testMode.Checked; if (!testMode.Checked) startFinal.Checked = false; };
     }
 
     private static Bitmap DrawQr(string matrix)
@@ -345,7 +350,9 @@ internal sealed class Launcher : Form
         if (scenario.SelectedIndex >= 0)
         {
             info.EnvironmentVariables["TRIVIA_SETUP"] = serializer.Serialize(new {
-                setId = scenarioIds[scenario.SelectedIndex]
+                setId = scenarioIds[scenario.SelectedIndex],
+                testMode = testMode.Checked,
+                startFinal = testMode.Checked && startFinal.Checked
             });
         }
         setup.Enabled = false;

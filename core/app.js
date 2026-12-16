@@ -210,7 +210,7 @@
   function canOpenFinal() {
     const current = game();
     const played = new Set(current.played);
-    return !current.final && cards.length > 0 && cards.every(card => played.has(card.id));
+    return !current.final && cards.length > 0 && (current.testMode === true || cards.every(card => played.has(card.id)));
   }
 
   async function changeRound(direction) {
@@ -533,7 +533,22 @@
     el('close').onclick = close;
   }
 
+  function openTestPreview(label, question, answer, image, id, final = false) {
+    openQuestionDialog(heading(escapeText(label)) + questionMarkup(question, image) + '<section id="test-answer" hidden></section>',
+      '<div class="row"><button id="reveal" class="primary">Показать ответ</button><button id="commit">Завершить</button><button id="close">Назад</button></div>' + timerMarkup());
+    present(label, question, image, 'Тестовый просмотр без игроков', answer);
+    startTimer(final ? settings.finalSeconds : settings.questionSeconds);
+    el('close').onclick = close;
+    el('reveal').onclick = () => { stopTimer(); el('test-answer').hidden = false; el('test-answer').innerHTML = answerMarkup(answer, image, false, true); revealAnswer(answer); publish(); };
+    el('commit').onclick = () => commit([], id, final);
+  }
+
   async function openQuiz(id) {
+    if (game().testMode && !state.names.length) {
+      const card = cards[id];
+      openTestPreview(card.title + ' · ' + card.price, card.question, card.answer, card.image || media.quiz?.[card.id], id);
+      return;
+    }
     const quiz = state.games.quiz;
     if (stage && quiz.introShownRound !== (quiz.roundIndex || 0)) {
       await showRoundIntro();
@@ -920,6 +935,10 @@
   function openFinal() {
     if (!canOpenFinal()) return;
     const [topic, question, answer] = finalForGame;
+    if (game().testMode && !state.names.length) {
+      openTestPreview(topic, question, answer, media.final, null, true);
+      return;
+    }
     const label = 'Финал · ' + topic;
     collectStakes(label, finalRules, ({ id, deadline, auction }) => {
       stage?.play('final');
@@ -1037,6 +1056,7 @@
   }
 
   function resultText(scores) {
+    if (!scores.length) return 'Тестирование завершено';
     const best = Math.max(...scores);
     const leaders = playerIndices().filter(index => scores[index] === best).map(name);
     return (leaders.length === 1 ? 'Победа — ' : 'Ничья — ') + leaders.join(', ');
@@ -1174,7 +1194,7 @@
     start.onclick = async () => {
       starting = true;
       start.disabled = true;
-      if (stage) await showIntro(0);
+      if (stage && !connectionView?.launchSetup?.startFinal) await showIntro(0);
       if (loaded) return;
       if (await room.command('start')) return;
       starting = false;
@@ -1196,12 +1216,12 @@
       if (el('configure-settings')) el('configure-settings').disabled = Boolean(view.started);
       if (!view.started) {
         const ready = view.players.filter(player => player.ready).length;
-        el('lobby-status').textContent = 'Готовы ' + ready + ' из ' + view.players.length + ' · игроков от ' + settings.minPlayers + ' до ' + settings.maxPlayers;
+        el('lobby-status').textContent = (view.launchSetup?.testMode ? 'Тестовый режим · можно без игроков · ' : '') + 'Готовы ' + ready + ' из ' + view.players.length + ' · игроков от ' + settings.minPlayers + ' до ' + settings.maxPlayers;
         const lobbyMarkup = view.players.map(profile => '<li class="readiness-card ' + (profile.ready ? 'is-ready' : '') + '">' +
           avatarMarkup(profile) + '<span class="readiness-name" title="' + escapeText(profile.name) + '">' + escapeText(profile.name) + '</span>' +
           '<span class="readiness-state">' + (profile.ready ? '✓ готов' : '○ ждём') + '</span></li>').join('');
         if (el('lobby-players').innerHTML !== lobbyMarkup) el('lobby-players').innerHTML = lobbyMarkup;
-        canStart = ready >= settings.minPlayers && ready === view.players.length;
+        canStart = (view.launchSetup?.testMode === true || ready >= settings.minPlayers) && ready === view.players.length;
         start.disabled = starting || !canStart;
         return;
       }
@@ -1211,6 +1231,7 @@
       if (state.roomId !== view.roomId) {
         state = { roomId: view.roomId, names, games: { quiz: fresh(names.length) } };
       }
+      state.games.quiz.testMode = view.launchSetup?.testMode === true;
       if (intro) {
         state.games.quiz.introShownRound = 0;
         finishIntro();
@@ -1221,6 +1242,7 @@
       el('host-game').hidden = false;
       save();
       render();
+      if (view.launchSetup?.testMode && view.launchSetup.startFinal && !game().final) openFinal();
     });
   } else if (stage) {
     const introButton = document.createElement('button');

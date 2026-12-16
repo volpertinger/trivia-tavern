@@ -216,7 +216,7 @@ function command(action, payload) {
     return true;
   }
   if (action === 'start') {
-    if (started || players.length < settings.minPlayers || players.some(player => !player.ready)) return false;
+    if (started || (!launchSetup?.testMode && players.length < settings.minPlayers) || players.some(player => !player.ready)) return false;
     started = true;
     return true;
   }
@@ -491,9 +491,13 @@ async function start() {
         !backgrounds.includes(choice.background) || typeof choice.prefer !== 'boolean')) {
       throw new Error('Проверьте сценарий и настройки раундов.');
     }
+    if ((choice.testMode !== undefined && typeof choice.testMode !== 'boolean') ||
+        (choice.startFinal !== undefined && typeof choice.startFinal !== 'boolean') ||
+        (choice.startFinal && !choice.testMode)) throw new Error('Invalid test mode options');
     launchSetup = legacy
       ? { setId: choice.setId, count: choice.count, background: choice.background, prefer: choice.prefer }
       : { setId: selected.id };
+    if (choice.testMode) launchSetup = { ...launchSetup, testMode: true, startFinal: choice.startFinal === true };
   }
   server.listen(port, '0.0.0.0', announce);
 }

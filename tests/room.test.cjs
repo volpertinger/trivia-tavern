@@ -972,3 +972,36 @@ test('new launcher sends only a named set; no round count or random preference i
   const { snapshot } = await launch(t, 'polnoch', undefined, root, setup);
   assert.deepEqual((await snapshot()).launchSetup, setup);
 });
+
+test('test launch allows an empty room while normal launch keeps the minimum', async t => {
+  const normal = await launch(t);
+  await normal.post('host', { action: 'start' }, 409);
+  const sandbox = await launch(t, undefined, undefined, root, {
+    setId: 'polnoch-complete', testMode: true, startFinal: true
+  });
+  assert.equal((await sandbox.snapshot()).launchSetup.startFinal, true);
+  await sandbox.post('host', { action: 'start' });
+  assert.equal((await sandbox.snapshot()).started, true);
+});
+
+test('empty test room previews questions and starts directly at the final in a real browser', browserRequired, async t => {
+  const newPage = await openTestBrowser(t);
+  for (const startFinal of [false, true]) {
+    const room = await launch(t, undefined, undefined, root, { setId: 'polnoch-complete', testMode: true, startFinal });
+    const host = await newPage(room.host);
+    await host.click('#start-game');
+    if (!startFinal) {
+      await host.click('[data-card="0"]');
+      await host.click('#reveal');
+      assert.equal(await host.evaluate('document.querySelector("#test-answer").hidden'), false);
+      await host.click('#commit');
+      await host.click('#final');
+    }
+    await host.wait('Boolean(document.querySelector("#test-answer"))', 'final preview');
+    assert.deepEqual(await scores(host), []);
+    await host.click('#reveal');
+    assert.equal(await host.evaluate('document.querySelector("#test-answer").hidden'), false);
+    await host.click('#commit');
+    assert.equal((await room.snapshot()).question, null);
+  }
+});
