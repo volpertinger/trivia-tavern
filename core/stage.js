@@ -48,6 +48,7 @@ window.quizStage = (() => {
   let latest;
   let muted = false;
   let activeRound;
+  let phase;
   const music = window.quizMusic;
   const sound = el('sound');
   const nextTrack = el('next-track');
@@ -63,7 +64,7 @@ window.quizStage = (() => {
     if (Number.isInteger(saved) && saved >= 0 && saved <= 100) volume = saved;
   } catch {}
   let answering = false;
-  const applyMusicVolume = () => music?.setVolume(volume / 100 * (answering ? .35 : 1));
+  const applyMusicVolume = () => { music?.setVolume(volume / 100 * (music?.setAnswering ? 1 : answering ? .35 : 1)); music?.setAnswering?.(answering); };
   function setAnswering(value) {
     if (value === answering) return;
     answering = value;
@@ -72,16 +73,16 @@ window.quizStage = (() => {
   applyMusicVolume();
 
   const catalog = music?.catalog ?? [];
-  let enabledTracks = catalog.map(track => track.id);
+  let preferences = { version: 2, enabled: catalog.map(track => track.id), muted: false };
   try {
-    const savedTracks = JSON.parse(localStorage.getItem(musicKey));
-    if (Array.isArray(savedTracks)) {
-      const eventCues = ['opening', 'topics', 'round-transition'];
-      const hasCueSettings = savedTracks.some(id => eventCues.includes(id));
-      enabledTracks = catalog.filter(track => savedTracks.includes(track.id) ||
-        (!hasCueSettings && eventCues.includes(track.id))).map(track => track.id);
-    }
+    const saved = JSON.parse(localStorage.getItem(musicKey));
+    if (window.TriviaMusicEvents) preferences = window.TriviaMusicEvents.preferences(saved,catalog);
+    else if (Array.isArray(saved)) preferences.enabled = catalog.filter(t => saved.includes(t.id)).map(t => t.id);
   } catch {}
+  let enabledTracks = preferences.enabled;
+  muted = preferences.muted;
+  const saveMusic = () => { try { localStorage.setItem(musicKey, JSON.stringify({version:2,enabled:enabledTracks,muted})); } catch {} };
+  saveMusic();
   music?.setPlaylist(enabledTracks);
   let appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
   let explicitBackground = false;
@@ -109,7 +110,8 @@ window.quizStage = (() => {
   }
 
   function play(round) {
-    if (!['intro', 'round-transition'].includes(round)) activeRound = round;
+    phase = round;
+    if (!['intro', 'opening', 'topics', 'round-transition', 'game-end'].includes(round)) activeRound = round;
     if (muted || !music) return;
     music.play(round === 'intro' ? 'opening' : round);
   }
@@ -132,7 +134,7 @@ window.quizStage = (() => {
         '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации раскрытых ответов</label>' +
         (catalog.length ? '<fieldset class="appearance-music"><legend>Музыка в игре</legend>' +
           '<label>Громкость <output for="music-volume"></output><input id="music-volume" name="musicVolume" type="range" min="0" max="100"></label><p>Включённые композиции будут звучать по очереди.</p><div class="music-track-list">' +
-          catalog.map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') +
+          ['background','cue'].map(kind => '<fieldset><legend>' + (kind === 'background' ? 'Фоновые композиции' : 'Служебные звуки') + '</legend>' + catalog.filter(track => (track.kind || 'background') === kind).map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') + '</fieldset>').join('') +
           '</div></fieldset>' : '') +
         '<div class="row"><button type="button" data-reset>Сбросить</button><button class="primary">Готово</button></div></form>';
       document.body.append(panel);
@@ -172,7 +174,7 @@ window.quizStage = (() => {
         updatePreview();
         try {
           localStorage.setItem(appearanceKey, JSON.stringify({ ...appearance, _explicitBackground: explicitBackground }));
-          localStorage.setItem(musicKey, JSON.stringify(enabledTracks));
+          saveMusic();
         } catch {}
         music?.setPlaylist(enabledTracks);
         if (activeRound && !muted && !music?.playing && enabledTracks.length) play(activeRound);
@@ -196,6 +198,7 @@ window.quizStage = (() => {
         appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
         explicitBackground = false;
         enabledTracks = catalog.map(track => track.id);
+        muted = false;
         volume = 100;
         fill();
         updateVolume();
@@ -209,8 +212,8 @@ window.quizStage = (() => {
       music.onChange = title => {
         currentMusicTitle = title || '';
         if (latest) publish(latest);
-        sound.textContent = title ? 'Музыка: вкл.' : 'Музыка: выкл.';
-        sound.setAttribute('aria-pressed', Boolean(title));
+        sound.textContent = title || music.enabled ? 'Музыка: вкл.' : 'Музыка: выкл.';
+        sound.setAttribute('aria-pressed', Boolean(title || music.enabled));
         if (nextTrack) nextTrack.disabled = !title;
         if (trackName) {
           trackName.textContent = title;
@@ -218,13 +221,17 @@ window.quizStage = (() => {
         }
       };
       sound.onclick = () => {
-        muted = music.playing;
+        muted = music.playing || music.enabled === true;
+        saveMusic();
         if (muted) music.stop();
-        else play(activeRound || 'quiz');
+        else play(phase || activeRound || 'quiz');
       };
       if (nextTrack) nextTrack.onclick = () => { if (!nextTrack.disabled) music.skip(); };
     }
   }
 
-  return { connect, play, publish, renderIntro, setAnswering, get showAnswerImages() { return appearance.showAnswerImages; } };
+  function cue(id,key) { if (!muted) music?.cue?.(id,key); }
+  function cancelEvents() { music?.cancelEvents?.(); }
+  function newGame() { music?.newGame?.(); activeRound = undefined; phase = undefined; }
+  return { connect, play, cue, cancelEvents, newGame, publish, renderIntro, setAnswering, get showAnswerImages() { return appearance.showAnswerImages; } };
 })();

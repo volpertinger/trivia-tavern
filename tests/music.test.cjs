@@ -1,234 +1,32 @@
 'use strict';
-
-const { readFileSync } = require('node:fs');
-const path = require('node:path');
-const { runInNewContext } = require('node:vm');
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-
-const filename = path.join(__dirname, '../core/music.js');
-const source = readFileSync(filename, 'utf8');
-const appSource = readFileSync(path.join(__dirname, '../core/app.js'), 'utf8');
-
-function player({ resume = async () => {}, locationProtocol = 'http:' } = {}) {
-  const timers = new Set();
-  const notes = [];
-  const media = [];
-  const buses = [];
-  let audio;
-  class AudioContext {
-    constructor() {
-      audio = this;
-      this.currentTime = 0;
-      this.state = 'suspended';
-      this.destination = {};
-    }
-    async resume() {
-      await resume();
-      this.state = 'running';
-    }
-    createGain() {
-      return {
-        gain: { setTargetAtTime() {}, setValueAtTime() {}, exponentialRampToValueAtTime() {} },
-        connect(target) {
-          if (target === audio.destination) buses.push(this);
-          return target;
-        },
-        disconnect() {}
-      };
-    }
-    createOscillator() {
-      return {
-        frequency: {},
-        connect(target) { return target; },
-        start(time) { notes.push(time); },
-        stop() {}
-      };
-    }
-  }
-  class MediaAudio {
-    constructor(src) { this.src = src; this.volume = 1; this.currentTime = 0; media.push(this); }
-    play() { return Promise.resolve(); }
-    pause() { this.paused = true; }
-  }
-  const window = { AudioContext, Audio: MediaAudio };
-  runInNewContext(source, {
-    window,
-    location: { protocol: locationProtocol },
-    setInterval(callback) {
-      timers.add(callback);
-      return callback;
-    },
-    clearInterval(callback) { timers.delete(callback); },
-    setTimeout(callback) { callback(); }
-  }, { filename });
-  const music = window.quizMusic;
-  const titles = [];
-  music.onChange = title => titles.push(title);
-  function advance(seconds) {
-    const until = audio.currentTime + seconds;
-    while (audio.currentTime < until) {
-      audio.currentTime += 0.1;
-      for (const tick of timers) tick();
-    }
-  }
-  return { music, titles, notes, media, buses, timers, advance };
+const fs=require('node:fs'),path=require('node:path'),{runInNewContext}=require('node:vm'),{test}=require('node:test'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+function player(options={}){
+ const media=[],timers=new Set();class Audio{constructor(src){this.src=src;this.currentTime=0;this.volume=1;media.push(this);}play(){this.paused=false;return options.play?.(this)||Promise.resolve();}pause(){this.paused=true;}}
+ const window={Audio};const context={window,location:{protocol:options.protocol||'http:'},setInterval:f=>(timers.add(f),f),clearInterval:f=>timers.delete(f),setTimeout:f=>{f();}};
+ for(const p of ['core/music-catalog.js','core/music-events.js','core/music.js'])runInNewContext(fs.readFileSync(path.join(root,p),'utf8'),context,{filename:p});
+ const titles=[];window.quizMusic.onChange=t=>titles.push(t);return {music:window.quizMusic,events:window.TriviaMusicEvents,media,titles,window};
 }
-
-test('offers the ten game scores and three licensed event cues', () => {
-  const { music } = player();
-  assert.equal(music.catalog.length, 13);
-  assert.equal(new Set(music.catalog.map(track => track.id)).size, 13);
-  assert.ok(music.catalog.some(track => track.id === 'topics' && track.title === 'Quiz Master'));
-});
-
-test('the opening bumper continues into the topic presentation track', async () => {
-  const { music, titles, media } = player();
-  music.setPlaylist(['opening', 'topics']);
-  assert.equal(await music.play('opening'), true);
-  assert.equal(media[0].src, '/core/assets/music/funky-intro.mp3');
-  media[0].onended();
-  await Promise.resolve();
-  assert.equal(media[1].src, '/core/assets/music/quiz-master.mp3');
-  assert.deepEqual(titles.slice(-2), ['Фанковое вступление', 'Quiz Master']);
-});
-
-
-test('topic presentation uses only the transition cue and returns to the base playlist', () => {
-  assert.match(appSource, /function showIntro\(roundIndex, music = 'round-transition'\)[\s\S]*?stage\.play\(music\)/);
-  assert.match(appSource, /function finishIntro\(\)\s*\{\s*intro = undefined;\s*stage\.play\('quiz'\);\s*\}/);
-  assert.match(appSource, /await showIntro\(roundIndex, music\);/);
-  assert.match(appSource, /showRoundIntro\('round-transition'\)/);
-});
-
-test('event cues use local relative paths when the game is opened from disk', async () => {
-  const { music, media } = player({ locationProtocol: 'file:' });
-  assert.equal(await music.play('opening'), true);
-  assert.equal(media[0].src, '../../core/assets/music/funky-intro.mp3');
-});
-
-test('round transition cue resumes the active round score after playback', async () => {
-  const { music, titles, media } = player();
-  music.setPlaylist(['quiz', 'list', 'round-transition']);
-  await music.play('quiz');
-  music.skip();
-  assert.equal(titles.at(-1), 'Танец у очага');
-  assert.equal(await music.play('round-transition'), true);
-  assert.equal(media[0].src, '/core/assets/music/gameshow-brazz.mp3');
-  media[0].onended();
-  await Promise.resolve();
-  assert.equal(titles.at(-1), 'Танец у очага');
-});
-
-test('skipping an event cue cancels it and returns to the round score', async () => {
-  const { music, titles, media } = player();
-  music.setPlaylist(['list', 'round-transition']);
-  await music.play('list');
-  await music.play('round-transition');
-  music.skip();
-  assert.equal(media[0].paused, true);
-  assert.equal(titles.at(-1), 'Танец у очага');
-});
-
-test('only enabled tracks play in sequence and wrap in the enabled list', async () => {
-  const { music, titles, notes, advance } = player();
-  music.setPlaylist(['travelers', 'quiz']);
-  assert.equal(await music.play('quiz'), true);
-  const boundary = 0.05 + 16 * 4 * 60 / 112;
-  advance(boundary + 1);
-  assert.deepEqual(titles.slice(0, 2), ['Огонь в камине', 'Вечер путников']);
-  assert.ok(notes.some(time => Math.abs(time - boundary) < 0.001));
-  advance(110);
-  assert.deepEqual(titles.slice(0, 3), ['Огонь в камине', 'Вечер путников', 'Огонь в камине']);
-  assert.ok(!titles.includes('Снег за окном'));
-});
-
-test('changing game modes keeps the current composition and playlist position', async () => {
-  const { music, titles, notes } = player();
-  music.setPlaylist(['quiz', 'travelers']);
-  await music.play('quiz');
-  const title = titles.at(-1);
-  const scheduled = notes.length;
-  assert.equal(await music.play('final'), true);
-  assert.equal(notes.length, scheduled);
-  assert.equal(titles.at(-1), title);
-});
-
-test('skipping and removing a playing track respect the enabled list', async () => {
-  const { music, titles } = player();
-  music.setPlaylist(['quiz', 'candles']);
-  await music.play('quiz');
-  music.skip();
-  assert.equal(titles.at(-1), 'Последняя свеча');
-  music.setPlaylist(['quiz']);
-  assert.equal(titles.at(-1), 'Огонь в камине');
-});
-
-test('an empty playlist stops playback and blocks future starts', async () => {
-  const { music, titles, notes, timers } = player();
-  await music.play('quiz');
-  music.setPlaylist([]);
-  assert.equal(music.playing, false);
-  assert.equal(titles.at(-1), '');
-  const scheduled = notes.length;
-  assert.equal(await music.play('quiz'), false);
-  assert.equal(notes.length, scheduled);
-  assert.equal(timers.size, 0);
-});
-
-test('stopping cancels the queue and a pending start', async () => {
-  let resume;
-  const { music, titles, notes, timers, advance } = player({
-    resume: () => new Promise(resolve => { resume = resolve; })
-  });
-  const pending = music.play('list');
-  music.stop();
-  resume();
-  assert.equal(await pending, false);
-  assert.equal(music.playing, false);
-  assert.equal(notes.length, 0);
-
-  await music.play('list');
-  music.stop();
-  const scheduled = notes.length;
-  advance(60);
-  assert.equal(notes.length, scheduled);
-  assert.deepEqual(titles, ['Праздник начинается', '']);
-  assert.equal(timers.size, 0);
-});
-
-
-test('volume applies to current and future synthesized tracks and MP3 cues', async () => {
-  const { music, buses, media } = player();
-  music.setVolume(0.5);
-  await music.play('quiz');
-  assert.equal(buses.at(-1).gain.value, 0.135);
-  music.setVolume(0);
-  assert.equal(buses.at(-1).gain.value, 0);
-  assert.equal(music.playing, true);
-
-  await music.play('opening');
-  assert.equal(media[0].volume, 0);
-  music.setVolume(0.25);
-  assert.equal(media[0].volume, 0.12);
-  media[0].onended();
-  assert.equal(media[1].volume, 0.12);
-  music.setVolume(5);
-  assert.equal(media[1].volume, 0.48);
-  music.setVolume(NaN);
-  assert.equal(media[1].volume, 0.48);
-});
-
-test('current track is shown in the top-right music label on the shared desktop screen', () => {
-  const hostPages = ['games/demo/index.html', 'games/polnoch/index.html'];
-  for (const page of hostPages) {
-    const html = readFileSync(path.join(__dirname, '..', page), 'utf8');
-    assert.match(html, /id="track-name" class="music-now-playing"/);
-    assert.equal([...html.matchAll(/id="track-name"/g)].length, 1);
-    assert.ok(html.indexOf('id="track-name"') < html.indexOf('id="sound"'));
-  }
-  const stage = readFileSync(path.join(__dirname, '../core/stage.js'), 'utf8');
-  assert.match(stage, /musicTitle: currentMusicTitle/);
-  assert.match(stage, /if \(latest\) publish\(latest\)/);
-  assert.match(readFileSync(path.join(__dirname, '../core/styles.css'), 'utf8'), /\.music-now-playing\s*\{[^}]*position: fixed;[^}]*top:[^}]*right:/s);
-});
+const flush=async()=>{for(let i=0;i<6;i++)await Promise.resolve();};
+test('canonical catalog has ten backgrounds, six cues and real local files',()=>{const {music}=player();assert.equal(music.catalog.length,16);assert.equal(new Set(music.catalog.map(t=>t.id)).size,16);assert.equal(music.catalog.filter(t=>t.kind==='background').length,10);for(const t of music.catalog)assert.ok(fs.existsSync(path.join(root,'core/assets/music',t.file)));});
+test('opening and round cues flow into looping topics until scene exit',async()=>{const {music,media}=player();await music.play('opening');assert.match(media[0].src,/cues\/opening.mp3$/);media[0].onended();await flush();assert.match(media[1].src,/cues\/topics.mp3$/);assert.equal(media[1].loop,true);await music.play('quiz');assert.equal(media[1].paused,true);assert.match(media.at(-1).src,/background\/intro.mp3$/);});
+test('file protocol uses relative URLs and never requires fetch',async()=>{const {music,media}=player({protocol:'file:'});await music.play('opening');assert.equal(media[0].src,'../../core/assets/music/cues/opening.mp3');});
+test('enabled backgrounds follow stable catalog order and wrap on ended',async()=>{const {music,media}=player();music.setPlaylist(['travelers','quiz']);await music.play('quiz');assert.match(media[0].src,/quiz.mp3$/);media[0].onended();await flush();assert.match(media[1].src,/travelers.mp3$/);media[1].onended();await flush();assert.match(media[2].src,/quiz.mp3$/);});
+test('mode change and event interruption preserve background position',async()=>{const {music,media}=player();music.setPlaylist(['quiz','round-transition','topics']);await music.play('quiz');const bg=media[0];bg.currentTime=47;await music.play('final');assert.equal(media.length,1);await music.play('round-transition');assert.equal(bg.paused,true);await music.play('quiz');assert.equal(media[0],bg);assert.equal(bg.currentTime,47);assert.equal(bg.paused,false);});
+test('skipping cues cancels them, skipping backgrounds respects selected playlist',async()=>{const {music,media}=player();music.setPlaylist(['quiz','candles','round-transition','topics']);await music.play('quiz');music.skip();await flush();assert.match(media.at(-1).src,/candles.mp3$/);await music.play('round-transition');const old=media.at(-1);music.skip();await flush();assert.equal(old.paused,true);assert.match(media.at(-1).src,/topics.mp3$/);music.skip();await flush();assert.equal(media[1].paused,false);});
+test('empty list and stop prevent pending play or stale ended callbacks from restarting',async()=>{let resolve;const {music,media}=player({play:()=>new Promise(r=>{resolve=r;})});const pending=music.play('quiz');const stale=media[0].onended;music.stop();resolve();assert.equal(await pending,false);stale();assert.equal(music.playing,false);music.setPlaylist([]);assert.equal(await music.play('quiz'),false);assert.equal(await music.play('opening'),false);});
+test('volume, answering ducking and timeout ducking are restored without changing position',async()=>{const {music,media}=player();music.setPlaylist(['quiz','answer-timeout']);music.setVolume(.6);await music.play('quiz');const bg=media[0];bg.currentTime=20;music.setAnswering(true);assert.equal(bg.volume,.6*.35);await music.cue('answer-timeout','a');assert.equal(bg.volume,.6*.35);assert.equal(media[1].volume,.6);media[1].onended();await flush();assert.equal(bg.volume,.6*.35);music.setAnswering(false);assert.equal(bg.volume,.6);assert.equal(bg.currentTime,20);music.setVolume(0);assert.equal(bg.volume,0);});
+test('game-end preempts everything and never resumes until a new game',async()=>{const {music,media}=player();await music.play('quiz');await music.cue('answer-timeout','a');const stale=media[1].onended;await music.cue('game-end','result');assert.equal(media[0].paused,true);stale();media.at(-1).onended();await flush();assert.equal(music.playing,false);assert.equal(await music.play('quiz'),false);assert.equal(await music.cue('game-end','again'),false);music.newGame();assert.equal(await music.play('quiz'),true);});
+test('cue deduplication, priority and stop suppress stale completion',async()=>{const {music,media}=player();await music.play('opening');assert.equal(await music.cue('question-timeout','a'),false);await music.play('quiz');await music.cue('answer-timeout','turn');assert.equal(await music.cue('answer-timeout','turn'),false);const stale=media.at(-1).onended;music.stop();stale();await flush();assert.equal(music.playing,false);assert.equal(media.at(-1).paused,true);});
+test('autoplay rejection is handled without retry storms; media failures are bounded',async()=>{const denied=player({play:()=>Promise.reject(Object.assign(Error('blocked'),{name:'NotAllowedError'}))});assert.equal(await denied.music.play('quiz'),false);assert.equal(denied.media.length,1);assert.equal(denied.music.playing,false);const broken=player({play:()=>Promise.reject(Error('decode'))});broken.music.setPlaylist(['quiz','list']);await broken.music.play('quiz');await flush();assert.equal(broken.media.length,2);assert.equal(broken.music.playing,false);});
+test('disabling current tracks/cues respects choices and cue-only configuration',async()=>{const {music,media}=player();music.setPlaylist(['quiz','candles','opening']);await music.play('quiz');music.setPlaylist(['candles','opening']);await flush();assert.match(media.at(-1).src,/candles.mp3$/);music.setPlaylist(['opening']);assert.equal(music.playing,false);assert.equal(await music.play('opening'),true);media.at(-1).onended();await flush();assert.equal(music.playing,false);});
+test('migration preserves empty lists and disabled old cues and enables new MVP cues',()=>{const {music,events}=player();const c=music.catalog;assert.deepEqual(Array.from(events.preferences([],c).enabled),[]);const legacy=events.preferences(['quiz','opening'],c);assert.ok(!legacy.enabled.includes('topics'));assert.ok(legacy.enabled.includes('question-timeout'));assert.ok(events.preferences(['quiz'],c).enabled.includes('topics'));assert.equal(events.preferences({version:2,enabled:[],muted:true},c).muted,true);assert.equal(events.preferences({version:2,enabled:[],muted:true},c).enabled.length,0);});
+test('watcher emits only observed positive-to-zero transitions, once per timer identity',()=>{const {events}=player(),calls=[],w=events.watcher((...args)=>calls.push(args));w.observe('question-timeout','expired',0);w.observe('question-timeout','q',2);w.observe('question-timeout','q',0);w.observe('question-timeout','q',0);w.observe('answer-timeout','turn1',2);w.observe('answer-timeout','turn2',0);w.observe('answer-timeout','turn1',0);assert.deepEqual(calls,[['question-timeout','q'],['answer-timeout','turn1']]);});
+test('catalog is loaded once on shared host pages and never on phone pages',()=>{for(const pack of ['demo','polnoch']){const page=fs.readFileSync(path.join(root,'games',pack,'index.html'),'utf8');assert.ok(page.indexOf('music-catalog.js')<page.indexOf('music.js'));assert.equal(page.split('music.js').length-1,1);assert.ok(!fs.readFileSync(path.join(root,'games',pack,'player.html'),'utf8').includes('music.js'));}});
+test('cancelled transition callbacks cannot replace a new scene or restart after stop',async()=>{const {music,media}=player();await music.play('opening');const ended=media[0].onended;await music.play('quiz');const length=media.length;ended();await flush();assert.equal(media.length,length);assert.match(media.at(-1).src,/background\/intro.mp3$/);music.stop();ended();await flush();assert.equal(music.playing,false);});
+test('muted gain remains zero through cue completion and media errors do not revive stop',async()=>{const {music,media}=player();music.setVolume(0);await music.play('quiz');await music.cue('answer-timeout','a');const error=media[1].onerror;music.stop();error();await flush();assert.equal(music.playing,false);assert.ok(media.every(a=>a.volume===0));});
+test('missing browser audio support fails safely without a playing state',async()=>{const {music,window}=player();delete window.Audio;assert.equal(await music.play('quiz'),false);assert.equal(music.playing,false);assert.equal(await music.play('opening'),false);assert.equal(music.playing,false);});
+test('configured volume clamps and invalid values retain the last valid setting',async()=>{const {music,media}=player();await music.play('quiz');music.setVolume(5);assert.equal(media[0].volume,1);music.setVolume(NaN);assert.equal(media[0].volume,1);music.setVolume(-5);assert.equal(media[0].volume,0);});
+test('cue-only sessions keep timer sounds enabled while explicit stop suppresses them',async()=>{const {music,media}=player();music.setPlaylist(['answer-timeout']);assert.equal(await music.play('quiz'),false);assert.equal(music.enabled,true);assert.equal(await music.cue('answer-timeout','one'),true);media[0].onended();await flush();assert.equal(music.playing,false);assert.equal(await music.cue('answer-timeout','two'),true);music.stop();assert.equal(music.enabled,false);assert.equal(await music.cue('answer-timeout','three'),false);});
+test('a stale pending background play cannot stop or fail a resumed background after transitions',async()=>{for(const rejects of [false,true]){let resolve,reject,count=0;const {music,media}=player({play:()=>++count===1?new Promise((ok,no)=>{resolve=ok;reject=no;}):Promise.resolve()});const old=music.play('quiz');const bg=media[0];await music.play('opening');await music.play('quiz');assert.equal(bg.paused,false);if(rejects)reject(Object.assign(Error('interrupted'),{name:'AbortError'}));else resolve();assert.equal(await old,false);await flush();assert.equal(bg.paused,false);assert.equal(music.playing,true);assert.equal(media.length,2);}});
+test('paused shared countdown cannot replay an unobserved old timeout after a turn',()=>{const {events}=player(),calls=[],w=events.watcher((...a)=>calls.push(a));w.observe('question-timeout','q',1);w.prime('question-timeout','q',0);w.observe('question-timeout','q',0);assert.equal(calls.length,0);w.observe('question-timeout','new',2);w.prime('question-timeout','new',2);w.observe('question-timeout','new',0);assert.deepEqual(calls,[['question-timeout','new']]);});
