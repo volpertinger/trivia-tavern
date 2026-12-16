@@ -55,7 +55,7 @@ window.quizMusic = (() => {
       if (error?.name === 'NotAllowedError') { active = false; session = false; dispose(item); background = undefined; report(''); return false; }
       item.audio.onerror?.(); return false;
     }
-    if (request !== generation || item !== background || !active || endedGame || transitioning) { item.audio.pause(); return false; }
+    if (request !== generation || item !== background || !active || endedGame || transitioning) { if (item !== background || !active || endedGame || transitioning) item.audio.pause(); return false; }
     item.started = true;
     if (!cue) report(byId.get(item.id).title);
     return true;
@@ -74,7 +74,7 @@ window.quizMusic = (() => {
     if (cue?.id === id && isTransition) return true;
     if (isEnd) { endedGame = true; active = false; session = false; generation++; dispose(background); background = undefined; }
     cancelCue(); transitioning = isTransition;
-    if (isTransition) { active = true; background?.audio.pause(); }
+    if (isTransition) { active = true; generation++; background?.audio.pause(); }
     if (!enabled.has(id)) {
       if (isTransition && id !== 'topics') return playCue('topics');
       transitioning = false; if (isEnd) { report(''); return false; } return resumeBackground();
