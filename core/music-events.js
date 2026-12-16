@@ -14,6 +14,6 @@ window.TriviaMusicEvents = {
       if(!Number.isFinite(remaining)) return;
       const token=kind+':'+key, previous=observed.get(token); observed.set(token,remaining);
       if (remaining<=0 && previous>0 && !fired.has(token)) { fired.add(token); emit(kind,key); }
-    },clear(){observed.clear();fired.clear();}};
+    },prime(kind,key,remaining){if(Number.isFinite(remaining))observed.set(kind+':'+key,remaining);},clear(){observed.clear();fired.clear();}};
   }
 };

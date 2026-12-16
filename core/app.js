@@ -795,6 +795,7 @@
       const now = Date.now() + offset;
       const takingTurn = shared.active !== null;
       const left = Math.max(0, Math.ceil((takingTurn ? shared.remaining : shared.deadline - now) / 1000));
+      if (!shared.closed && takingTurn) timeouts?.prime('question-timeout',questionId,left);
       if (!shared.closed && !takingTurn) timeouts?.observe('question-timeout',questionId,left);
       if (!takingTurn) paint(left, settings.questionSeconds);
       mainExpired = !shared.closed && !left;
