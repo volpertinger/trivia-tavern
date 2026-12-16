@@ -388,6 +388,7 @@
   });
 
   function open(content) {
+    stage?.cancelEvents?.();
     stopTimer();
     stage?.setAnswering?.(false);
     hostAnswer = null;
@@ -403,10 +404,12 @@
   }
 
   function close() {
+    stage?.cancelEvents?.();
     clearAnsweringScores();
     stage?.setAnswering?.(false);
     clearRoomQuestion();
     stopTimer();
+    intro = undefined;
     scene = undefined;
     hostAnswer = null;
     dialog.close();
@@ -414,6 +417,7 @@
   }
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
+    stage?.cancelEvents?.();
     clearAnsweringScores();
     stage?.setAnswering?.(false);
     clearRoomQuestion();
@@ -438,21 +442,27 @@
     countdown = undefined;
   }
 
-  function startTimer(seconds, onExpire = () => {}) {
+  function startTimer(seconds, onExpire = () => {}, cue = 'question-timeout') {
     const clock = el('clock');
     let remaining = seconds * 1000;
     let deadline = Date.now() + remaining;
     let previous;
+    let expired = false;
+    let allowCue = true;
+    const eventId = 'local:' + Date.now() + ':' + Math.random();
     const left = () => Math.max(0, deadline === null ? remaining : deadline - Date.now());
     function tick() {
+      if (countdown !== controller) return;
       const value = Math.ceil(left() / 1000);
       if (value === previous) return;
       previous = value;
       clock.textContent = clockText(value);
       clock.classList.toggle('expired', value === 0);
       clock.style.setProperty('--time-left', value / seconds);
-      if (!value) {
+      if (!value && !expired) {
+        expired = true;
         clearInterval(timerId);
+        if (allowCue) stage?.cue?.(cue, eventId);
         onExpire();
       }
       if (scene) {
@@ -461,10 +471,11 @@
         publish();
       }
     }
-    countdown = {
+    const controller = {
       left,
       pause() {
         remaining = left();
+        if (!remaining) allowCue = false;
         deadline = null;
         clearInterval(timerId);
       },
@@ -475,6 +486,7 @@
         tick();
       }
     };
+    countdown = controller;
     timerId = setInterval(tick, 100);
     tick();
   }
@@ -634,6 +646,7 @@
     function finish() {
       if (done) return;
       done = true;
+      stage?.cancelEvents?.();
       stage?.setAnswering?.(false);
       if (Number.isInteger(winner)) scene.award = { player: winner, points: deltas[winner] };
       revealAnswer(card.answer);
@@ -670,7 +683,7 @@
           questionCountdown?.pause();
           if (questionCountdown && !questionCountdown.left()) mainExpired = true;
         }
-        startTimer(settings.answerSeconds, () => status('Время ответа вышло. Оцените ответ игрока ' + name(index)));
+        startTimer(settings.answerSeconds, () => status('Время ответа вышло. Оцените ответ игрока ' + name(index)), 'answer-timeout');
       }
       status('Отвечает ' + name(selected));
       refresh();
@@ -767,6 +780,7 @@
 
     el('responders').hidden = true;
     let shared;
+    const timeouts = window.TriviaMusicEvents?.watcher((kind,key) => stage?.cue?.(kind,key));
     let offset = 0;
     let lastProcessedMiss;
     const clock = el('clock');
@@ -780,6 +794,7 @@
       const now = Date.now() + offset;
       const takingTurn = shared.active !== null;
       const left = Math.max(0, Math.ceil((takingTurn ? shared.remaining : shared.deadline - now) / 1000));
+      if (!shared.closed && !takingTurn) timeouts?.observe('question-timeout',questionId,left);
       if (!takingTurn) paint(left, settings.questionSeconds);
       mainExpired = !shared.closed && !left;
       noAnswer.hidden = !mainExpired || takingTurn || attempted.size > 0;
@@ -787,6 +802,7 @@
       if (!takingTurn && mainExpired && el('who-answers').textContent !== expiredNotice) status(expiredNotice);
       if (takingTurn) {
         const answerLeft = Math.max(0, Math.ceil((shared.answerDeadline - now) / 1000));
+        if (!shared.closed) timeouts?.observe('answer-timeout',questionId + ':' + shared.active + ':' + shared.answerDeadline,answerLeft);
         paint(answerLeft, settings.answerSeconds);
         const message = 'Время ответа вышло. Оцените ответ игрока ' + name(shared.active);
         if (!answerLeft && el('who-answers').textContent !== message) status(message);
@@ -965,15 +981,19 @@
     const readiness = el('final-readiness');
     let pending = false;
     let revealed = false;
+    const timeouts = window.TriviaMusicEvents?.watcher((kind,key) => stage?.cue?.(kind,key));
     let offset = 0;
+    let clockReady = false;
     const paintTimer = () => {
       const seconds = Math.max(0, Math.ceil((deadline - Date.now() - offset) / 1000));
+      if (clockReady && !revealed && scene === finalScene) timeouts?.observe('question-timeout',id,seconds);
       el('clock').textContent = clockText(seconds);
     };
     const timer = setInterval(paintTimer, 200);
     const unsubscribe = room.subscribe(view => {
       if (scene !== finalScene || view.question?.id !== id) return;
       offset = view.now - Date.now();
+      clockReady = true;
       paintTimer();
       const { submitted } = view.question.final;
       const count = submitted.filter(Boolean).length;
@@ -1074,6 +1094,7 @@
           avatarMarkup(profiles[index]) + '<span>' + player(index) + '</span></span><strong>' + scores[index] + '</strong></li>';
       }).join('') + '</ol></section><button id="close">Закрыть</button>');
     present('Итоги', resultText(scores));
+    stage?.cue?.('game-end', 'results');
     el('close').onclick = close;
   }
 
@@ -1089,18 +1110,20 @@
     if (!topics.length) return;
 
     intro = { startedAt: Date.now(), slideMs, topics };
-    stage.play(music);
     publish();
     open(heading('Темы викторины') + '<div id="intro-preview"></div>');
+    stage.play(music);
+    const ownIntro = intro;
     dialog.oncancel = event => event.preventDefault();
     const preview = el('intro-preview');
-    const showSlide = () => stage.renderIntro(preview, intro);
+    const showSlide = () => { if (intro === ownIntro) stage.renderIntro(preview, ownIntro); };
     showSlide();
 
     return new Promise(resolve => {
       const slides = setInterval(showSlide, 150);
       setTimeout(() => {
         clearInterval(slides);
+        if (intro !== ownIntro) { resolve(); return; }
         dialog.oncancel = null;
         dialog.close();
         resolve();
@@ -1112,7 +1135,10 @@
     if (!stage) return;
     const quiz = state.games.quiz;
     const roundIndex = quiz.roundIndex || 0;
-    await showIntro(roundIndex, music);
+    const pending = showIntro(roundIndex, music);
+    const ownIntro = intro;
+    await pending;
+    if (intro !== ownIntro) return;
     quiz.introShownRound = roundIndex;
     save();
     finishIntro();
@@ -1140,6 +1166,7 @@
   el('reset').onclick = async () => {
     if (!confirm('Сбросить счёт и задания выбранной игры?')) return;
     latestDeltas = [];
+    stage?.newGame?.();
     state.games.quiz = fresh(state.names.length);
     save();
     await showRoundIntro();
@@ -1193,8 +1220,9 @@
     };
     start.onclick = async () => {
       starting = true;
+      stage?.newGame?.();
       start.disabled = true;
-      if (stage && !connectionView?.launchSetup?.startFinal) await showIntro(0);
+      if (stage && !connectionView?.launchSetup?.startFinal) await showIntro(0, 'opening');
       if (loaded) return;
       if (await room.command('start')) return;
       starting = false;

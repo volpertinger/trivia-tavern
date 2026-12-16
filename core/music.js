@@ -1,302 +1,132 @@
 'use strict';
-
 window.quizMusic = (() => {
-  const tracks = {
-    intro: ['Праздник начинается', 148, 'triangle', [0, 0.75, 1.5, 2.75], [48, 53, 55, 48],
-      [[72, 76, 79, 84], [81, 77, 72, 77], [74, 79, 83, 86], [84, 79, 76, 72]]],
-    quiz: ['Огонь в камине', 112, 'sine', [0, 1.5, 2, 3], [48, 45, 41, 43],
-      [[76, 72, 67, 72], [76, 74, 72, null], [77, 76, 72, 69], [74, 71, 67, null]]],
-    estimate: ['Песочные часы', 92, 'triangle', [0.5, 1.5, 2.5, 3.5], [45, 45, 41, 40],
-      [[69, null, 72, 76], [null, 71, 69, null], [72, 69, null, 65], [68, null, 71, 76]]],
-    list: ['Танец у очага', 126, 'triangle', [0, 0.75, 2, 2.75], [50, 47, 43, 45],
-      [[74, 78, 81, 78], [71, 74, 78, 74], [67, 71, 74, 79], [76, 73, 69, null]]],
-    final: ['До полуночи', 76, 'sine', [0, 1, 2, 3], [45, 41, 36, 40],
-      [[69, null, 76, 72], [77, null, 76, 72], [67, 72, 76, null], [80, 76, 71, null]]],
-    snowfall: ['Снег за окном', 84, 'sine', [0, 1, 2.5, 3], [48, 43, 45, 41, 50, 43, 41, 48],
-      [[72, 76, 79, null], [74, null, 71, 67], [72, 76, 81, 79], [77, null, 72, 69],
-       [74, 77, 81, null], [79, 74, 71, null], [72, 69, 65, 69], [67, 72, null, null]]],
-    travelers: ['Вечер путников', 105, 'triangle', [0, 0.75, 2, 3], [50, 48, 46, 45, 50, 46, 48, 50],
-      [[69, 74, 77, 74], [67, 72, 76, null], [65, 70, 74, 77], [76, 73, 69, null],
-       [74, 77, 81, 77], [77, 74, 70, null], [76, 72, 67, 72], [69, 65, 62, null]]],
-    candles: ['Последняя свеча', 72, 'sine', [0, 1.25, 2.5, 3.25], [45, 48, 41, 43, 45, 41, 50, 40],
-      [[72, 76, null, 71], [72, 79, 76, null], [69, 72, 77, null], [74, 71, 67, null],
-       [69, 72, 76, 79], [77, 72, 69, null], [74, 77, 72, 69], [68, 71, 76, null]]],
-    toast: ['Праздничный тост', 118, 'triangle', [0, 1, 2, 3], [48, 43, 45, 41],
-      [[72, 76, 79, 76], [74, 77, 81, 77], [76, 79, 84, 79], [74, 77, 81, 84]]],
-    starlight: ['Ночь в таверне', 96, 'sine', [0, 1.5, 2, 3], [43, 41, 48, 45],
-      [[67, 71, 74, null], [69, 72, 76, 72], [72, 76, 79, null], [69, 74, 77, 74]]]
-  };
-  const musicUrl = file => typeof location !== 'undefined' && location.protocol === 'file:'
-    ? '../../core/assets/music/' + file : '/core/assets/music/' + file;
-  const cues = {
-    opening: { title: 'Фанковое вступление', src: musicUrl('funky-intro.mp3'), next: 'topics' },
-    topics: { title: 'Quiz Master', src: musicUrl('quiz-master.mp3') },
-    'round-transition': { title: 'Gameshow Brazz', src: musicUrl('gameshow-brazz.mp3') }
-  };
-  const trackIds = Object.keys(tracks);
-  const cueIds = Object.keys(cues);
-  const catalog = [...trackIds.map(id => ({ id, title: tracks[id][0] })),
-    ...cueIds.map(id => ({ id, title: cues[id].title }))];
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext) return null;
-  let audio;
-  let bus;
-  let interval;
-  let current;
-  let generation = 0;
-  let queue = [...trackIds];
-  let selectedTracks = [...trackIds];
-  let selectedCues = [...cueIds];
-  let index = 0;
-  let bar = 0;
-  let next = 0;
-  let title = '';
-  let onChange;
-  let cueAudio;
-  let volume = 1;
-  const scoreGain = 0.27;
-  const cueGain = 0.48;
-
-  function setVolume(value) {
-    if (!Number.isFinite(value)) return;
-    volume = Math.max(0, Math.min(1, value));
-    if (bus) bus.gain.value = scoreGain * volume;
-    if (cueAudio) cueAudio.volume = cueGain * volume;
-  }
-
-  let scoreMode = 'quiz';
-
-  function report(value) {
-    if (value === title) return;
-    title = value;
-    onChange?.(title);
-  }
-
-  function fadeOut() {
-    if (!bus) return;
-    const oldBus = bus;
-    oldBus.gain.setTargetAtTime(0, audio.currentTime, 0.02);
-    setTimeout(() => oldBus.disconnect(), 120);
-    bus = undefined;
-  }
-
-  function connectBus() {
-    bus = audio.createGain();
-    bus.gain.value = scoreGain * volume;
-    bus.connect(audio.destination);
-  }
-
-  function stop() {
-    generation++;
-    current = undefined;
-    clearInterval(interval);
-    stopCue();
-    fadeOut();
-    report('');
-  }
-
-  function stopCue() {
-    if (!cueAudio) return;
-    cueAudio.onended = null;
-    cueAudio.onerror = null;
-    cueAudio.pause();
-    cueAudio.currentTime = 0;
-    cueAudio = undefined;
-  }
-
-  function note(midi, time, length, volume, type) {
-    if (midi === null) return;
-    const oscillator = audio.createOscillator();
-    const envelope = audio.createGain();
-    oscillator.type = type;
-    oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-    envelope.gain.setValueAtTime(0.001, time);
-    envelope.gain.exponentialRampToValueAtTime(volume, time + 0.03);
-    envelope.gain.exponentialRampToValueAtTime(0.001, time + length);
-    oscillator.connect(envelope).connect(bus);
-    oscillator.start(time);
-    oscillator.stop(time + length + 0.02);
-  }
-
-  function schedule() {
-    if (audio.state !== 'running') return;
-    if (next < audio.currentTime) next = audio.currentTime + 0.05;
-    if (next > audio.currentTime + 0.2) return;
-
-    let track = tracks[queue[index]];
-    // Play 16 bars, then schedule the next track on the same audio clock.
-    if (bar === 16) {
-      index = (index + 1) % queue.length;
-      track = tracks[queue[index]];
-      bar = 0;
+  const catalog = window.quizMusicCatalog || [];
+  const byId = new Map(catalog.map(track => [track.id, track]));
+  const backgroundIds = catalog.filter(track => track.kind === 'background').map(track => track.id);
+  const cueIds = catalog.filter(track => track.kind === 'cue').map(track => track.id);
+  const musicUrl = file => location.protocol === 'file:' ? '../../core/assets/music/' + file : '/core/assets/music/' + file;
+  let enabled = new Set(catalog.map(track => track.id));
+  let queue = [...backgroundIds], index = 0, background, cue, active = false, endedGame = false;
+  let generation = 0, cueGeneration = 0, volume = 1, answering = false, title = '', listener, transitioning = false;
+  const seen = new Set();
+  const priorities = { 'game-end': 3, opening: 2, 'round-transition': 2, topics: 2, 'question-timeout': 1, 'answer-timeout': 1 };
+  function report(value) { if (title === value) return; title = value; listener?.(value); }
+  function ramp(item,target) {
+    const ticket = item.ramp = (item.ramp || 0) + 1;
+    if (!item.started || !window.requestAnimationFrame || !target) { item.audio.volume = target; return; }
+    const from = item.audio.volume, started = Date.now();
+    function step() {
+      if (item.ramp !== ticket) return;
+      const ratio = Math.min(1,(Date.now()-started)/160);
+      item.audio.volume = from + (target-from)*ratio;
+      if (ratio < 1) window.requestAnimationFrame(step);
     }
-
-    const [name, bpm, voice, pulse, bass, melody] = track;
-    const beat = 60 / bpm;
-    const phraseBar = bar % melody.length;
-    const phrase = Math.floor(bar / melody.length);
-    const root = bass[phraseBar];
-    note(root, next, 1.65 * beat, 0.12, 'sine');
-    note(root + 7, next + 2 * beat, 1.55 * beat, 0.08, 'sine');
-    melody[phraseBar].forEach((pitch, step) => note(pitch, next + pulse[step] * beat, beat * 0.67, 0.13, voice));
-    if (phrase % 2 === 1 && phraseBar % 2 === 0) {
-      note(root + 12, next + 3 * beat, beat * 0.8, 0.06, 'sine');
-    }
-    bar++;
-    next += beat * 4;
-    report(name);
+    window.requestAnimationFrame(step);
   }
-
-  function startTrack() {
-    fadeOut();
-    connectBus();
-    bar = 0;
-    next = audio.currentTime + 0.05;
-    schedule();
+  function updateVolume() {
+    if (background) ramp(background,volume * (answering || cue && !transitioning ? .35 : 1));
+    if (cue) ramp(cue,volume);
   }
-
-  async function play(round) {
-    const mode = [...cueIds, 'quiz', 'estimate', 'list', 'final'].includes(round) ? round : 'quiz';
-    if (cues[mode]) return playCue(mode);
-    if (!selectedTracks.length) return false;
-    if (mode === current && audio?.state === 'running') return true;
-    const request = ++generation;
-    try {
-      audio ??= new AudioContext();
-      if (audio.state !== 'running') await audio.resume();
-    } catch {
-      return false;
+  function dispose(item) { if (!item) return; item.ramp = (item.ramp || 0) + 1; item.audio.onended = item.audio.onerror = null; item.audio.pause(); }
+  function cancelCue() { cueGeneration++; dispose(cue); cue = undefined; transitioning = false; updateVolume(); }
+  function stop() { generation++; active = false; cancelCue(); dispose(background); background = undefined; report(''); }
+  function make(id) { const audio = new window.Audio(musicUrl(byId.get(id).file)); audio.preload = 'metadata'; audio.loop = !!byId.get(id).loop; return {id,audio}; }
+  async function startBackground(failed = new Set()) {
+    if (typeof window.Audio !== 'function') { active = false; report(''); return false; }
+    if (!active || endedGame || transitioning || !queue.length || typeof window.Audio !== 'function') return false;
+    const request = generation;
+    if (!background || background.id !== queue[index]) { dispose(background); background = make(queue[index]); }
+    const item = background;
+    item.audio.onended = () => {
+      if (request !== generation || item !== background || !active || endedGame || transitioning) return;
+      dispose(background); background = undefined; index = (index + 1) % queue.length; startBackground();
+    };
+    item.audio.onerror = () => {
+      if (item !== background || request !== generation || !active) return;
+      failed.add(item.id); dispose(item); background = undefined;
+      if (failed.size >= queue.length) { active = false; report(cue ? byId.get(cue.id).title : ''); return; }
+      index = (index + 1) % queue.length; startBackground(failed);
+    };
+    updateVolume();
+    try { await item.audio.play(); }
+    catch (error) {
+      if (request !== generation || item !== background) return false;
+      if (error?.name === 'NotAllowedError') { active = false; dispose(item); background = undefined; report(''); return false; }
+      item.audio.onerror?.(); return false;
     }
-    if (request !== generation || audio.state !== 'running') return false;
-    if (current && interval && !cues[current]) {
-      current = mode;
-      scoreMode = mode;
-      return true;
-    }
-
-    clearInterval(interval);
-    stopCue();
-    current = mode;
-    scoreMode = mode;
-    queue = [...selectedTracks];
-    index = 0;
-    startTrack();
-    interval = setInterval(schedule, 100);
+    if (request !== generation || item !== background || !active || endedGame || transitioning) { item.audio.pause(); return false; }
+    item.started = true;
+    if (!cue) report(byId.get(item.id).title);
     return true;
   }
-
-  async function playCue(mode) {
-    if (!selectedCues.includes(mode)) {
-      if (mode === 'opening' && selectedCues.includes('topics')) return playCue('topics');
-      return resumeScore();
-    }
-    if (typeof window.Audio !== 'function') return resumeScore();
-    const request = ++generation;
-    clearInterval(interval);
-    fadeOut();
-    stopCue();
-    current = mode;
-    report(cues[mode].title);
-    try {
-      cueAudio = new window.Audio(cues[mode].src);
-      cueAudio.volume = cueGain * volume;
-      cueAudio.onended = () => {
-        if (request !== generation) return;
-        current = undefined;
-        cueAudio = undefined;
-        if (cues[mode].next && selectedCues.includes(cues[mode].next)) playCue(cues[mode].next);
-        else resumeScore();
-      };
-      cueAudio.onerror = () => {
-        if (request !== generation) return;
-        current = undefined;
-        cueAudio = undefined;
-        resumeScore();
-      };
-      await cueAudio.play();
-      return true;
-    } catch {
-      stopCue();
-      current = undefined;
-      return resumeScore();
-    }
+  function resumeBackground() {
+    if (!queue.length) { active = false; report(cue ? byId.get(cue.id).title : ''); return false; }
+    if (!active || endedGame) { if (!cue) report(''); return false; }
+    if (background && !transitioning) report(byId.get(background.id).title);
+    return startBackground();
   }
-
-  async function resumeScore() {
-    if (!selectedTracks.length) {
-      stop();
-      return false;
+  async function playCue(id, key) {
+    if (!byId.has(id) || !cueIds.includes(id) || endedGame) return false;
+    if (key !== undefined) { const token = id + ':' + key; if (seen.has(token)) return false; seen.add(token); if (seen.size > 256) seen.delete(seen.values().next().value); }
+    const isTransition = ['opening','round-transition','topics'].includes(id), isEnd = id === 'game-end';
+    if (cue && priorities[cue.id] > priorities[id]) return false;
+    if (cue?.id === id && isTransition) return true;
+    if (isEnd) { endedGame = true; active = false; generation++; dispose(background); background = undefined; }
+    cancelCue(); transitioning = isTransition;
+    if (isTransition) { active = true; background?.audio.pause(); }
+    if (!enabled.has(id)) {
+      if (isTransition && id !== 'topics') return playCue('topics');
+      transitioning = false; if (isEnd) { report(''); return false; } return resumeBackground();
     }
-    const request = ++generation;
-    try {
-      audio ??= new AudioContext();
-      if (audio.state !== 'running') await audio.resume();
-    } catch {
-      return false;
+    if (!isTransition && !isEnd && !active) return false;
+    if (typeof window.Audio !== 'function') { transitioning = false; active = false; report(''); return false; }
+    const request = ++cueGeneration, item = make(id); cue = item; updateVolume(); report(byId.get(id).title);
+    function finished(failed = false) {
+      if (request !== cueGeneration || cue !== item) return;
+      dispose(item); cue = undefined; transitioning = false; updateVolume();
+      if (isEnd) { report(''); return; }
+      if (isTransition && id !== 'topics') { playCue('topics'); return; }
+      if (failed && id === 'topics') { active = false; report(''); return; }
+      resumeBackground();
     }
-    if (request !== generation || audio.state !== 'running') return false;
-    stopCue();
-    current = scoreMode;
-    if (!queue.length || !queue.includes(queue[index])) {
-      queue = [...selectedTracks];
-      index = 0;
+    item.audio.onended = () => finished(); item.audio.onerror = () => finished(true);
+    try { await item.audio.play(); }
+    catch (error) {
+      if (request !== cueGeneration || cue !== item) return false;
+      if (error?.name === 'NotAllowedError') { cancelCue(); active = false; report(''); return false; }
+      finished(true); return false;
     }
-    clearInterval(interval);
-    startTrack();
-    interval = setInterval(schedule, 100);
+    if (request !== cueGeneration || cue !== item) { item.audio.pause(); return false; }
+    item.started = true;
     return true;
   }
-
+  function play(mode) {
+    if (cueIds.includes(mode)) return playCue(mode);
+    if (endedGame) return Promise.resolve(false);
+    cancelCue();
+    if (!queue.length) { active = false; report(''); return Promise.resolve(false); }
+    active = true; return startBackground();
+  }
   function setPlaylist(ids) {
-    const nextQueue = trackIds.filter(id => Array.isArray(ids) && ids.includes(id));
-    selectedCues = cueIds.filter(id => Array.isArray(ids) && ids.includes(id));
-    selectedTracks = nextQueue;
-    if (!nextQueue.length && !selectedCues.length) {
-      stop();
-      queue = [];
-      return;
-    }
-    if (cues[current]) {
-      queue = [...nextQueue];
-      if (!selectedCues.includes(current)) resumeScore();
-      return;
-    }
-    if (!nextQueue.length) {
-      stop();
-      queue = [];
-      return;
-    }
-    if (!current) {
-      queue = [...nextQueue];
-      return;
-    }
-    const currentTrack = queue[index];
-    queue = [...nextQueue];
-    const nextIndex = queue.indexOf(currentTrack);
-    if (nextIndex === -1) {
-      index = 0;
-      startTrack();
-    } else {
-      index = nextIndex;
-    }
+    enabled = new Set(catalog.filter(track => Array.isArray(ids) && ids.includes(track.id)).map(track => track.id));
+    const currentId = background?.id; queue = backgroundIds.filter(id => enabled.has(id)); index = Math.max(0, queue.indexOf(currentId));
+    if (!enabled.size) { stop(); return; }
+    if (background && !enabled.has(background.id)) { generation++; dispose(background); background = undefined; }
+    if (cue && !enabled.has(cue.id)) { const wasTransition = transitioning; cancelCue(); if (wasTransition && enabled.has('topics')) { playCue('topics'); return; } }
+    if (!queue.length) { dispose(background); background = undefined; if (!cue) { active = false; report(''); } return; }
+    if (active && !transitioning) resumeBackground();
+    else if (!cue && !active) report('');
   }
-
   function skip() {
-    if (!current) return;
-    if (cues[current]) {
-      const mode = current;
-      generation++;
-      stopCue();
-      current = undefined;
-      if (cues[mode].next && selectedCues.includes(cues[mode].next)) playCue(cues[mode].next);
-      else resumeScore();
-      return;
-    }
-    if (!queue.length) return;
-    index = (index + 1) % queue.length;
-    startTrack();
+    if (endedGame) { cancelCue(); report(''); return; }
+    if (cue) { const id = cue.id, transition = transitioning; cancelCue(); if (transition && id !== 'topics') { playCue('topics'); return; } resumeBackground(); return; }
+    if (!active || !queue.length) return;
+    generation++; dispose(background); background = undefined; index = (index + 1) % queue.length; startBackground();
   }
-
-  return { play, stop, skip, setPlaylist, setVolume, catalog, set onChange(listener) { onChange = listener; }, get playing() { return Boolean(current); } };
+  function setVolume(value) { if (!Number.isFinite(value)) return; volume = Math.max(0,Math.min(1,value)); updateVolume(); }
+  function setAnswering(value) { answering = !!value; updateVolume(); }
+  function cancelEvents() { const wasTransition = transitioning; cancelCue(); if (wasTransition && active && !endedGame) resumeBackground(); else report(background && active && !endedGame ? byId.get(background.id).title : ''); }
+  function newGame() { stop(); index = 0; endedGame = false; seen.clear(); }
+  return {catalog,play,stop,skip,setPlaylist,setVolume,setAnswering,cue:playCue,cancelEvents,newGame,
+    set onChange(value) {listener=value;},get playing() {return active || !!cue;} };
 })();
-

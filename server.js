@@ -79,7 +79,7 @@ const packFiles = ['index.html', 'content.js', 'theme.css', 'player.html'];
 const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/qrcode.js',
   '/core/assets/music/funky-intro.mp3', '/core/assets/music/quiz-master.mp3', '/core/assets/music/gameshow-brazz.mp3',
   pack + 'theme.css', pack + 'player.html']);
-const hostFiles = new Set(['/core/app.js', '/core/music.js', '/core/room.js', '/core/turns.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);
+const hostFiles = new Set(['/core/app.js', '/core/music-catalog.js', '/core/music-events.js', '/core/music.js', '/core/room.js', '/core/turns.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);
 const imageTypes = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mp3': 'audio/mpeg', ...imageTypes };
@@ -448,6 +448,20 @@ const server = http.createServer(async (req, res) => {
       return null;
     });
     if (!contents) return json(res, 404, {});
+    if (path.extname(file) === '.mp3') {
+      const headers = { 'Content-Type':'audio/mpeg', 'Accept-Ranges':'bytes', 'Content-Length':contents.length };
+      if (req.headers.range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+        let start = match && match[1] ? Number(match[1]) : 0;
+        let end = match && match[2] ? Math.min(Number(match[2]),contents.length-1) : contents.length-1;
+        if (match && !match[1] && match[2]) { start = Math.max(0,contents.length-Number(match[2])); end = contents.length-1; }
+        if (!match || !match[1] && !match[2] || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= contents.length || !match[1] && Number(match[2]) === 0) {
+          res.writeHead(416, {'Content-Range':'bytes */'+contents.length}); res.end(); return;
+        }
+        res.writeHead(206, {...headers,'Content-Range':'bytes '+start+'-'+end+'/'+contents.length,'Content-Length':end-start+1}); res.end(contents.subarray(start,end+1)); return;
+      }
+      res.writeHead(200,headers); res.end(contents); return;
+    }
     res.writeHead(200, { 'Content-Type': types[path.extname(file)], 'Cache-Control': asset ? 'public, max-age=3600' : 'no-store' });
     res.end(contents);
   } catch {
@@ -457,6 +471,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 async function start() {
+  const soundtrack = await fs.readFile(path.join(__dirname,'core/assets/music/manifest.json'),'utf8').catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+  if (soundtrack) for (const asset of JSON.parse(soundtrack).assets || []) {
+    if (/^(background|cues)\/[a-z]+(?:-[a-z]+)*\.mp3$/.test(asset.file)) publicFiles.add('/core/assets/music/' + asset.file);
+  }
   // Legacy/minimal installations can run the supplied bank without Studio.
   // When Studio is installed, failures are fatal rather than bypassing leases.
   if (require('node:fs').existsSync(path.join(__dirname, 'studio/services/publish.cjs'))) {
