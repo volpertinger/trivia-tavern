@@ -35,6 +35,10 @@
   }
   let rounds = questionSetup?.rounds ?? [];
   let finalForGame = finalClue;
+  function selectFinal(set) {
+    const image = set.final.image ? { ...set.final.image, src: '../../question-bank/' + set.final.image.src } : undefined;
+    finalForGame = [set.final.category, set.final.question, set.final.answer, ...(image ? [image] : [])];
+  }
   let board = [];
   let cards = [];
 
@@ -93,10 +97,10 @@
   if (bankMode) {
     if (!rounds.length) {
       rounds = buildPreparedRounds(defaultSet, null);
-      finalForGame = [defaultSet.final.category, defaultSet.final.question, defaultSet.final.answer];
+      selectFinal(defaultSet);
     } else {
       const savedSet = preparedById.get(questionSetup?.setId);
-      if (savedSet?.final) finalForGame = [savedSet.final.category, savedSet.final.question, savedSet.final.answer];
+      if (savedSet?.final) selectFinal(savedSet);
 
     }
   } else {
@@ -351,7 +355,7 @@
       return false;
     }
     const nextRounds = buildPreparedRounds(set, backgroundOverride);
-    finalForGame = [set.final.category, set.final.question, set.final.answer];
+    selectFinal(set);
     questionSetup = { setId: set.id, roundCount: nextRounds.length, backgroundOverride, roomId, rounds: nextRounds, final: finalForGame };
     try { localStorage.setItem(setupKey, JSON.stringify(questionSetup)); } catch {}
     state.games.quiz = fresh(state.names.length);
@@ -952,17 +956,17 @@
 
   function openFinal() {
     if (!canOpenFinal()) return;
-    const [topic, question, answer] = finalForGame;
+    const [topic, question, answer, finalImage = media.final] = finalForGame;
     if (game().testMode && !state.names.length) {
       stage?.play('final');
-      openTestPreview(topic, question, answer, media.final, null, true);
+      openTestPreview(topic, question, answer, finalImage, null, true);
       return;
     }
     const label = 'Финал · ' + topic;
     collectStakes(label, finalRules, ({ id, deadline, auction }) => {
       stage?.play('final');
-      if (room) openFinalAnswers(id, deadline, label, question, answer);
-      else openOfflineFinal(label, question, answer, auction.stakes);
+      if (room) openFinalAnswers(id, deadline, label, question, answer, finalImage);
+      else openOfflineFinal(label, question, answer, auction.stakes, finalImage);
     }, true);
   }
 
@@ -973,12 +977,12 @@
       '<button id="cancel-final">Отменить финал</button></div>';
   }
 
-  function openFinalAnswers(id, deadline, label, question, answer) {
+  function openFinalAnswers(id, deadline, label, question, answer, finalImage) {
     openQuestionDialog(heading(escapeText(label)) + '<section id="final-review" hidden></section>' +
-      questionMarkup(question, media.final) + '<p>Игроки отправляют ответы со своих устройств.</p>' +
+      questionMarkup(question, finalImage) + '<p>Игроки отправляют ответы со своих устройств.</p>' +
       '<p id="final-readiness" class="readiness-progress" role="status"></p><ul id="final-ready-players" class="readiness-grid"></ul>',
       finalActions(true));
-    present(label, question, media.final, 'Отправьте ответ с телефона', answer, id);
+    present(label, question, finalImage, 'Отправьте ответ с телефона', answer, id);
     const finalScene = scene;
     const reveal = el('reveal');
     const readiness = el('final-readiness');
@@ -1032,15 +1036,15 @@
         return;
       }
       reveal.hidden = true;
-      showFinalReview(answer, review.entries);
+      showFinalReview(answer, review.entries, finalImage);
     };
   }
 
-  function openOfflineFinal(label, question, answer, stakes) {
+  function openOfflineFinal(label, question, answer, stakes, finalImage) {
     openQuestionDialog(heading(escapeText(label)) + '<section id="final-review" hidden></section>' +
-      questionMarkup(question, media.final) +
+      questionMarkup(question, finalImage) +
       '<p>Запишите ответы. Ведущий откроет правильный ответ перед оценкой.</p>', finalActions());
-    present(label, question, media.final, 'Запишите ответы', answer);
+    present(label, question, finalImage, 'Запишите ответы', answer);
     startTimer(settings.finalSeconds);
     el('cancel-final').onclick = close;
     el('reveal').onclick = () => {
@@ -1052,14 +1056,14 @@
       revealAnswer();
       scene.notice = 'Ведущий проверяет ответы';
       publish();
-      showFinalReview(answer, stakes.map(stake => ({ stake })));
+      showFinalReview(answer, stakes.map(stake => ({ stake })), finalImage);
     };
   }
 
-  function showFinalReview(answer, entries) {
+  function showFinalReview(answer, entries, finalImage) {
     const panel = el('final-review');
     panel.hidden = false;
-    panel.innerHTML = answerMarkup(answer, media.final, false, true) +
+    panel.innerHTML = answerMarkup(answer, finalImage, false, true) +
       '<fieldset class="final-judgments"><legend>Отметьте правильные ответы</legend>' +
       entries.map(({ answer: submitted, stake }, index) => {
         const pass = submitted === '';

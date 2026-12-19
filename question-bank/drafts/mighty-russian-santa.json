@@ -1,0 +1,1122 @@
+{
+  "schemaVersion": 1,
+  "id": "mighty-russian-santa",
+  "name": "Могучий Русский Санта",
+  "status": "playable",
+  "rounds": [
+    {
+      "themeIds": [
+        "mighty-ai-supermarket",
+        "mighty-ded-moroz-gadget",
+        "mighty-ai-cinema",
+        "mighty-museum-oddities",
+        "mighty-hell-corporate"
+      ]
+    },
+    {
+      "themeIds": [
+        "mighty-ai-restaurant",
+        "mighty-literature",
+        "mighty-geography",
+        "mighty-ai-music",
+        "mighty-ai-devices"
+      ]
+    }
+  ],
+  "themes": [
+    {
+      "id": "mighty-ai-supermarket",
+      "name": "Нейросеть сходила в «Пятёрочку»",
+      "illustration": "media/topics/mighty-ai-supermarket.jpg",
+      "description": "Угадайте продукт по абсурдной ИИ-иллюстрации и подсказке.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-ai-supermarket-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Этот закусон застыл от одного предложения: “Давай разогреем”. Что это?",
+            "answer": "Холодец (студень)",
+            "image": {
+              "src": "media/questions/mighty-ai-supermarket-100.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-supermarket-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "На холоде я твёрдый, в жару теку. Но раскрути меня как следует — и получишь огромную причёску почти без веса. В аппарате для какой сладости расплав проходит через маленькие отверстия вращающейся головки и застывает тонкими нитями?",
+            "answer": "Сахарная вата",
+            "image": {
+              "src": "media/questions/mighty-ai-supermarket-200.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-supermarket-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Ради меня свиней водят по дубравам жрать жёлуди. После смерти начинается выдержка, которой при жизни не было. Назовите испанский деликатес, у разновидности ibérico de bellota которого важную роль играет такой откорм",
+            "answer": "Хамон",
+            "image": {
+              "src": "media/questions/mighty-ai-supermarket-300.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-supermarket-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "В традиционном приготовлении этого напитка могут одновременно работать дрожжи и молочнокислые бактерии. А его название дало выражение показной любви ко всему отечественному. Что за напиток?",
+            "answer": "Квас",
+            "image": {
+              "src": "media/questions/mighty-ai-supermarket-400.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-supermarket-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Для основы этого продукта рыбное сырьё измельчают и многократно промывают, получая массу со слабым запахом. Затем ей придают упругость, аромат и красную поверхность. Какого животного изображает готовая подделка?",
+            "answer": "Краб",
+            "special": {
+              "type": "cat"
+            },
+            "image": {
+              "src": "media/questions/mighty-ai-supermarket-500.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "mighty-ded-moroz-gadget",
+      "name": "Дед Мороз, доставай свой агрегат",
+      "illustration": "media/topics/mighty-ded-moroz-gadget.jpg",
+      "description": "Угадайте бытовой агрегат по двусмысленному описанию.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-ded-moroz-gadget-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Сначала присоси, потом энергично двигай туда-сюда. Если получилось — наконец уйдёт то, что ты так долго держал в себе. Какой предмет прочищает слив перепадами давления?",
+            "answer": "Вантуз",
+            "image": {
+              "src": "media/questions/mighty-ded-moroz-gadget-100.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ded-moroz-gadget-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Его вставляют в горлышко, вращают до глубокого проникновения, а затем тянут. Иногда приходится упираться коленями, хотя производитель такого не планировал",
+            "answer": "Штопор",
+            "image": {
+              "src": "media/questions/mighty-ded-moroz-gadget-200.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ded-moroz-gadget-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Сначала у меня встаёт, потом я выпускаю пар, а после процедуры тряпка становится заметно податливее. Как называется прибор, который разглаживает висящую одежду горячим паром без прижимания подошвой?",
+            "answer": "Отпариватель",
+            "image": {
+              "src": "media/questions/mighty-ded-moroz-gadget-300.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ded-moroz-gadget-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Сначала оттяни крайнюю часть, потом вставь подходящую насадку и отпусти. Теперь держится крепко, а при работе не только вращается, но и долбит. Назовите этого жеребца",
+            "answer": "Перфоратор",
+            "image": {
+              "src": "media/questions/mighty-ded-moroz-gadget-400.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ded-moroz-gadget-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Нагрелась снизу — погнала горячую жидкость вверх по трубке, через кофейную середину. Всё закончилось бульканьем и предложением повторить утром. В каком кофейнике вода под давлением проходит из нижней ёмкости через молотый кофе в верхнюю?",
+            "answer": "Гейзерная кофеварка (мока)",
+            "image": {
+              "src": "media/questions/mighty-ded-moroz-gadget-500.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          },
+          "source": "https://www.bialetti.com/us_en/learn-and-brew/post/ground-coffee-for-moka-should-never-be-pressed"
+        }
+      ]
+    },
+    {
+      "id": "mighty-ai-cinema",
+      "name": "Кино из жопы нейросети",
+      "illustration": "media/topics/mighty-ai-cinema.jpg",
+      "description": "Угадайте фильм по оригинальной ИИ-иллюстрации и подсказке.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-ai-cinema-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Он просто хотел, чтобы с его участка все съебались. Назовите мультфильм",
+            "answer": "Шрек",
+            "image": {
+              "src": "media/questions/mighty-ai-cinema-100.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-cinema-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Чужак буквально влез в чужую шкуру. Назовите фильм",
+            "answer": "Люди в чёрном",
+            "image": {
+              "src": "media/questions/mighty-ai-cinema-200.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-cinema-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Командировка закончилась неприятным разговором о собственной должности. Назовите фильм",
+            "answer": "Остров проклятых",
+            "image": {
+              "src": "media/questions/mighty-ai-cinema-300.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-cinema-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Заказчик оплатил идею с доставкой прямо в голову. Назовите фильм",
+            "answer": "Начало",
+            "image": {
+              "src": "media/questions/mighty-ai-cinema-400.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-cinema-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Обоссали предмет интерьера — пришлось разбираться с чужими семейными проблемами. Назовите фильм",
+            "answer": "Большой Лебовски",
+            "image": {
+              "src": "media/questions/mighty-ai-cinema-500.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "mighty-museum-oddities",
+      "name": "Святой угодник, что за хрень",
+      "illustration": "media/topics/mighty-museum-oddities.jpg",
+      "description": "Угадайте назначение необычного исторического предмета. Изображения — ИИ-реконструкции, не музейные фотографии.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-museum-oddities-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Форма продумана, декор изыскан, назначение прозаично. Для чего использовали этот предмет? (ИИ-реконструкция.)",
+            "answer": "Для мочеиспускания; бурдалю, переносной женский ночной горшок",
+            "image": {
+              "src": "media/questions/mighty-museum-oddities-100.jpg",
+              "alt": "ИИ-реконструкция исторического предмета"
+            }
+          },
+          "source": "https://www.huntmuseum.com/explore/item/0bb0c121-37df-3e6e-bf57-0bb232272969/"
+        },
+        {
+          "card": {
+            "id": "mighty-museum-oddities-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Одной ногой его прижимали к полу, другую помещали в развилку. Что он помогал сделать без рук и унизительной просьбы к прислуге? (ИИ-реконструкция.)",
+            "answer": "Снять сапог",
+            "image": {
+              "src": "media/questions/mighty-museum-oddities-200.jpg",
+              "alt": "ИИ-реконструкция исторического предмета"
+            }
+          },
+          "source": "https://www.nationaltrustcollections.org.uk/object/922027 ; https://shop.nationaltrust.org.uk/garden/garden-decor/cast-iron-classic-style-boot-jack.html"
+        },
+        {
+          "card": {
+            "id": "mighty-museum-oddities-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Внутри держали губку, пропитанную ароматическим составом. Что делали с открытой коробочкой? (ИИ-реконструкция.)",
+            "answer": "Подносили к носу, вдыхали аромат, перебивали неприятные запахи",
+            "image": {
+              "src": "media/questions/mighty-museum-oddities-300.jpg",
+              "alt": "ИИ-реконструкция исторического предмета"
+            }
+          },
+          "source": "https://www.philamuseum.org/objects/202311 ; https://collection.sciencemuseumgroup.org.uk/objects/co133244/silver-vinaigrette"
+        },
+        {
+          "card": {
+            "id": "mighty-museum-oddities-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Такой предмет могли подарить возлюбленной. Однако его основная задача была механической. Что именно он укреплял? (ИИ-реконструкция.)",
+            "answer": "Корсет (переднюю часть корсета)",
+            "image": {
+              "src": "media/questions/mighty-museum-oddities-400.jpg",
+              "alt": "ИИ-реконструкция исторического предмета"
+            }
+          },
+          "source": "https://www.metmuseum.org/art/collection/search/84189 ; https://www.londonmuseum.org.uk/collections/v/object-71694/busk-stay-busk-scrimshaw/"
+        },
+        {
+          "card": {
+            "id": "mighty-museum-oddities-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Перед вами два серебряных предмета из музейной коллекции. Где на теле их носили? (ИИ-реконструкция.)",
+            "answer": "На сосках (на груди — при явном указании расположения).",
+            "image": {
+              "src": "media/questions/mighty-museum-oddities-500.jpg",
+              "alt": "ИИ-реконструкция исторического предмета"
+            }
+          },
+          "source": "https://collection.sciencemuseumgroup.org.uk/objects/co121286/nipple-shields"
+        }
+      ]
+    },
+    {
+      "id": "mighty-hell-corporate",
+      "name": "Корпоратив у Сатаны",
+      "illustration": "media/topics/mighty-hell-corporate.jpg",
+      "description": "Назовите профессию по описанию.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-hell-corporate-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "На фотографиях было просторнее. До метро — десять минут, если ты голубь. Кем работает сопровождающий сделки с этим объектом?",
+            "answer": "Риелтор (риэлтор, агент по недвижимости)",
+            "image": {
+              "src": "media/questions/mighty-hell-corporate-100.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-hell-corporate-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Твоё “ничего особенного” для него — повод уточнить количество, происхождение и стоимость. Одни и те же вещи могут вызвать разные вопросы в зависимости от того, зачем ты их везёшь. Назовите профессию",
+            "answer": "Таможенный инспектор (таможенник)",
+            "image": {
+              "src": "media/questions/mighty-hell-corporate-200.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-hell-corporate-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Фраза “я ничего не должен” на этой стадии уже слабый аргумент. Он приходит, когда чужое требование получило законную силу, но осталось только на бумаге. Назовите профессию",
+            "answer": "Судебный пристав (пристав-исполнитель)",
+            "image": {
+              "src": "media/questions/mighty-hell-corporate-300.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-hell-corporate-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Прежде чем что-то снять, он выясняет, когда это появилось. Прежде чем добавить — как это потом удалить. Следы времени для него не всегда дефект. Назовите профессию",
+            "answer": "Реставратор",
+            "image": {
+              "src": "media/questions/mighty-hell-corporate-400.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-hell-corporate-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Его указания действуют здесь и сейчас: чуть раньше, мягче, быстрее. Подчинённые знают свою работу, но без общего прочтения результат развалится. Он стоит к большинству клиентов спиной. Назовите профессию",
+            "answer": "Дирижёр",
+            "special": {
+              "type": "auction"
+            },
+            "image": {
+              "src": "media/questions/mighty-hell-corporate-500.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "mighty-ai-restaurant",
+      "name": "Нейросеть открыла ресторан",
+      "illustration": "media/topics/mighty-ai-restaurant.jpg",
+      "description": "Угадайте блюдо по абсурдной ИИ-иллюстрации и подсказке.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-ai-restaurant-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Продолговатую мясную начинку заворачивают в дрожжевое или слоёное одеяло и отправляют в печь. Назовите блюдо",
+            "answer": "Сосиска в тесте",
+            "image": {
+              "src": "media/questions/mighty-ai-restaurant-100.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-restaurant-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Слишком много связующего — и нежность потеряна. Слишком много влаги — и форму удержать трудно. Назовите блюдо",
+            "answer": "Сырники",
+            "image": {
+              "src": "media/questions/mighty-ai-restaurant-200.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-restaurant-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "До первого укуса кажется, что главная опасность снаружи. Потом выясняется: внутри есть горячий жидкий актив, который легко потерять на одежду. Тонкая оболочка сложена пополам и запечатана по краю. Назовите блюдо",
+            "answer": "Чебурек",
+            "image": {
+              "src": "media/questions/mighty-ai-restaurant-300.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-restaurant-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Хрупкую основу ненадолго знакомят с крепким напитком, затем чередуют с кремом. Духовка для сборки не нужна, а вот время в холодильнике — да. Назовите десерт",
+            "answer": "Тирамису",
+            "image": {
+              "src": "media/questions/mighty-ai-restaurant-400.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-restaurant-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Начинку здесь не заворачивают и не перемешивают с основой. Её распределяют по этажам; после печи конструкцию режут поперёк, раскрывая внутреннее устройство. Назовите блюдо",
+            "answer": "Лазанья",
+            "special": {
+              "type": "cat"
+            },
+            "image": {
+              "src": "media/questions/mighty-ai-restaurant-500.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "mighty-literature",
+      "name": "Литературный стояк",
+      "illustration": "media/topics/mighty-literature.jpg",
+      "description": "Назовите литературное произведение по сюжету.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-literature-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Каждую следующую встречу герой считал подтверждением собственной неотразимости. В финале комплимент оказался эффективнее угроз. Назовите сказку",
+            "answer": "Колобок",
+            "image": {
+              "src": "media/questions/mighty-literature-100.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-literature-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Взаимность здесь всё время опаздывает. Один отказ объясняют отсутствием подходящих чувств, другой — обязательством, которое оказалось сильнее чувств. Назовите произведение",
+            "answer": "Евгений Онегин",
+            "image": {
+              "src": "media/questions/mighty-literature-200.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-literature-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Репутацию ещё можно было обсуждать, внешность — почти не к чему придраться. Главный компромат существовал отдельно; попытка уничтожить его оказалась смертельно неудачной. Назовите роман",
+            "answer": "Портрет Дориана Грея",
+            "image": {
+              "src": "media/questions/mighty-literature-300.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-literature-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Взрослый рассказчик пытается красивым языком оправдать собственное насилие над девочкой, превращая признание в самозащиту. Назовите роман",
+            "answer": "Лолита",
+            "image": {
+              "src": "media/questions/mighty-literature-400.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-literature-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "После смены власти правила сначала записали для всех. Затем выяснилось, что грамотность, хорошая память и доступ к стене распределены неравномерно. Назовите произведение",
+            "answer": "Скотный двор",
+            "image": {
+              "src": "media/questions/mighty-literature-500.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "mighty-geography",
+      "name": "География ниже пояса",
+      "illustration": "media/topics/mighty-geography.jpg",
+      "description": "Угадайте географическое название.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-geography-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Село Воронежской области, исторически связанное с конным заводом и орловскими рысаками. Название звучит как краткий отзыв об отпуске. Назовите село",
+            "answer": "Хреновое",
+            "image": {
+              "src": "media/questions/mighty-geography-100.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          },
+          "source": "https://vrnency.ru/vol-1/ve-1-kh/a-00042-kh"
+        },
+        {
+          "card": {
+            "id": "mighty-geography-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Крымский посёлок у Карадага, связанный с Максимилианом Волошиным. Название звучит как деталь тела, которую нейросеть пока не научилась рисовать. Назовите посёлок",
+            "answer": "Коктебель",
+            "image": {
+              "src": "media/questions/mighty-geography-200.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-geography-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Один из районов Сеула: корейское название означает “к востоку от реки”. Шуточная передача латинского написания провоцирует школьные смешки. Назовите район",
+            "answer": "Кандон-гу (Кандон; Gangdong-gu; Gangdong); принимать также шуточное «Гандон».",
+            "image": {
+              "src": "media/questions/mighty-geography-300.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          },
+          "source": "https://www.gangdong.go.kr/web/eng/contents/gde_010_030 ; https://news.mofa.go.kr/enewspaper/articleview.php?aid=2400&master=&mvid=709&ssid=23 ; https://russian.visitseoul.net/AboutSeoul"
+        },
+        {
+          "card": {
+            "id": "mighty-geography-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Подмосковная деревня в Дмитровском округе. Название напоминает грубое обозначение одиночного удовольствия, превращённое в название населённого пункта. Назовите деревню",
+            "answer": "Дрочево",
+            "image": {
+              "src": "media/questions/mighty-geography-400.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-geography-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Венгерское село, название которого на слух обещает вечеринку с контентом 18+. Назовите его",
+            "answer": "Порноапати (Pornóapáti); принимать также Порнопати.",
+            "image": {
+              "src": "media/questions/mighty-geography-500.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          },
+          "source": "https://www.vasmegye.hu/vas-megye-telepulesei/pornoapati/"
+        }
+      ]
+    },
+    {
+      "id": "mighty-ai-music",
+      "name": "Хит, который нейросеть рожала стоя",
+      "illustration": "media/topics/mighty-ai-music.jpg",
+      "description": "Назовите песню по оригинальной иллюстрации.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-ai-music-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Назовите песню.",
+            "answer": "Чёрный бумер",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-music-100.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          },
+          "notes": "Исполнитель: Серёга"
+        },
+        {
+          "card": {
+            "id": "mighty-ai-music-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Назовите песню.",
+            "answer": "Кукла колдуна",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-music-200.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          },
+          "notes": "Исполнитель: Король и Шут"
+        },
+        {
+          "card": {
+            "id": "mighty-ai-music-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Назовите песню.",
+            "answer": "Всё идёт по плану",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-music-300.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          },
+          "notes": "Исполнитель: Гражданская оборона"
+        },
+        {
+          "card": {
+            "id": "mighty-ai-music-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Назовите песню.",
+            "answer": "Владивосток 2000",
+            "special": {
+              "type": "auction"
+            },
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-music-400.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          },
+          "notes": "Исполнитель: Мумий Тролль"
+        },
+        {
+          "card": {
+            "id": "mighty-ai-music-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Назовите песню.",
+            "answer": "Выхода нет",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-music-500.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          },
+          "notes": "Исполнитель: Сплин"
+        }
+      ]
+    },
+    {
+      "id": "mighty-ai-devices",
+      "name": "Нейросеть разобрала бытовую вещь",
+      "illustration": "media/topics/mighty-ai-devices.jpg",
+      "description": "Угадайте бытовую вещь по косвенным визуальным признакам.",
+      "status": "playable",
+      "questions": [
+        {
+          "card": {
+            "id": "mighty-ai-devices-100",
+            "difficulty": "easy",
+            "value": 100,
+            "question": "Какой бытовой предмет здесь зашифрован?",
+            "answer": "Пылесос",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-devices-100.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-devices-200",
+            "difficulty": "easy",
+            "value": 200,
+            "question": "Какой бытовой предмет здесь зашифрован?",
+            "answer": "Утюг",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-devices-200.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-devices-300",
+            "difficulty": "medium",
+            "value": 300,
+            "question": "Какой бытовой предмет здесь зашифрован?",
+            "answer": "Стиральная машина (стиралка)",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-devices-300.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-devices-400",
+            "difficulty": "medium",
+            "value": 400,
+            "question": "Какой бытовой предмет здесь зашифрован?",
+            "answer": "Роутер (маршрутизатор, Wi-Fi-роутер)",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-devices-400.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        },
+        {
+          "card": {
+            "id": "mighty-ai-devices-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Какой бытовой предмет здесь зашифрован?",
+            "answer": "Измельчитель пищевых отходов (диспоузер)",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/mighty-ai-devices-500.jpg",
+              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "final": {
+    "category": "Неприличная родословная",
+    "question": "У французов одна из его деталей называется яблоком, хотя кусать её не стоит. Обычно им пользуются раздетыми. Иногда одной рукой — вторая занята личными обстоятельствами. Что это?",
+    "answer": "Душ",
+    "image": {
+      "src": "media/questions/mighty-final.jpg",
+      "alt": "Оригинальная ИИ-иллюстрация к финалу"
+    },
+    "source": "https://nos-langues.canada.ca/fr/cles-de-la-redaction/fruits-expressions-avec-un-nom-de-fruit"
+  },
+  "credits": [
+    {
+      "file": "media/questions/mighty-ai-supermarket-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-supermarket-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-supermarket-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-supermarket-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-supermarket-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ded-moroz-gadget-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ded-moroz-gadget-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ded-moroz-gadget-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ded-moroz-gadget-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ded-moroz-gadget-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-cinema-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-cinema-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-cinema-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-cinema-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-cinema-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-museum-oddities-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-museum-oddities-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-museum-oddities-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-museum-oddities-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-museum-oddities-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-hell-corporate-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-hell-corporate-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-hell-corporate-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-hell-corporate-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-hell-corporate-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-restaurant-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-restaurant-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-restaurant-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-restaurant-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-restaurant-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-literature-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-literature-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-literature-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-literature-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-literature-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-geography-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-geography-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-geography-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-geography-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-geography-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-music-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-music-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-music-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-music-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-music-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-devices-100.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-devices-200.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-devices-300.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-devices-400.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-devices-500.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-final.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    }
+  ]
+}

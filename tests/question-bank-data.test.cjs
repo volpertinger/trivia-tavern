@@ -101,24 +101,24 @@ test('Kimr Santa contains all 75 playable cards and a published three-round set'
  }
 });
 
-test('the three named data sets are sorted, disjoint, and the future set has no questions',()=>{
+test('the three named data sets are sorted, disjoint, and all three are playable',()=>{
  const { sortedSets, isPlayableSet, bankForSet, generate } = require('../core/question-bank.js');
  assert.deepEqual(sets.sets.map(set=>set.name),['Кимрский Санта','Могучий Русский Санта','Тест']);
  assert.deepEqual(sortedSets(sets.sets.slice().reverse()).map(set=>set.name),sets.sets.map(set=>set.name));
- const [kimr, future, testSet] = sets.sets;
- assert.equal(future.status,'draft');
- assert.deepEqual(future.rounds,[]);
- assert.equal(future.final,null);
- assert.equal(isPlayableSet(future),false);
- assert.throws(()=>bankForSet(bank,future),/не готов/);
+ const [kimr, mighty, testSet] = sets.sets;
+ assert.equal(isPlayableSet(mighty),true);
+ assert.equal(mighty.rounds.length,2);
+ assert.ok(mighty.final.category && mighty.final.question && mighty.final.answer);
  assert.equal(isPlayableSet(kimr),true);
  assert.equal(isPlayableSet(testSet),true);
  const ids = set=>new Set(set.rounds.flatMap(round=>round.themeIds));
- const testIds = ids(testSet), kimrIds = ids(kimr);
+ const testIds = ids(testSet), kimrIds = ids(kimr), mightyIds = ids(mighty);
  assert.equal(testIds.size,25);
  assert.equal(kimrIds.size,15);
  assert.ok([...testIds].every(id=>!kimrIds.has(id)));
- assert.deepEqual(new Set([...testIds,...kimrIds]),new Set(bank.topics.map(topic=>topic.id)));
+ assert.equal(mightyIds.size,10);
+ assert.ok([...mightyIds].every(id=>!testIds.has(id)&&!kimrIds.has(id)));
+ assert.deepEqual(new Set([...testIds,...kimrIds,...mightyIds]),new Set(bank.topics.map(topic=>topic.id)));
  const testBank = bankForSet(bank,testSet);
  const testQuestionIds = new Set(testBank.topics.flatMap(topic=>topic.questions.map(q=>q.id)));
  const kimrQuestionIds = new Set(bankForSet(bank,kimr).topics.flatMap(topic=>topic.questions.map(q=>q.id)));
@@ -127,4 +127,40 @@ test('the three named data sets are sorted, disjoint, and the future set has no 
  assert.ok([...testQuestionIds].every(id=>!kimrQuestionIds.has(id)));
  assert.ok(generate(testBank,5).flatMap(round=>round.topics).every(topic=>testIds.has(topic.id)));
  assert.notDeepEqual(testSet.final,kimr.final);
+ assert.notDeepEqual(mighty.final,kimr.final);
+ assert.notDeepEqual(mighty.final,testSet.final);
+ const mightyBank = bankForSet(bank,mighty);
+ const mightyQuestions = mightyBank.topics.flatMap(topic=>topic.questions);
+ assert.equal(mightyQuestions.length,50);
+ assert.equal(new Set(mightyQuestions.map(q=>q.id)).size,50);
+ assert.ok(mightyQuestions.every(q=>!testQuestionIds.has(q.id)&&!kimrQuestionIds.has(q.id)));
+ assert.ok(generate(mightyBank,2).flatMap(round=>round.topics).every(topic=>mightyIds.has(topic.id)));
+});
+
+test('Mighty Santa has all approved image-backed cards, linked editorial draft, and final',()=>{
+ const draft=JSON.parse(fs.readFileSync(path.join(shared,'drafts','mighty-russian-santa.json'),'utf8'));
+ const mighty=sets.sets.find(set=>set.id===draft.id);
+ assert.equal(draft.status,'playable');
+ assert.deepEqual(mighty.rounds,draft.rounds);
+ assert.deepEqual(mighty.rounds.flatMap(r=>r.themeIds),draft.themes.map(t=>t.id));
+ assert.equal(draft.themes.length,10);
+ const all=[];
+ for(const topic of draft.themes){
+  assert.deepEqual(topic.questions.map(q=>q.card.value),[100,200,300,400,500]);
+  assert.deepEqual(bank.topics.find(t=>t.id===topic.id).questions,topic.questions.map(q=>q.card));
+  for(const q of topic.questions){assert.ok(!q.pendingClue&&!q.pendingAnswer);all.push(q.card);}
+ }
+ assert.equal(all.filter(q=>q.special?.type==='cat').length,2);
+ assert.equal(all.filter(q=>q.special?.type==='auction').length,2);
+ assert.equal(mighty.final.answer,'Душ');
+ assert.deepEqual(mighty.final.image,draft.final.image);
+ const images=[...all.map(q=>q.image),mighty.final.image];
+ assert.equal(new Set(images.map(i=>i.src)).size,51);
+ for(const img of images){
+  assert.ok(img.alt);
+  const bytes=fs.readFileSync(path.join(shared,img.src));
+  assert.equal(bytes.readUInt16BE(0),0xffd8);
+  assert.ok(bytes.length>1000&&bytes.length<=320*1024,img.src);
+  assert.ok(draft.credits.some(c=>c.file===img.src));
+ }
 });

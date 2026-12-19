@@ -53,7 +53,7 @@ test('all twenty-five approved theme covers are unique optimized JPEGs', () => {
   assert.equal(hashes.size, 25);
 });
 
-test('Kimr covers reach the active game and Mighty covers preserve the draft order', () => {
+test('Kimr covers reach the active game and Mighty covers reach the active set in approved order', () => {
   const kimrSet = sets.find(set => set.id === kimr.id);
   assert.deepEqual(themeIds(kimrSet), kimr.themes.map(theme => theme.id));
   for (const theme of kimr.themes) {
@@ -65,8 +65,8 @@ test('Kimr covers reach the active game and Mighty covers preserve the draft ord
   assert.deepEqual(themeIds(mighty), mighty.themes.map(theme => theme.id));
   const mightySet = sets.find(set => set.id === mighty.setId);
   assert.ok(mightySet);
-  // Publishing the content later must preserve these illustrations.
-  if (mightySet.status !== 'draft') {
+  assert.notEqual(mightySet.status, 'draft');
+  {
     assert.deepEqual(themeIds(mightySet), themeIds(mighty));
     for (const theme of mighty.themes) {
       assert.equal(topics.get(theme.id)?.illustration, theme.illustration, theme.id);

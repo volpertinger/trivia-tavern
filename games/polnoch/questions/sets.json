@@ -43,10 +43,36 @@
     {
       "id": "mighty-russian-santa",
       "name": "Могучий Русский Санта",
-      "description": "Набор в подготовке. Вопросы ещё не добавлены.",
-      "status": "draft",
-      "rounds": [],
-      "final": null
+      "description": "Два раунда: 10 тем, 50 вопросов и финал.",
+      "rounds": [
+        {
+          "themeIds": [
+            "mighty-ai-supermarket",
+            "mighty-ded-moroz-gadget",
+            "mighty-ai-cinema",
+            "mighty-museum-oddities",
+            "mighty-hell-corporate"
+          ]
+        },
+        {
+          "themeIds": [
+            "mighty-ai-restaurant",
+            "mighty-literature",
+            "mighty-geography",
+            "mighty-ai-music",
+            "mighty-ai-devices"
+          ]
+        }
+      ],
+      "final": {
+        "category": "Неприличная родословная",
+        "question": "У французов одна из его деталей называется яблоком, хотя кусать её не стоит. Обычно им пользуются раздетыми. Иногда одной рукой — вторая занята личными обстоятельствами. Что это?",
+        "answer": "Душ",
+        "image": {
+          "src": "media/questions/mighty-final.jpg",
+          "alt": "Оригинальная ИИ-иллюстрация к финалу"
+        }
+      }
     },
     {
       "id": "polnoch-complete",

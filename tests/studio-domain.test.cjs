@@ -17,7 +17,7 @@ function baseline() {
   return {
     bank: json('question-bank/bank.json'),
     setsByPack: { polnoch: json('games/polnoch/questions/sets.json') },
-    drafts: [json('question-bank/drafts/kimr-santa.json')],
+    drafts: [json('question-bank/drafts/kimr-santa.json'), json('question-bank/drafts/mighty-russian-santa.json')],
     archive: json('question-bank/additional-questions.json')
   };
 }
@@ -29,16 +29,17 @@ test('baseline is valid and indexed without counting playable copies twice', () 
   const result = validate(data);
   assert.deepEqual(errors(result), []);
   assert.equal(result.indexes.statistics.activeTopics, data.bank.topics.length);
-  assert.ok(result.indexes.statistics.activeTopics >= 40);
+  assert.ok(result.indexes.statistics.activeTopics >= 50);
   assert.equal(result.indexes.statistics.activeQuestions, data.bank.topics.flatMap(t => t.questions).length);
-  assert.ok(result.indexes.statistics.activeQuestions >= 200);
-  assert.equal(result.indexes.playableLinks.size, 15);
+  assert.ok(result.indexes.statistics.activeQuestions >= 250);
+  assert.equal(result.indexes.playableLinks.size, 25);
   assert.equal(result.indexes.archived.size, 12);
-  const placeholder = data.setsByPack.polnoch.sets.find(set => set.status === 'draft');
+  const placeholder = {id:'future-test',name:'Future',description:'',status:'draft',rounds:[],final:null};
+  const placeholderResult=validate({...data,setsByPack:{polnoch:{...data.setsByPack.polnoch,sets:[...data.setsByPack.polnoch.sets,placeholder]}}});
   assert.ok(placeholder);
   assert.equal(isPlayableSet(placeholder), false);
   assert.throws(() => bankForSet(data.bank, placeholder), /не готов/);
-  assert.ok(result.issues.some(issue => issue.code === 'set.notPlayable' && issue.entityId === placeholder.id));
+  assert.ok(placeholderResult.issues.some(issue => issue.code === 'set.notPlayable' && issue.entityId === placeholder.id));
   assert.equal(result.indexes.statistics.playableSets, data.setsByPack.polnoch.sets.filter(isPlayableSet).length);
   const link = result.indexes.playableLinks.get('kimr-salary');
   assert.equal(link.drafts.length, 1);
@@ -114,8 +115,8 @@ test('historical three pending-media themes are not active and are never project
   data.setsByPack.polnoch.sets = data.setsByPack.polnoch.sets.filter(set => set.id !== draft.id);
   const result = validate(data);
   assert.deepEqual(errors(result), []);
-  assert.equal(result.indexes.playableLinks.size, 12);
-  assert.equal(result.indexes.statistics.activeTopics, 37);
+  assert.equal(result.indexes.playableLinks.size, 22);
+  assert.equal(result.indexes.statistics.activeTopics, 47);
   for (const theme of pending) {
     assert.equal(projectPlayableTopic(theme), null);
     assert.equal(result.indexes.topics.has(theme.id), false);

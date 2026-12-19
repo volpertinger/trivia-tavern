@@ -76,3 +76,17 @@ test('Chromium builds and promotes ordered set through local editor',{skip:!brow
  await wait(async()=> (await w.get()).data.setsByPack.polnoch.sets.some(s=>s.name==='Browser set'&&s.status==='playable'));
  assert.deepEqual((await w.get()).data.setsByPack.polnoch.sets[0].rounds,rounds);
 });
+
+test('editing text on a linked set preserves its optional final image',()=>{
+ const d=make(),image={src:'media/questions/final.jpg',alt:'Final illustration'};
+ const mediaWithFinal={...media,'question-bank/media/questions/final.jpg':'hash'};
+ const plan=(data,...commands)=>planEdits(data,commands,{media:mediaWithFinal});
+ d.drafts.push({schemaVersion:1,id:'draft-a',name:'Draft',status:'draft',themes:topics.map(t=>({...structuredClone(t),status:'playable',questions:t.questions.map(card=>({card:structuredClone(card),source:'source'}))})),rounds,final:{...final,image,source:'source'},credits:[]});
+ let r=plan(d,{type:'promoteSet',pack:'polnoch',draftId:'draft-a',set:{name:'New'}});
+ assert.deepEqual(r.data.setsByPack.polnoch.sets[0].final.image,image);
+ r=plan(r.data,{type:'promoteSet',pack:'polnoch',setId:'draft-a',set:{final:{...final,question:'Changed'}}});
+ assert.deepEqual(r.data.setsByPack.polnoch.sets[0].final.image,image);
+ assert.deepEqual(r.data.drafts[0].final.image,image);
+ assert.equal(r.data.drafts[0].final.source,'source');
+ assert.throws(()=>plan(r.data,{type:'promoteSet',pack:'polnoch',setId:'draft-a',set:{final:{...final,image:{src:'../outside.jpg',alt:'Bad'}}}}));
+});

@@ -23,6 +23,9 @@ function validateContent(input, { mediaExists } = {}) {
     seen.add(id);
   };
   function checkFinal(final, type, id, severity = 'error') {
+    if (final?.image !== undefined && (!record(final.image) || !text(final.image.alt))) {
+      add('final.image', type, id, 'final.image', 'Final image requires a path and alt text');
+    }
     for (const field of ['category', 'question', 'answer']) {
       if (!text(final?.[field])) add('final.missing', type, id, 'final.' + field, 'Final requires ' + field, severity);
     }
@@ -159,7 +162,7 @@ function validateContent(input, { mediaExists } = {}) {
     } else checkRounds(draft, 'draft', localTopics, draft.status === 'draft');
     for (const [pack, doc] of Object.entries(record(setsByPack) ? setsByPack : {})) {
       for (const set of items(doc?.sets).filter(set => set?.id === draft.id && set.status !== 'draft')) {
-        const final = Object.fromEntries(['category', 'question', 'answer'].map(key => [key, draft.final?.[key]]));
+        const final = Object.fromEntries(['category', 'question', 'answer', 'image'].map(key => [key, draft.final?.[key]]));
         if (draft.status !== 'playable' || set.name !== draft.name ||
             !isDeepStrictEqual(set.rounds, draft.rounds) ||
             !isDeepStrictEqual(Object.fromEntries(Object.keys(final).map(key => [key, set.final?.[key]])), final)) {

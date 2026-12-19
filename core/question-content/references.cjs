@@ -15,7 +15,7 @@ function mediaPath(src, { kind = 'question', pack = 'polnoch' } = {}) {
   if (kind === 'archive') return sharedPattern.test(src) && /^media\/(polnoch|demo|questions)\//.test(src) ? 'question-bank/' + src : null;
   if (kind === 'credit' && sharedPattern.test(src)) return 'question-bank/' + src;
   if (/^media\/questions\//.test(src) && sharedPattern.test(src)) return 'question-bank/' + src;
-  if (kind === 'answerImage' || kind === 'imageFirst' || kind === 'credit') return null;
+  if (kind === 'finalImage' || kind === 'answerImage' || kind === 'imageFirst' || kind === 'credit') return null;
   return validId(pack) && packPattern.test(src) ? 'games/' + pack + '/' + src : null;
 }
 function append(map, key, value) {
@@ -52,6 +52,7 @@ function buildIndexes(input = {}) {
     }
   }
   function indexRounds(container, owner) {
+    if (container.final?.image !== undefined) addMedia(container.final.image?.src, 'finalImage', { ...owner, entityType: owner.location, field: 'final.image.src' });
     items(container.rounds).forEach((round, roundIndex) => items(round?.themeIds).forEach((id, slot) => {
       if (typeof id === 'string') append(topicUses, id, { ...owner, roundIndex, slot });
     }));

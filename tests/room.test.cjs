@@ -953,18 +953,10 @@ test('real browser auction commits mixed results and preserves played cards acro
   assert.deepEqual(await scores(host), [200, 50]);
 });
 
-test('launcher rejects the empty future scenario', { timeout: 10_000 }, async () => {
- const setup = { setId: 'mighty-russian-santa', count: 1, prefer: false, background: null };
- const env = { ...process.env, PORT: '0', TRIVIA_PACK: 'polnoch', TRIVIA_IP: '127.0.0.1',
-   TRIVIA_LAUNCHER: '1', TRIVIA_SETUP: JSON.stringify(setup) };
- const child = spawn(process.execPath, [path.join(root,'server.js')], { cwd: root, env, stdio: ['ignore','pipe','pipe'] });
- let output = '';
- child.stdout.on('data', chunk => { output += chunk; });
- child.stderr.on('data', chunk => { output += chunk; });
- const [code] = await once(child,'close');
- assert.notEqual(code,0);
- assert.match(output,/Проверьте сценарий/);
- assert.doesNotMatch(output,/TRIVIA_READY/);
+test('launcher accepts the published Mighty Santa set', { timeout: 10_000 }, async t => {
+  const setup = { setId: 'mighty-russian-santa' };
+  const { snapshot } = await launch(t, 'polnoch', undefined, root, setup);
+  assert.deepEqual((await snapshot()).launchSetup, setup);
 });
 
 test('new launcher sends only a named set; no round count or random preference is required', { timeout: 10_000 }, async t => {
@@ -1004,4 +996,16 @@ test('empty test room previews questions and starts directly at the final in a r
     await host.click('#commit');
     assert.equal((await room.snapshot()).question, null);
   }
+});
+
+test('Mighty final preview loads the set-specific image in a real browser', browserRequired, async t => {
+ const newPage=await openTestBrowser(t);
+ const room=await launch(t,undefined,undefined,root,{setId:'mighty-russian-santa',testMode:true,startFinal:true});
+ const host=await newPage(room.host);
+ await host.click('#start-game');
+ await host.wait('Boolean(document.querySelector("#test-answer"))','Mighty final preview');
+ await host.wait('Boolean(document.querySelector(".clue-photo")?.naturalWidth)','Mighty final image loaded');
+ assert.match(await host.evaluate('document.querySelector(".clue-photo").src'),/mighty-final\.jpg$/);
+ await host.click('#reveal');
+ assert.match(await host.evaluate('document.querySelector("#test-answer").textContent'),/Душ/);
 });
