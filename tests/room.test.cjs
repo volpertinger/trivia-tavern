@@ -14,6 +14,104 @@ const { compileFunction } = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 
+test('team distribution balances all supported player counts and nominates members as captains', () => {
+  const { distributeTeams } = require('../core/teams.cjs');
+  for (let count = 2; count <= 32; count++) {
+    const players = Array.from({ length: count }, (_, id) => ({ id }));
+    for (let teamCount = 2; teamCount <= count; teamCount++) {
+      const teams = distributeTeams(players, teamCount, ['owl'], ['#000']);
+      const sizes = teams.map(team => team.members.length);
+      assert.equal(teams.length, teamCount);
+      assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1);
+      assert.deepEqual(teams.flatMap(team => team.members).sort((a, b) => a - b), players.map(player => player.id));
+      assert.ok(teams.every(team => team.members.includes(team.captainId) && !team.configured));
+    }
+  }
+});
+
+test('team room authorizes captains, locks attempts per team and collects team auction and final entries', { timeout: 20_000 }, async t => {
+  const { post, snapshot } = await launch(t, 'demo');
+  const host = (action, fields = {}, status = 200) => post('host', { action, ...fields }, status);
+  await host('team-mode', { enabled: true, count: 1 }, 409);
+  await host('team-mode', { enabled: true, count: 2 });
+  await host('assign-teams', {}, 409);
+  const people = [];
+  for (let id = 0; id < 5; id++) {
+    people.push(await post('join', { name: 'Player ' + id }));
+    await post('ready', { token: people[id].token, ready: true });
+  }
+  await host('start', {}, 409);
+  await host('assign-teams');
+  const { teams } = await snapshot();
+  assert.deepEqual(teams.map(team => team.members.length), [3, 2]);
+  const captain = team => people[team.captainId].token;
+  const member = team => team.members.find(id => id !== team.captainId);
+  const nonCaptain = team => people[member(team)].token;
+  await post('join', { name: 'Late player' }, 409);
+  await post('reconnect', { name: 'Player ' + teams[0].captainId }, 409);
+  assert.deepEqual(await post('reconnect', { token: captain(teams[0]) }), people[teams[0].captainId]);
+  await post('team-profile', { token: nonCaptain(teams[0]), name: 'Stolen', avatarId: 'owl' }, 409);
+  await post('team-profile', { token: captain(teams[0]), name: 'One', avatarId: 'invalid' }, 409);
+  await post('team-profile', { token: captain(teams[0]), name: 'One', avatarId: 'owl' });
+  await post('team-profile', { token: captain(teams[1]), name: ' one ', avatarId: 'dragon' }, 409);
+  await host('start', {}, 409);
+  await post('team-profile', { token: captain(teams[1]), name: 'Two', avatarId: 'dragon' });
+  await host('start');
+  await host('assign-teams', {}, 409);
+  await host('team-mode', { enabled: false, count: 2 }, 409);
+  await host('question', { id: 'q', eligible: [0, 2] }, 409);
+  await host('question', { id: 'q', eligible: [0, 1] });
+  await post('buzz', { id: 'q', token: nonCaptain(teams[0]) });
+  let question = (await snapshot()).question;
+  assert.equal(question.active, 0);
+  assert.equal(question.responderId, null);
+  assert.equal(question.answerDeadline, null);
+  await host('judge', { id: 'q', player: 0, correct: true }, 409);
+  await post('team-responder', { id: 'q', token: nonCaptain(teams[0]), playerId: member(teams[0]) }, 409);
+  await post('team-responder', { id: 'q', token: captain(teams[1]), playerId: member(teams[1]) }, 409);
+  await post('team-responder', { id: 'q', token: captain(teams[0]), playerId: member(teams[1]) }, 409);
+  await post('team-responder', { id: 'q', token: captain(teams[0]), playerId: member(teams[0]) });
+  question = (await snapshot()).question;
+  assert.equal(question.responderId, member(teams[0]));
+  assert.ok(question.answerDeadline > Date.now());
+  await post('team-responder', { id: 'q', token: captain(teams[0]), playerId: teams[0].captainId }, 409);
+  await host('judge', { id: 'q', player: 0, correct: false });
+  assert.deepEqual((await snapshot()).question.tried, [0]);
+  await post('buzz', { id: 'q', token: captain(teams[0]) }, 409);
+  await post('buzz', { id: 'q', token: nonCaptain(teams[1]) });
+  await post('team-responder', { id: 'q', token: captain(teams[1]), playerId: teams[1].captainId });
+  await host('judge', { id: 'q', player: 1, correct: true });
+  assert.equal((await snapshot()).question.closed, true);
+  await host('question', { id: 'a', eligible: [0, 1], auction: true, maxStakes: [100, 150] });
+  await post('bid', { id: 'a', token: nonCaptain(teams[0]), stake: 50 }, 409);
+  await post('bid', { id: 'a', token: captain(teams[0]), stake: 101 }, 409);
+  await post('bid', { id: 'a', token: captain(teams[0]), stake: 100 });
+  await post('bid', { id: 'a', token: captain(teams[1]), stake: 150 });
+  assert.deepEqual((await snapshot()).question.auction.submitted, [true, true]);
+  assert.equal((await snapshot()).question.auction.stakes, null);
+  await host('auction-close', { id: 'a' });
+  assert.equal((await snapshot()).question.active, 1);
+  await post('team-responder', { id: 'a', token: captain(teams[1]), playerId: member(teams[1]) });
+  await host('judge', { id: 'a', player: 1, correct: false });
+  question = (await snapshot()).question;
+  assert.equal(question.active, 0);
+  assert.equal(question.responderId, null);
+  await post('team-responder', { id: 'a', token: captain(teams[0]), playerId: member(teams[0]) });
+  await host('judge', { id: 'a', player: 0, correct: true });
+  await host('question', { id: 'f', eligible: [0, 1], final: true, maxStakes: [200, 50] });
+  await post('bid', { id: 'f', token: captain(teams[0]), stake: 180 });
+  await post('bid', { id: 'f', token: captain(teams[1]), stake: 0 });
+  await host('auction-close', { id: 'f' });
+  await post('final-answer', { id: 'f', token: nonCaptain(teams[0]), answer: 'Imposter' }, 409);
+  await post('final-answer', { id: 'f', token: captain(teams[0]), answer: 'Secret team answer' });
+  await post('final-answer', { id: 'f', token: captain(teams[1]), answer: '' });
+  assert.doesNotMatch(JSON.stringify(await snapshot()), /Secret team answer/);
+  await host('final-reveal', { id: 'f' });
+  assert.deepEqual((await host('final-review', { id: 'f' })).entries, [
+    { answer: 'Secret team answer', stake: 180 }, { answer: '', stake: 0 }
+  ]);
+});
+
 async function launch(t, pack, interfaces, directory = root, setup) {
   const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' };
   delete env.TRIVIA_PACK;
@@ -806,6 +904,70 @@ async function joinFromPhone(page, name, avatarId) {
 function scores(page) {
   return page.evaluate('Array.from(document.querySelectorAll("#scores output"), item => Number(item.textContent))');
 }
+
+test('real browser team game: member buzzes, captain nominates and team earns shared points', browserRequired, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  await host.wait(host.ready('#game-mode'), 'mode selector');
+  await host.evaluate('document.querySelector("#game-mode").value = "teams"; document.querySelector("#game-mode").dispatchEvent(new Event("change"))');
+  await host.wait('!document.querySelector("#team-options").hidden', 'team options');
+  const pages = [];
+  for (let id = 0; id < 3; id++) {
+    const page = await newPage(room.player, true);
+    await joinFromPhone(page, 'Player ' + id, 'owl');
+    pages.push(page);
+  }
+  await host.click('#assign-teams');
+  await host.wait('document.querySelectorAll(".team-roster-card").length === 2', 'team roster');
+  const { teams } = await room.snapshot();
+  const nonCaptain = teams[0].members.find(id => id !== teams[0].captainId);
+  assert.ok(Number.isInteger(nonCaptain));
+  await pages[nonCaptain].wait('document.querySelector("#team-profile-form").hidden', 'member cannot configure');
+  for (const team of teams) {
+    const page = pages[team.captainId];
+    await page.fill('#team-name', 'Squad ' + team.id);
+    await page.evaluate('document.querySelector("#team-avatar").value = "dragon"; document.querySelector("#team-avatar").dispatchEvent(new Event("change"))');
+    await page.click('#team-profile-form button');
+    await page.contains('#team-info', 'Squad ' + team.id);
+  }
+  await host.click('#start-game');
+  await host.wait(host.ready('#game .tile'), 'team board');
+  assert.deepEqual(await scores(host), [0, 0]);
+  assert.equal(await host.evaluate('document.querySelector("#scores .score-avatar").getAttribute("src")'), '/core/assets/avatars/dragon.svg');
+  await host.click('#game .tile');
+  await pages[nonCaptain].click('#buzz');
+  await host.contains('#who-answers', 'капитан выбирает');
+  assert.equal(await host.evaluate(host.ready('#correct')), false);
+  const captain = pages[teams[0].captainId];
+  await captain.wait(captain.ready('#team-responder'), 'captain responder selection');
+  assert.equal(await pages[nonCaptain].evaluate(pages[nonCaptain].ready('#team-responder')), false);
+  await captain.evaluate('document.querySelector("#team-responder").value = ' + JSON.stringify(String(nonCaptain)));
+  await captain.click('#team-responder-form button');
+  await host.contains('#who-answers', 'Player ' + nonCaptain);
+  await host.click('#correct');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [100, 0]);
+  for (const id of teams[0].members) await pages[id].contains('#personal-score', '100');
+  await pages[teams[1].captainId].contains('#personal-score', '0');
+  await host.click('#final');
+  await captain.wait(captain.ready('#bid-form button'), 'captain may bid');
+  assert.equal(await pages[nonCaptain].evaluate(pages[nonCaptain].ready('#bid-form button')), false);
+  await captain.fill('#bid', 100);
+  await captain.click('#bid-form button');
+  await pages[teams[1].captainId].click('#bid-form button');
+  await host.click('#open-bid-question');
+  await captain.wait(captain.ready('#final-answer'), 'captain final answer');
+  assert.equal(await pages[nonCaptain].evaluate(pages[nonCaptain].ready('#final-answer')), false);
+  await captain.fill('#final-answer', 'Octopus');
+  await captain.click('#final-answer-form button.primary');
+  await pages[teams[1].captainId].click('#final-pass');
+  await host.click('#reveal');
+  await host.contains('#final-review', 'Octopus');
+  await host.click('[name="final-0"]');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [200, 0]);
+});
 
 test('real browser room completes a regular question and a written final with player receipts', browserRequired, async t => {
   const room = await launch(t, 'demo');

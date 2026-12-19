@@ -138,6 +138,8 @@
   let scene;
   let hostAnswer;
   let profiles = [];
+  let teamGame = false;
+  let roomMembers = [];
   function revealAnswer(answer = hostAnswer) {
     scene.answerRevealed = true;
     scene.answer = answer;
@@ -612,6 +614,7 @@
     let done = false;
     let mainExpired = false;
     let questionCountdown;
+    let shared;
     const deltas = state.names.map(() => 0);
     openQuestionDialog(heading(escapeText(label)) + questionMarkup(card.question, image, false, card.presentation),
       '<div class="question-status"><p id="who-answers" aria-live="polite"></p>' + timerMarkup() + '</div>' +
@@ -644,7 +647,8 @@
         button.disabled = selected !== null || attempted.has(index);
         button.classList.toggle('missed', attempted.has(index));
       }
-      el('judgment').hidden = selected === null;
+      el('judgment').hidden = selected === null || (teamGame && shared?.responderId == null);
+      if (teamGame) el('correct').disabled = el('incorrect').disabled = el('judgment').hidden;
       noAnswer.hidden = !mainExpired || selected !== null || attempted.size > 0;
       finishAfterMiss.hidden = attempted.size === 0 || (selected !== null && !stakeAmounts);
     }
@@ -692,7 +696,7 @@
       }
       status('Отвечает ' + name(selected));
       refresh();
-      el('correct').focus();
+      if (!el('judgment').hidden) el('correct').focus();
     }
     for (const button of responders) {
       button.onclick = () => {
@@ -784,7 +788,6 @@
     }
 
     el('responders').hidden = true;
-    let shared;
     const timeouts = window.TriviaMusicEvents?.watcher((kind,key) => stage?.cue?.(kind,key));
     let offset = 0;
     let lastProcessedMiss;
@@ -807,12 +810,20 @@
       const expiredNotice = 'Время вышло. Ещё можно ответить.';
       if (!takingTurn && mainExpired && el('who-answers').textContent !== expiredNotice) status(expiredNotice);
       if (takingTurn) {
+        if (teamGame && shared.responderId == null) {
+          clock.hidden = true;
+          const message = name(shared.active) + ': капитан выбирает отвечающего';
+          if (el('who-answers').textContent !== message) status(message);
+          return;
+        }
+        clock.hidden = false;
         const answerLeft = Math.max(0, Math.ceil((shared.answerDeadline - now) / 1000));
         if (!shared.closed) timeouts?.observe('answer-timeout',questionId + ':' + shared.active + ':' + shared.answerDeadline,answerLeft);
         paint(answerLeft, settings.answerSeconds);
         const message = 'Время ответа вышло. Оцените ответ игрока ' + name(shared.active);
         if (!answerLeft && el('who-answers').textContent !== message) status(message);
       }
+      if (!takingTurn) clock.hidden = false;
     }
     const unsubscribe = room.subscribe(view => {
       if (view.question?.id !== questionId || done) return;
@@ -823,6 +834,11 @@
         incorrectAnswer();
       }
       if (shared.active !== null && shared.active !== selected) giveTurn(shared.active);
+      if (teamGame && shared.active !== null && shared.responderId != null) {
+        const message = name(shared.active) + ' — отвечает ' + roomMembers[shared.responderId]?.name;
+        if (shared.answerDeadline > Date.now() + offset && el('who-answers').textContent !== message) status(message);
+      }
+      if (teamGame) refresh();
       paintClocks();
     });
     const interval = setInterval(paintClocks, 100);
@@ -1214,6 +1230,74 @@
     el('lobby').hidden = false;
     el('host-game').hidden = true;
     const start = el('start-game');
+    const teamControls = document.createElement('section');
+    teamControls.className = 'team-setup';
+    teamControls.innerHTML = '<label for="game-mode">Режим игры</label>' +
+      '<select id="game-mode"><option value="individual">Индивидуально</option><option value="teams">По командам</option></select>' +
+      '<div id="team-options" hidden><label for="team-count">Количество команд</label>' +
+      '<input id="team-count" type="number" min="2" max="32" value="2">' +
+      '<div class="row"><button id="assign-teams" type="button">Распределить команды</button>' +
+      '<button id="reset-teams" type="button" hidden>Открыть набор игроков</button></div>' +
+      '<p id="team-setup-status" role="status"></p></div>';
+    const lobbyContent = el('lobby-players').parentElement;
+    const rosterColumn = document.createElement('div');
+    el('lobby-players').before(rosterColumn);
+    rosterColumn.append(el('lobby-players'));
+    const teamRoster = document.createElement('div');
+    teamRoster.id = 'team-roster';
+    teamRoster.hidden = true;
+    rosterColumn.append(teamRoster);
+    const launchControls = document.createElement('div');
+    launchControls.className = 'lobby-launch-controls';
+    start.before(launchControls);
+    launchControls.append(teamControls, start);
+    const modeSelect = el('game-mode');
+    const teamCountInput = el('team-count');
+    let updatingTeams = false;
+    async function updateTeams(action, payload) {
+      if (updatingTeams) return;
+      updatingTeams = true;
+      start.disabled = true;
+      modeSelect.disabled = teamCountInput.disabled = true;
+      el('assign-teams').disabled = el('reset-teams').disabled = true;
+      await room.command(action, payload);
+      updatingTeams = false;
+      syncTeamControls(connectionView);
+      start.disabled = starting || !canStart;
+    }
+    function changeMode() {
+      const count = teamCountInput.valueAsNumber;
+      if (!Number.isInteger(count) || count < 2 || count > Number(teamCountInput.max)) {
+        teamCountInput.value = String(connectionView?.teamCount ?? 2);
+        return;
+      }
+      updateTeams('team-mode', { enabled: modeSelect.value === 'teams', count });
+    }
+    modeSelect.onchange = teamCountInput.onchange = changeMode;
+    el('assign-teams').onclick = () => updateTeams('assign-teams');
+    el('reset-teams').onclick = () => updateTeams('reset-teams');
+    function syncTeamControls(view) {
+      if (!view) return;
+      const assigned = Boolean(view.teams?.length);
+      modeSelect.value = view.teamMode ? 'teams' : 'individual';
+      modeSelect.disabled = teamCountInput.disabled = updatingTeams || starting || view.started;
+      teamCountInput.value = String(view.teamCount ?? 2);
+      teamCountInput.max = String(view.settings.maxPlayers);
+      el('team-options').hidden = !view.teamMode;
+      el('team-roster').hidden = !assigned;
+      el('lobby-players').hidden = assigned;
+      el('assign-teams').disabled = updatingTeams || starting || view.players.length < Math.max(view.teamCount, view.settings.minPlayers) || view.players.some(player => !player.ready);
+      el('assign-teams').textContent = assigned ? 'Перераспределить' : 'Распределить команды';
+      el('reset-teams').hidden = !assigned;
+      el('reset-teams').disabled = updatingTeams || starting;
+      el('team-setup-status').textContent = assigned
+        ? 'Капитаны оформили команды: ' + view.teams.filter(team => team.configured).length + ' из ' + view.teams.length + '. Подключение новых игроков закрыто.'
+        : 'Дождитесь готовности игроков и распределите их случайным образом.';
+      const markup = (view.teams || []).map(team => '<section class="team-roster-card">' + avatarMarkup(team) +
+        '<strong>' + escapeText(team.name) + '</strong><span>' + (team.configured ? 'Готова' : 'Ожидает капитана') + '</span>' +
+        '<ul>' + team.members.map(id => '<li>' + escapeText(view.players[id].name) + (id === team.captainId ? ' (капитан)' : '') + '</li>').join('') + '</ul></section>').join('');
+      if (el('team-roster').innerHTML !== markup) el('team-roster').innerHTML = markup;
+    }
     let loaded = false;
     let starting = false;
     let canStart = false;
@@ -1227,12 +1311,14 @@
     };
     start.onclick = async () => {
       starting = true;
+      syncTeamControls(connectionView);
       stage?.newGame?.();
       start.disabled = true;
       if (stage && !connectionView?.launchSetup?.startFinal) await showIntro(0, 'opening');
       if (loaded) return;
       if (await room.command('start')) return;
       starting = false;
+      syncTeamControls(connectionView);
       start.disabled = !canStart;
       if (intro) finishIntro();
       publish();
@@ -1241,7 +1327,9 @@
       connectionView = view;
       joinToggle.disabled = !view.started || !view.joinAddresses?.length;
       if (!view.started && !el('lobby-join').firstElementChild && view.joinAddresses?.length) renderJoin(el('lobby-join'), view);
-      profiles = view.players;
+      teamGame = view.teamMode === true;
+      roomMembers = view.players;
+      profiles = teamGame && view.started ? view.teams : view.players;
       settings = view.settings;
       if (bankMode && view.launchSetup && questionSetup?.roomId !== view.roomId) {
         const { setId } = view.launchSetup;
@@ -1250,6 +1338,7 @@
       }
       if (el('configure-settings')) el('configure-settings').disabled = Boolean(view.started);
       if (!view.started) {
+        syncTeamControls(view);
         const ready = view.players.filter(player => player.ready).length;
         el('lobby-status').textContent = (view.launchSetup?.testMode ? 'Тестовый режим · можно без игроков · ' : '') + 'Готовы ' + ready + ' из ' + view.players.length + ' · игроков от ' + settings.minPlayers + ' до ' + settings.maxPlayers;
         const lobbyMarkup = view.players.map(profile => '<li class="readiness-card ' + (profile.ready ? 'is-ready' : '') + '">' +
@@ -1257,12 +1346,13 @@
           '<span class="readiness-state">' + (profile.ready ? '✓ готов' : '○ ждём') + '</span></li>').join('');
         if (el('lobby-players').innerHTML !== lobbyMarkup) el('lobby-players').innerHTML = lobbyMarkup;
         canStart = (view.launchSetup?.testMode === true || ready >= settings.minPlayers) && ready === view.players.length;
-        start.disabled = starting || !canStart;
+        if (teamGame) canStart = canStart && view.teams?.length === view.teamCount && view.teams.every(team => team.configured);
+        start.disabled = starting || updatingTeams || !canStart;
         return;
       }
       if (loaded) return;
       loaded = true;
-      const names = view.players.map(player => player.name);
+      const names = profiles.map(player => player.name);
       if (state.roomId !== view.roomId) {
         state = { roomId: view.roomId, names, games: { quiz: fresh(names.length) } };
       }

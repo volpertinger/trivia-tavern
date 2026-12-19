@@ -45,6 +45,34 @@
     ['tavern-ghost', 'Летающий гримуар']
   ];
   const avatarChoices = new Map();
+  const details = document.querySelector('.controller-details');
+  const actions = document.querySelector('.controller-actions');
+  const teamInfo = document.createElement('p');
+  teamInfo.id = 'team-info';
+  teamInfo.hidden = true;
+  details.prepend(teamInfo);
+  const teamForm = document.createElement('form');
+  teamForm.id = 'team-profile-form';
+  teamForm.className = 'stake';
+  teamForm.hidden = true;
+  teamForm.innerHTML = '<label for="team-name">Название команды</label><input id="team-name" maxlength="28" required>' +
+    '<label for="team-avatar">Аватар команды</label><select id="team-avatar"></select>' +
+    '<img id="team-avatar-preview" class="profile-avatar" alt="Выбранный аватар">' +
+    '<button class="primary">Сохранить команду</button>';
+  actions.prepend(teamForm);
+  for (const [id, name] of avatars) el('team-avatar').add(new Option(name, id));
+  const previewTeamAvatar = () => { el('team-avatar-preview').src = '/core/assets/avatars/' + el('team-avatar').value + '.svg'; };
+  el('team-avatar').onchange = previewTeamAvatar;
+  const responderForm = document.createElement('form');
+  responderForm.id = 'team-responder-form';
+  responderForm.className = 'stake';
+  responderForm.hidden = true;
+  responderForm.innerHTML = '<label for="team-responder">Кто отвечает?</label><select id="team-responder" required></select>' +
+    '<button class="primary">Назначить отвечающего</button>';
+  actions.append(responderForm);
+  let teamKey;
+  const ownTeam = () => view?.teams?.find(team => team.members.includes(identity?.id));
+  const competitorId = () => view?.teamMode ? ownTeam()?.id : identity?.id;
   let selectedAvatar = 'gnome';
   const avatarOptions = el('avatar-options');
   for (const [id, name] of avatars) {
@@ -94,6 +122,9 @@
   function render() {
     if (!view) return;
     const player = identity?.roomId === view.roomId && view.players[identity.id];
+    const team = player && ownTeam();
+    const captain = !view.teamMode || team?.captainId === player?.id;
+    const contestant = team?.id ?? player?.id;
     const full = view.players.length >= view.settings.maxPlayers;
     join.hidden = Boolean(player);
     join.querySelector('button').disabled = !connected || busy;
@@ -103,6 +134,10 @@
       !player && view.started ? 'Игра уже началась. Укажите имя, которое вводили при входе.' :
         !player && full ? 'Все места заняты. Чтобы вернуться, укажите своё имя.' : player ? 'На связи' : '';
     if (!player) {
+      if (view.teamMode && (view.started || view.teams?.length)) {
+        el('connection').textContent = 'Команды сформированы. Для возврата откройте игру в том же браузере.';
+        join.querySelector('button').disabled = true;
+      }
       const nickname = el('nickname').value.trim().replace(/\s+/g, ' ').toLowerCase();
       const saved = view.players.find(profile => profile.name.toLowerCase() === nickname);
       const selected = avatarChoices.get(saved?.avatarId ?? selectedAvatar);
@@ -111,10 +146,26 @@
       return;
     }
     el('identity').textContent = player.name;
+    teamInfo.hidden = !team;
+    if (team) {
+      const roster = team.members.map(id => view.players[id].name + (id === team.captainId ? ' (капитан)' : '')).join(', ');
+      teamInfo.textContent = team.name + (captain ? ' · Вы капитан' : '') + ': ' + roster;
+      const key = [view.roomId, team.id, team.captainId, ...team.members].join(':');
+      if (key !== teamKey) {
+        teamKey = key;
+        el('team-name').value = team.name;
+        el('team-avatar').value = team.avatarId;
+        previewTeamAvatar();
+        el('team-responder').replaceChildren(...team.members.map(id => new Option(view.players[id].name, String(id))));
+      }
+    } else teamKey = undefined;
+    teamForm.hidden = !team || !captain || view.started;
+    for (const field of teamForm.elements) field.disabled = !connected || busy;
+    responderForm.hidden = true;
     const display = view.display;
     const scene = display?.scene;
     const scores = display?.scores || [];
-    const score = scores[player.id]?.[1] ?? 0;
+    const score = scores[contestant]?.[1] ?? 0;
     el('personal-score').textContent = score + ' очков';
     el('personal-rank').textContent = view.started && scores.length
       ? (1 + scores.filter(([, value]) => value > score).length) + '-е место' : '';
@@ -128,10 +179,10 @@
       answerPanel.textContent = 'Верный ответ: ' + answer;
     }
     const profileAvatar = el('profile-avatar');
-    profileAvatar.src = '/core/assets/avatars/' + player.avatarId + '.svg';
-    profileAvatar.style.setProperty('--profile-color', player.color);
+    profileAvatar.src = '/core/assets/avatars/' + (team ?? player).avatarId + '.svg';
+    profileAvatar.style.setProperty('--profile-color', (team ?? player).color);
     profileAvatar.alt = player.name + ' — выбранная аватарка';
-    el('ready').hidden = view.started;
+    el('ready').hidden = view.started || Boolean(team);
     el('ready').disabled = !connected || busy;
     el('ready').textContent = player.ready ? 'Отменить готовность' : 'Готов';
     el('ready').setAttribute('aria-pressed', String(player.ready));
@@ -142,7 +193,8 @@
       if (gameInfo.textContent !== heading) gameInfo.textContent = heading;
       const status = el('status');
       const message = player.ready ? 'Вы готовы. Ждём ведущего.' : 'Нажмите, когда будете готовы.';
-      if (status.textContent !== message) status.textContent = message;
+      const teamMessage = team ? (team.configured ? 'Команда готова. Ждём начала игры.' : captain ? 'Выберите название и аватар команды.' : 'Капитан оформляет вашу команду.') : message;
+      if (status.textContent !== teamMessage) status.textContent = teamMessage;
       status.dataset.state = 'waiting';
       return;
     }
@@ -154,33 +206,34 @@
     const bidForm = el('bid-form');
     const bidInput = el('bid');
     const bidding = Boolean(auction?.bidding);
-    const eligible = question?.eligible.includes(player.id);
+    const eligible = question?.eligible.includes(contestant);
     const confirmation = currentReceipt(question?.id);
     if (question?.id !== lastQuestionId) {
       lastQuestionId = question?.id;
       bidInput.value = '0';
       finalInput.value = '';
     }
-    const bidAccepted = bidding && eligible && (Boolean(auction.submitted[player.id]) || confirmation.bid !== undefined);
-    bidForm.hidden = !bidding || !eligible || bidAccepted;
+    const bidAccepted = bidding && eligible && (Boolean(auction.submitted[contestant]) || confirmation.bid !== undefined);
+    bidForm.hidden = !bidding || !eligible || bidAccepted || !captain;
     const finalOpen = final && eligible && !bidding && !question.closed && scene?.questionId === question.id;
-    const finalAccepted = final && (Boolean(final.submitted[player.id]) || confirmation.passed !== undefined);
-    finalForm.hidden = !finalOpen || finalAccepted;
-    for (const field of finalForm.elements) field.disabled = !finalOpen || finalAccepted || !connected || busy;
-    el('buzz').hidden = !question || Boolean(auction) || question.closed || Boolean(answer);
+    const finalAccepted = final && (Boolean(final.submitted[contestant]) || confirmation.passed !== undefined);
+    finalForm.hidden = !finalOpen || finalAccepted || !captain;
+    for (const field of finalForm.elements) field.disabled = !finalOpen || finalAccepted || !captain || !connected || busy;
+    el('buzz').hidden = !question || Boolean(auction) || question.closed || Boolean(answer) ||
+      Boolean(team && question.active !== null);
     if (bidding && eligible) {
       const submitted = bidAccepted;
-      const maxStake = auction.maxStakes[identity.id] ?? 0;
+      const maxStake = auction.maxStakes[contestant] ?? 0;
       bidInput.max = String(maxStake);
       const limit = el('bid-limit');
       const range = '0–' + maxStake;
       if (limit.textContent !== range) limit.textContent = range;
-      bidInput.disabled = submitted || !connected || busy;
-      for (const button of bidForm.querySelectorAll('button')) button.disabled = submitted || !connected || busy;
+      bidInput.disabled = submitted || !captain || !connected || busy;
+      for (const button of bidForm.querySelectorAll('button')) button.disabled = submitted || !captain || !connected || busy;
     }
     const now = Date.now() + offset;
     const canBuzz = question && !auction && !bidding && !question.closed && question.active === null &&
-      question.eligible.includes(player.id) && !question.tried.includes(player.id);
+      question.eligible.includes(contestant) && !question.tried.includes(contestant);
     el('buzz').disabled = !canBuzz || !connected || busy;
     let status = 'Ждём вопрос';
     let clockText = '';
@@ -197,17 +250,32 @@
         if (seconds) clockText = 'До сигнала: ' + seconds + ' с';
       }
     } else if (question) {
-      if (question.active === player.id) {
+      if (question.active === contestant) {
         const remaining = Math.ceil((question.answerDeadline - now) / 1000);
         status = remaining > 0 ? 'Вы отвечаете' : 'Время ответа вышло. Ждём решения ведущего.';
         if (remaining > 0) clockText = 'Осталось: ' + remaining + ' с';
-      } else if (question.tried.includes(player.id)) status = 'Вы уже ответили на этот вопрос';
-      else if (auction && question.eligible.includes(player.id)) status = 'Ожидайте своей очереди';
-      else if (question.active !== null) status = 'Отвечает ' + view.players[question.active].name;
+      } else if (question.tried.includes(contestant)) status = 'Вы уже ответили на этот вопрос';
+      else if (auction && question.eligible.includes(contestant)) status = 'Ожидайте своей очереди';
+      else if (question.active !== null) status = 'Отвечает ' + (view.teamMode ? view.teams : view.players)[question.active].name;
       else if (canBuzz) status = question.deadline > now ? 'Можно ответить' : 'Время вышло. Ещё можно ответить.';
       else if (question.closed) status = 'Вопрос завершён';
       else status = 'Эта карточка адресована другому игроку';
     }
+    if (team && question && !question.closed) {
+      if (bidding && eligible && !captain && !bidAccepted) status = 'Капитан выбирает ставку команды';
+      else if (finalOpen && !captain && !finalAccepted) status = 'Капитан отправляет ответ команды';
+      else if (!final && question.tried.includes(contestant)) status = 'Ваша команда уже отвечала на этот вопрос';
+      else if (!final && question.active === contestant) {
+        if (question.responderId == null) {
+          status = captain ? 'Выберите, кто отвечает за команду' : 'Капитан выбирает отвечающего';
+          clockText = '';
+          responderForm.hidden = !captain;
+        } else if (question.responderId !== player.id) {
+          status = 'За команду отвечает ' + view.players[question.responderId].name;
+        }
+      }
+    }
+    for (const field of responderForm.elements) field.disabled = responderForm.hidden || !connected || busy;
     if (gameInfo.textContent !== heading) gameInfo.textContent = heading;
     const prompt = el('player-prompt');
     const questionText = el('player-question');
@@ -228,14 +296,15 @@
     if (clock.textContent !== clockText) clock.textContent = clockText;
     if (display?.finished && display.result) status = display.result;
     else if (!question && scene?.question) status = scene.notice || 'Смотрите на общий экран';
-    const answeringId = connected && question?.active === player.id && !question.closed ? question.id : null;
+    const answeringId = connected && question?.active === contestant && !question.closed &&
+      (!team || question.responderId === player.id) ? question.id : null;
     if (answeringId && answeringId !== lastAnsweringId) {
       try { navigator.vibrate?.(100); } catch {}
     }
     lastAnsweringId = answeringId;
     const statusElement = el('status');
     if (statusElement.textContent !== status) statusElement.textContent = status;
-    statusElement.dataset.state = question?.active === player.id ? 'answering' :
+    statusElement.dataset.state = question?.active === contestant ? 'answering' :
       canBuzz ? 'available' : status.endsWith('принят') || status.startsWith('Ставка принята') ? 'accepted' : 'waiting';
   }
 
@@ -284,9 +353,17 @@
   };
   el('ready').onclick = () => send('ready', { ready: !view.players[identity.id].ready });
   el('buzz').onclick = () => send('buzz', { id: view.question?.id });
+  teamForm.onsubmit = event => {
+    event.preventDefault();
+    send('team-profile', { name: el('team-name').value, avatarId: el('team-avatar').value }, 'Не удалось сохранить команду. Проверьте название и полномочия капитана.');
+  };
+  responderForm.onsubmit = event => {
+    event.preventDefault();
+    send('team-responder', { id: view.question?.id, playerId: Number(el('team-responder').value) }, 'Не удалось назначить отвечающего.');
+  };
   async function submitFinalAnswer(answer) {
     const id = view.question?.id;
-    if (currentReceipt(id).passed !== undefined || view.question?.final?.submitted[identity.id]) return;
+    if (currentReceipt(id).passed !== undefined || view.question?.final?.submitted[competitorId()]) return;
     const result = await send('final-answer', { id, answer }, 'Ответ не принят. Проверьте состояние финала.');
     if (result) rememberReceipt(id, 'passed', !answer);
   }
@@ -306,7 +383,7 @@
     event.preventDefault();
     const stake = Number(el('bid').value);
     if (!Number.isSafeInteger(stake) || stake < 0 || stake > Number(el('bid').max) ||
-      currentReceipt(view.question?.id).bid !== undefined || view.question?.auction?.submitted[identity.id]) return;
+      currentReceipt(view.question?.id).bid !== undefined || view.question?.auction?.submitted[competitorId()]) return;
     const id = view.question?.id;
     const result = await send('bid', { id, stake }, 'Ставка не принята. Проверьте её значение.');
     if (result) rememberReceipt(id, 'bid', stake);

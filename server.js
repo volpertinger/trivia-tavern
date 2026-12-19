@@ -67,6 +67,11 @@ let hostAnswer = null;
 let launchSetup = null;
 const roomId = randomUUID();
 const players = [];
+let teamMode = false;
+let teamCount = 2;
+let teams = [];
+const competitors = () => teamMode ? teams : players;
+const teamOf = player => teams.find(team => team.members.includes(player.id));
 const streams = new Set();
 const packId = process.env.TRIVIA_PACK ?? 'polnoch';
 if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(packId)) {
@@ -139,20 +144,22 @@ const participant = token => players.find(player => player.token === token);
 function snapshot() {
   return {
     roomId, started, settings, launchSetup, joinUrl: joinUrl(), display, lastMiss, now: Date.now(),
+    teamMode, teamCount, teams,
     joinAddresses: joinInterfaces.map(({ name, ip }) => ({ name, url: playerUrl(ip) })),
     players: players.map(({ id, name, ready, avatarId, color }) => ({ id, name, ready, avatarId, color })),
     question: question && {
       id: question.id, eligible: question.eligible, tried: question.tried, active: question.active,
       deadline: question.deadline, remaining: question.remaining,
       answerDeadline: question.answerDeadline, closed: question.closed,
+      ...(teamMode ? { responderId: question.responderId } : {}),
       final: question.final ? {
-        submitted: players.map(player => question.final.answers.has(player.id))
+        submitted: competitors().map(player => question.final.answers.has(player.id))
       } : null,
       auction: question.auction ? {
         bidding: question.bidding,
-        submitted: players.map(player => Object.hasOwn(question.bids, player.id)),
+        submitted: competitors().map(player => Object.hasOwn(question.bids, player.id)),
         maxStakes: question.maxStakes,
-        stakes: question.bidding || question.final ? null : players.map(player => question.bids[player.id] ?? 0)
+        stakes: question.bidding || question.final ? null : competitors().map(player => question.bids[player.id] ?? 0)
       } : null
     }
   };
@@ -163,9 +170,19 @@ function broadcast() {
   for (const stream of streams) stream.write(data);
 }
 
+function beginAttempt(id, now = Date.now()) {
+  question.active = id;
+  question.responderId = null;
+  // In a team game the answer clock starts only after the captain nominates
+  // one of their members (including themselves).
+  question.answerDeadline = teamMode ? null : now + settings.answerSeconds * 1000;
+  question.deadline = null;
+}
+
 function endAttempt(correct) {
   const id = question.active;
   question.active = null;
+  question.responderId = null;
   question.answerDeadline = null;
   if (correct) {
     question.closed = true;
@@ -181,9 +198,7 @@ function endAttempt(correct) {
       question.closed = true;
       question.deadline = null;
     } else {
-      question.active = next;
-      question.answerDeadline = Date.now() + settings.answerSeconds * 1000;
-      question.deadline = null;
+      beginAttempt(next);
     }
     return;
   }
@@ -217,7 +232,26 @@ function command(action, payload) {
   }
   if (action === 'start') {
     if (started || (!launchSetup?.testMode && players.length < settings.minPlayers) || players.some(player => !player.ready)) return false;
+    if (teamMode && (teams.length !== teamCount || teams.some(team => !team.configured))) return false;
     started = true;
+    return true;
+  }
+  if (action === 'team-mode') {
+    if (started || typeof payload.enabled !== 'boolean' || !Number.isInteger(payload.count) ||
+        payload.count < 2 || payload.count > settings.maxPlayers) return false;
+    if (teamMode !== payload.enabled || teamCount !== payload.count) teams = [];
+    teamMode = payload.enabled;
+    teamCount = payload.count;
+    return true;
+  }
+  if (action === 'assign-teams') {
+    if (started || !teamMode || players.length < Math.max(teamCount, settings.minPlayers) ||
+        players.some(player => !player.ready)) return false;
+    teams = require('./core/teams.cjs').distributeTeams(players, teamCount, avatarIds, profileColors);
+    return true;
+  }
+  if (action === 'reset-teams' && !started && teamMode) {
+    teams = [];
     return true;
   }
   if (action === 'settings') {
@@ -228,8 +262,9 @@ function command(action, payload) {
     } catch {
       return false;
     }
-    if (nextSettings.maxPlayers < players.length) return false;
+    if (nextSettings.maxPlayers < players.length || teamMode && nextSettings.maxPlayers < teamCount) return false;
     settings = nextSettings;
+    if (!teamMode) teamCount = Math.min(teamCount, settings.maxPlayers);
     return true;
   }
   if (!started) return false;
@@ -237,19 +272,19 @@ function command(action, payload) {
     if (typeof payload.id !== 'string' || !payload.id.trim() ||
       question && !question.closed ||
       !Array.isArray(payload.eligible) || !payload.eligible.length ||
-      payload.eligible.some(id => !Number.isSafeInteger(id) || !players[id]) ||
+      payload.eligible.some(id => !Number.isSafeInteger(id) || !competitors()[id]) ||
       new Set(payload.eligible).size !== payload.eligible.length) return false;
     lastMiss = null;
     const isFinal = payload.final === true;
     const auction = isFinal || payload.auction === true;
-    if (isFinal && payload.eligible.length !== players.length) return false;
+    if (isFinal && payload.eligible.length !== competitors().length) return false;
     const maxStakes = payload.maxStakes;
-    if (auction && (!Array.isArray(maxStakes) || maxStakes.length !== players.length ||
+    if (auction && (!Array.isArray(maxStakes) || maxStakes.length !== competitors().length ||
       maxStakes.some(value => !Number.isSafeInteger(value) || value < 0))) return false;
     question = {
       id: payload.id, eligible: [...payload.eligible], tried: [], active: null, closed: false,
       remaining: 0, deadline: auction ? null : Date.now() + settings.questionSeconds * 1000,
-      answerDeadline: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null,
+      answerDeadline: null, responderId: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null,
       final: isFinal ? { answers: new Map() } : null
     };
     return true;
@@ -267,9 +302,7 @@ function command(action, payload) {
       .map(([playerId]) => Number(playerId));
     question.bidding = false;
     if (question.eligible.length) {
-      question.active = question.eligible[0];
-      question.answerDeadline = Date.now() + settings.answerSeconds * 1000;
-      question.deadline = null;
+      beginAttempt(question.eligible[0]);
     } else {
       question.closed = true;
       question.deadline = null;
@@ -291,6 +324,7 @@ function command(action, payload) {
     question.tried.length && (question.active === null || question.auction)) {
     question.closed = true;
     question.active = null;
+    question.responderId = null;
     question.deadline = null;
     question.answerDeadline = null;
     return true;
@@ -303,7 +337,8 @@ function command(action, payload) {
     return true;
   }
   if (action === 'judge' && question?.id === payload.id && question.active !== null &&
-    question.active === payload.player && typeof payload.correct === 'boolean') {
+    question.active === payload.player && typeof payload.correct === 'boolean' &&
+    (!teamMode || question.responderId !== null)) {
     endAttempt(payload.correct);
     return true;
   }
@@ -336,8 +371,8 @@ function playerAction(action, data) {
     const name = typeof data.name === 'string' ? data.name.trim().replace(/\s+/g, ' ') : '';
     if (!name || name.length > 28) return null;
     const existing = players.find(player => player.name.toLowerCase() === name.toLowerCase());
-    if (existing) return playerIdentity(existing);
-    if (action === 'reconnect' || started || players.length >= settings.maxPlayers) return null;
+    if (existing) return !teamMode || existing.token === data.token ? playerIdentity(existing) : null;
+    if (action === 'reconnect' || started || teams.length || players.length >= settings.maxPlayers) return null;
     const avatarId = avatarIds.includes(data.avatarId) ? data.avatarId : avatarIds[players.length % avatarIds.length];
     const player = {
       id: players.length, name, token: randomUUID(), ready: false, avatarId,
@@ -349,33 +384,48 @@ function playerAction(action, data) {
   const player = participant(data.token);
   if (!player) return null;
   if (action === 'reconnect') return playerIdentity(player);
-  if (action === 'ready' && !started) {
+  if (action === 'ready' && !started && !teams.length) {
     player.ready = data.ready === true;
     return {};
   }
+  const team = teamOf(player);
+  const competitorId = teamMode ? team?.id : player.id;
+  const captain = !teamMode || team?.captainId === player.id;
+  if (action === 'team-profile') {
+    const name = typeof data.name === 'string' ? data.name.trim().replace(/\s+/g, ' ') : '';
+    if (started || !team || !captain || !name || name.length > 28 || !avatarIds.includes(data.avatarId) ||
+        teams.some(other => other !== team && other.name.toLowerCase() === name.toLowerCase())) return null;
+    Object.assign(team, { name, avatarId: data.avatarId, configured: true });
+    return {};
+  }
+  if (action === 'team-responder') {
+    if (!team || !captain || !question || question.closed || question.id !== data.id ||
+        question.active !== team.id || question.responderId !== null || !team.members.includes(data.playerId)) return null;
+    question.responderId = data.playerId;
+    question.answerDeadline = Date.now() + settings.answerSeconds * 1000;
+    return {};
+  }
   if (action === 'bid') {
-    if (!question?.auction || !question.bidding || question.id !== data.id ||
-      !question.eligible.includes(player.id) ||
-      Object.hasOwn(question.bids, player.id) || !Number.isSafeInteger(data.stake) ||
-      data.stake < 0 || data.stake > question.maxStakes[player.id]) return null;
-    question.bids[player.id] = data.stake;
+    if (!captain || !question?.auction || !question.bidding || question.id !== data.id ||
+      !question.eligible.includes(competitorId) ||
+      Object.hasOwn(question.bids, competitorId) || !Number.isSafeInteger(data.stake) ||
+      data.stake < 0 || data.stake > question.maxStakes[competitorId]) return null;
+    question.bids[competitorId] = data.stake;
     return {};
   }
   if (action === 'final-answer') {
-    if (!question?.final || question.bidding || question.closed || question.id !== data.id ||
-        !question.eligible.includes(player.id) || question.final.answers.has(player.id) ||
+    if (!captain || !question?.final || question.bidding || question.closed || question.id !== data.id ||
+        !question.eligible.includes(competitorId) || question.final.answers.has(competitorId) ||
         typeof data.answer !== 'string' || data.answer.length > 500) return null;
-    question.final.answers.set(player.id, data.answer.trim());
+    question.final.answers.set(competitorId, data.answer.trim());
     return {};
   }
   if (action !== 'buzz' || !question || question.final || question.auction && question.bidding ||
     question.closed || question.active !== null || question.id !== data.id ||
-    !question.eligible.includes(player.id) || question.tried.includes(player.id)) return null;
+    !question.eligible.includes(competitorId) || question.tried.includes(competitorId)) return null;
   const now = Date.now();
   question.remaining = Math.max(0, question.deadline - now);
-  question.deadline = null;
-  question.active = player.id;
-  question.answerDeadline = now + settings.answerSeconds * 1000;
+  beginAttempt(competitorId, now);
   return {};
 }
 
@@ -427,7 +477,7 @@ const server = http.createServer(async (req, res) => {
       if (route === '/api/host' && data.action === 'final-review') {
         if (question?.id !== data.id || !question.final || !question.closed) return json(res, 409, {});
         return json(res, 200, {
-          entries: players.map(({ id }) => ({ answer: question.final.answers.get(id), stake: question.bids[id] }))
+          entries: competitors().map(({ id }) => ({ answer: question.final.answers.get(id), stake: question.bids[id] }))
         });
       }
       const result = route === '/api/host' ? (command(data.action, data) ? {} : null) :
