@@ -25,15 +25,10 @@ function fixture() {
   const inputs = [];
   const elements = new Map();
   const el = id => {
-    if (!elements.has(id)) elements.set(id, {});
+    if (!elements.has(id)) elements.set(id, { dataset: {}, setAttribute(name, value) { this[name] = value; } });
     return elements.get(id);
   };
   el('offline-stakes').elements = { namedItem: key => ({ valueAsNumber: inputs[Number(key.slice(6))] }) };
-  const judgments = [false, true, false, true];
-  el('final-review').querySelector = selector => {
-    const index = Number(selector.match(/final-(\d+)/)[1]);
-    return { checked: judgments[index] };
-  };
   const turns = [];
   const outcomes = [];
   let markup;
@@ -91,6 +86,17 @@ test('offline final reveals on request and settles each stake once the host judg
   assert.equal(game.revealed, true);
   assert.match(game.el('final-review').innerHTML, /Correct answer/);
   assert.doesNotMatch(game.el('final-review').innerHTML, /disabled/);
+  assert.equal(game.el('commit').disabled, true);
+  game.el('commit').onclick();
+  assert.deepEqual(game.outcomes, []);
+  game.el('final-0-incorrect').onclick();
+  game.el('final-1-correct').onclick();
+  game.el('final-2-pass').onclick();
+  assert.equal(game.el('commit').disabled, true); // zero stake still needs a verdict
+  game.el('final-3-correct').onclick();
+  assert.equal(game.el('commit').disabled, false);
+  assert.match(game.el('final-delta-1').textContent, /\+1200.*2400/);
+  assert.deepEqual(game.outcomes, []);
   game.el('commit').onclick();
   assert.deepEqual(game.outcomes, [[[-200, 1200, -300, 0], null, true]]);
   assert.equal(game.results, 1);
