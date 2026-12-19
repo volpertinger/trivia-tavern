@@ -255,6 +255,17 @@ function command(action, payload) {
     teams = [];
     return true;
   }
+  // Host-only replacement of a captain, not a reassignment of the team or
+  // its submissions. The expected captain acts as a stale-request guard.
+  if (action === 'change-captain') {
+    if (!teamMode || !Number.isSafeInteger(payload.teamId) ||
+        !Number.isSafeInteger(payload.expectedCaptainId) || !Number.isSafeInteger(payload.playerId)) return false;
+    const team = teams[payload.teamId];
+    if (!team || team.captainId !== payload.expectedCaptainId ||
+        team.captainId === payload.playerId || !team.members.includes(payload.playerId)) return false;
+    team.captainId = payload.playerId;
+    return true;
+  }
   if (action === 'settings') {
     if (started || !payload.settings) return false;
     let nextSettings;
