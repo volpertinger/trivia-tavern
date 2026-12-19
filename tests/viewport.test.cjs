@@ -26,6 +26,7 @@ const cases = [
   ['offline', '/games/demo/index.html', 1024, 576],
   ['ranking-10', '/games/demo/index.html', 360, 640],
   ['ranking-32', '/games/demo/index.html', 1024, 576],
+  ['final-32', '/games/demo/index.html', 1024, 576],
   ['phone', '/games/polnoch/player.html', 320, 568],
   ['phone', '/games/demo/player.html', 390, 720],
 ];
@@ -34,12 +35,12 @@ async function checkViewport(mode, url, width, height) {
   const frame = document.createElement('iframe');
   frame.width = width;
   frame.height = height;
-  if (mode.startsWith('ranking-')) {
+  if (mode.startsWith('ranking-') || mode === 'final-32') {
     const count = Number(mode.split('-')[1]);
     const names = Array.from({ length: count }, (_, i) => 'Очень длинное имя игрока ' + i);
     const scores = names.map((_, i) => i < 2 ? 9999 : 1000 - i);
     localStorage.setItem('party-games:demo:v1:individual', JSON.stringify({
-      names, games: { quiz: { scores, played: [0], final: true, history: [], roundIndex: 0 } }
+      names, games: { quiz: { scores, played: [0], final: mode !== 'final-32', history: [], roundIndex: 0 } }
     }));
   }
   frame.src = url;
@@ -110,7 +111,7 @@ async function checkViewport(mode, url, width, height) {
             } };
             result = { board: simulatedBoard };
           } else if (command.action === 'recover') {
-            result = { board: simulatedBoard ?? null, view: { ...simulatedView, boardVersion: simulatedBoard?.version }, context: null, marks: [] };
+            result = { board: simulatedBoard ?? null, view: { ...simulatedView, boardVersion: simulatedBoard?.version }, context: null, judgments: [] };
           } else if (command.action === 'board-update') {
             simulatedBoard.game.introShownRound = command.index;
             simulatedBoard.version++;
@@ -227,6 +228,7 @@ async function checkViewport(mode, url, width, height) {
         check(position('#reveal') === reveal, 'long final question moved the reveal button');
         get('#reveal').click();
         visible('#commit');
+        check(get('#commit').disabled, 'unjudged final can be settled');
         check(position('#commit') === reveal && position('#cancel-final') === cancel,
           'revealing the final answer moved its controls');
       }
@@ -246,6 +248,22 @@ async function checkViewport(mode, url, width, height) {
       check(get('#clue-label').textContent === 'Тема · 100', 'private phone omits category and points');
       check(get('#answer').textContent === 'Только ведущему', 'private phone omits answer');
       visible('#answer', '.private-clue');
+      noPageScroll();
+    } else if (mode === 'final-32') {
+      get('#final').click();
+      get('[form="offline-stakes"]').click();
+      get('#reveal').click();
+      check(doc.querySelectorAll('.final-verdict-row').length === 32, 'final review omits competitors');
+      check(get('#commit').disabled, 'unjudged final can be settled');
+      visible('#final-review-progress');
+      const progressBefore = position('#final-review-progress');
+      get('#final-row-31').scrollIntoView({ block: 'center' });
+      visible('#final-31-pass', '.question-content');
+      get('#final-31-pass').click();
+      check(get('#final-row-31').dataset.verdict === 'pass', 'last row cannot be graded');
+      check(get('#final-review-progress').textContent.includes('1 из 32'), 'incorrect final progress');
+      check(position('#final-review-progress') === progressBefore, 'progress scrolls away');
+      visible('#commit');
       noPageScroll();
     } else if (mode.startsWith('ranking-')) {
       get('#final').click();
