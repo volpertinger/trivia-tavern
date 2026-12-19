@@ -67,7 +67,7 @@
   responderForm.id = 'team-responder-form';
   responderForm.className = 'stake';
   responderForm.hidden = true;
-  responderForm.innerHTML = '<label for="team-responder">Кто отвечает?</label><select id="team-responder" required></select>' +
+  responderForm.innerHTML = '<label for="team-responder">Кто отвечает? (необязательно)</label><select id="team-responder" required></select>' +
     '<button class="primary">Назначить отвечающего</button>';
   actions.append(responderForm);
   let teamKey;
@@ -267,9 +267,8 @@
       else if (!final && question.tried.includes(contestant)) status = 'Ваша команда уже отвечала на этот вопрос';
       else if (!final && question.active === contestant) {
         if (question.responderId == null) {
-          status = captain ? 'Выберите, кто отвечает за команду' : 'Капитан выбирает отвечающего';
-          clockText = '';
-          responderForm.hidden = !captain;
+          if (question.answerDeadline > now) status = 'Ваша команда отвечает';
+          responderForm.hidden = !captain || question.answerDeadline <= now;
         } else if (question.responderId !== player.id) {
           status = 'За команду отвечает ' + view.players[question.responderId].name;
         }
@@ -296,8 +295,7 @@
     if (clock.textContent !== clockText) clock.textContent = clockText;
     if (display?.finished && display.result) status = display.result;
     else if (!question && scene?.question) status = scene.notice || 'Смотрите на общий экран';
-    const answeringId = connected && question?.active === contestant && !question.closed &&
-      (!team || question.responderId === player.id) ? question.id : null;
+    const answeringId = connected && question?.active === contestant && !question.closed ? question.id : null;
     if (answeringId && answeringId !== lastAnsweringId) {
       try { navigator.vibrate?.(100); } catch {}
     }

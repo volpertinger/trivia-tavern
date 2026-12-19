@@ -72,6 +72,7 @@ let teamCount = 2;
 let teams = [];
 const competitors = () => teamMode ? teams : players;
 const teamOf = player => teams.find(team => team.members.includes(player.id));
+const answerDuration = () => settings.answerSeconds + (teamMode ? 5 : 0);
 const streams = new Set();
 const packId = process.env.TRIVIA_PACK ?? 'polnoch';
 if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(packId)) {
@@ -151,7 +152,7 @@ function snapshot() {
       id: question.id, eligible: question.eligible, tried: question.tried, active: question.active,
       deadline: question.deadline, remaining: question.remaining,
       answerDeadline: question.answerDeadline, closed: question.closed,
-      ...(teamMode ? { responderId: question.responderId } : {}),
+      ...(teamMode ? { responderId: question.responderId, answerSeconds: answerDuration() } : {}),
       final: question.final ? {
         submitted: competitors().map(player => question.final.answers.has(player.id))
       } : null,
@@ -173,9 +174,9 @@ function broadcast() {
 function beginAttempt(id, now = Date.now()) {
   question.active = id;
   question.responderId = null;
-  // In a team game the answer clock starts only after the captain nominates
-  // one of their members (including themselves).
-  question.answerDeadline = teamMode ? null : now + settings.answerSeconds * 1000;
+  // Teams have five extra seconds to discuss and choose their spokesperson.
+  // Nomination is optional and does not change the running deadline.
+  question.answerDeadline = now + answerDuration() * 1000;
   question.deadline = null;
 }
 
@@ -337,8 +338,7 @@ function command(action, payload) {
     return true;
   }
   if (action === 'judge' && question?.id === payload.id && question.active !== null &&
-    question.active === payload.player && typeof payload.correct === 'boolean' &&
-    (!teamMode || question.responderId !== null)) {
+    question.active === payload.player && typeof payload.correct === 'boolean') {
     endAttempt(payload.correct);
     return true;
   }
@@ -402,7 +402,6 @@ function playerAction(action, data) {
     if (!team || !captain || !question || question.closed || question.id !== data.id ||
         question.active !== team.id || question.responderId !== null || !team.members.includes(data.playerId)) return null;
     question.responderId = data.playerId;
-    question.answerDeadline = Date.now() + settings.answerSeconds * 1000;
     return {};
   }
   if (action === 'bid') {

@@ -647,7 +647,7 @@
         button.disabled = selected !== null || attempted.has(index);
         button.classList.toggle('missed', attempted.has(index));
       }
-      el('judgment').hidden = selected === null || (teamGame && shared?.responderId == null);
+      el('judgment').hidden = selected === null;
       if (teamGame) el('correct').disabled = el('incorrect').disabled = el('judgment').hidden;
       noAnswer.hidden = !mainExpired || selected !== null || attempted.size > 0;
       finishAfterMiss.hidden = attempted.size === 0 || (selected !== null && !stakeAmounts);
@@ -810,17 +810,11 @@
       const expiredNotice = 'Время вышло. Ещё можно ответить.';
       if (!takingTurn && mainExpired && el('who-answers').textContent !== expiredNotice) status(expiredNotice);
       if (takingTurn) {
-        if (teamGame && shared.responderId == null) {
-          clock.hidden = true;
-          const message = name(shared.active) + ': капитан выбирает отвечающего';
-          if (el('who-answers').textContent !== message) status(message);
-          return;
-        }
         clock.hidden = false;
         const answerLeft = Math.max(0, Math.ceil((shared.answerDeadline - now) / 1000));
         if (!shared.closed) timeouts?.observe('answer-timeout',questionId + ':' + shared.active + ':' + shared.answerDeadline,answerLeft);
-        paint(answerLeft, settings.answerSeconds);
-        const message = 'Время ответа вышло. Оцените ответ игрока ' + name(shared.active);
+        paint(answerLeft, shared.answerSeconds ?? settings.answerSeconds);
+        const message = 'Время ответа вышло. Оцените ответ ' + (teamGame ? 'команды ' : 'игрока ') + name(shared.active);
         if (!answerLeft && el('who-answers').textContent !== message) status(message);
       }
       if (!takingTurn) clock.hidden = false;
