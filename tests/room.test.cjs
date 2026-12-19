@@ -120,6 +120,75 @@ test('team room authorizes captains, locks attempts per team and collects team a
   ]);
 });
 
+test('host can replace only a current captain with another team member without changing any submissions or deadline', { timeout: 20_000 }, async t => {
+  const { post, request, snapshot } = await launch(t, 'demo');
+  const host = (action, fields = {}, status = 200) => post('host', { action, ...fields }, status);
+  const people = [];
+  for (let id = 0; id < 4; id++) {
+    people.push(await post('join', { name: 'Player ' + id }));
+    await post('ready', { token: people[id].token, ready: true });
+  }
+  await host('change-captain', { teamId: 0, expectedCaptainId: 0, playerId: 1 }, 409);
+  await host('team-mode', { enabled: true, count: 2 });
+  await host('assign-teams');
+  const { teams } = await snapshot();
+  const [first, second] = teams;
+  const original = first.captainId;
+  const replacement = first.members.find(id => id !== original);
+  const token = id => people[id].token;
+  const change = (from, to, status = 200) => host('change-captain', { teamId: first.id, expectedCaptainId: from, playerId: to }, status);
+  const unauthorized = await request('/api/host', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'change-captain', teamId: first.id, expectedCaptainId: original, playerId: replacement }) });
+  assert.equal(unauthorized.status, 403);
+  await unauthorized.text();
+  await post('change-captain', { token: token(original), teamId: first.id, expectedCaptainId: original, playerId: replacement }, 409);
+  await change(original, second.captainId, 409);
+  await change(original, original, 409);
+  await change(original, replacement);
+  await change(original, replacement, 409); // stale request cannot overwrite a later change
+  assert.deepEqual((await snapshot()).teams[0], { ...first, captainId: replacement });
+  await post('team-profile', { token: token(original), name: 'Stale', avatarId: 'owl' }, 409);
+  await post('team-profile', { token: token(replacement), name: 'New team', avatarId: 'dragon' });
+  await post('team-profile', { token: token(second.captainId), name: 'Other team', avatarId: 'owl' });
+  await host('start');
+  const configured = (await snapshot()).teams[0];
+  await host('question', { id: 'q', eligible: [0, 1] });
+  await post('buzz', { id: 'q', token: token(original) });
+  const before = (await snapshot()).question;
+  await change(replacement, original);
+  assert.deepEqual((await snapshot()).question, before);
+  assert.deepEqual((await snapshot()).teams[0], { ...configured, captainId: original });
+  await post('team-responder', { id: 'q', token: token(replacement), playerId: replacement }, 409);
+  await post('team-responder', { id: 'q', token: token(original), playerId: replacement });
+  assert.equal((await snapshot()).question.answerDeadline, before.answerDeadline);
+  await host('judge', { id: 'q', player: first.id, correct: true });
+
+  await host('question', { id: 'final', eligible: [0, 1], final: true, maxStakes: [200, 50] });
+  await change(original, replacement);
+  await post('bid', { id: 'final', token: token(original), stake: 100 }, 409);
+  await post('bid', { id: 'final', token: token(replacement), stake: 180 });
+  await host('auction-close', { id: 'final' }, 409); // the other team is still required
+  await change(replacement, original);
+  await post('bid', { id: 'final', token: token(original), stake: 1 }, 409);
+  assert.deepEqual((await snapshot()).question.auction.submitted, [true, false]);
+  await post('bid', { id: 'final', token: token(second.captainId), stake: 0 });
+  await host('auction-close', { id: 'final' });
+  const beforeFinal = (await snapshot()).question;
+  await change(original, replacement);
+  assert.deepEqual((await snapshot()).question, beforeFinal);
+  await post('final-answer', { id: 'final', token: token(original), answer: 'Former captain' }, 409);
+  await post('final-answer', { id: 'final', token: token(replacement), answer: 'Secret team answer' });
+  await change(replacement, original);
+  assert.doesNotMatch(JSON.stringify(await snapshot()), /Secret team answer/);
+  await post('final-answer', { id: 'final', token: token(original), answer: 'Overwrite' }, 409);
+  await host('final-reveal', { id: 'final' }, 409); // no forced final completion
+  await post('final-answer', { id: 'final', token: token(second.captainId), answer: '' });
+  await host('final-reveal', { id: 'final' });
+  assert.deepEqual((await host('final-review', { id: 'final' })).entries, [
+    { answer: 'Secret team answer', stake: 180 }, { answer: '', stake: 0 }
+  ]);
+});
+
 async function launch(t, pack, interfaces, directory = root, setup) {
   const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' };
   delete env.TRIVIA_PACK;
@@ -970,6 +1039,86 @@ test('real browser team game: member buzzes, timer starts immediately and team e
   await captain.fill('#final-answer', 'Octopus');
   await captain.click('#final-answer-form button.primary');
   await pages[teams[1].captainId].click('#final-pass');
+  await host.click('#reveal');
+  await host.contains('#final-review', 'Octopus');
+  await host.click('[name="final-0"]');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [200, 0]);
+});
+
+test('real browser host can replace a captain from the active final without clearing its phase or receipts', browserRequired, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  await host.wait(host.ready('#game-mode'), 'mode selector');
+  await host.evaluate('document.querySelector("#game-mode").value = "teams"; document.querySelector("#game-mode").dispatchEvent(new Event("change"))');
+  await host.wait('!document.querySelector("#team-options").hidden', 'team options');
+  const pages = [];
+  for (let id = 0; id < 3; id++) {
+    const page = await newPage(room.player, true);
+    await joinFromPhone(page, 'Player ' + id, 'owl');
+    pages.push(page);
+  }
+  await host.click('#assign-teams');
+  await host.wait('document.querySelectorAll(".team-roster-card").length === 2', 'assigned teams');
+  const { teams } = await room.snapshot();
+  const original = teams[0].captainId;
+  const replacement = teams[0].members.find(id => id !== original);
+  const other = teams[1].captainId;
+  async function changeCaptain(button, candidate) {
+    assert.equal(await host.evaluate('(() => { const el = document.querySelector(' + JSON.stringify(button) + '); const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()'), true, 'captain action is visible and not obstructed');
+    await host.click(button);
+    await host.wait('document.querySelector("#captain-dialog").open', 'captain dialog');
+    assert.equal(await host.evaluate('document.querySelector("#captain-confirm").disabled'), true);
+    await host.evaluate('document.querySelector("#captain-player-select").value = ' + JSON.stringify(String(candidate)) + '; document.querySelector("#captain-player-select").dispatchEvent(new Event("change"))');
+    await host.click('#captain-confirm');
+    await host.wait('!document.querySelector("#captain-dialog").open', 'captain confirmed');
+    await pages[candidate].contains('#team-info', 'Вы капитан');
+    assert.equal((await room.snapshot()).teams[0].captainId, candidate);
+  }
+  // The same management action is available before the game and in the final.
+  await changeCaptain('#players', replacement);
+  for (const [id, label] of [[replacement, 'Squad 0'], [other, 'Squad 1']]) {
+    await pages[id].fill('#team-name', label);
+    await pages[id].click('#team-profile-form button');
+    await pages[id].contains('#team-info', label);
+  }
+  await host.click('#start-game');
+  await host.wait(host.ready('#game .tile'), 'game');
+  await host.click('#game .tile');
+  await pages[original].click('#buzz');
+  await host.click('#correct');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [100, 0]);
+  await host.click('#final');
+  await pages[replacement].wait(pages[replacement].ready('#bid-form button'), 'captain stake');
+  const beforeBid = (await room.snapshot()).question;
+  await host.click('#change-captain-question');
+  await host.click('#captain-cancel');
+  assert.equal(await host.evaluate('document.querySelector("#dialog").open'), true);
+  assert.deepEqual((await room.snapshot()).question, beforeBid);
+  await changeCaptain('#change-captain-question', original);
+  assert.equal(await host.evaluate('document.querySelector("#dialog").open'), true);
+  assert.deepEqual((await room.snapshot()).question, beforeBid);
+  await pages[original].wait(pages[original].ready('#bid-form button'), 'replacement stake');
+  await pages[replacement].wait('document.querySelector("#bid-form").hidden', 'former captain cannot bid');
+  await pages[original].fill('#bid', 100);
+  await pages[original].click('#bid-form button');
+  await pages[original].contains('#status', 'Ставка принята');
+  assert.equal(await host.evaluate('document.querySelector("#open-bid-question").disabled'), true);
+  await pages[other].click('#bid-form button');
+  await host.click('#open-bid-question');
+  await pages[original].wait(pages[original].ready('#final-answer'), 'written final');
+  const beforeAnswer = (await room.snapshot()).question;
+  await changeCaptain('#change-captain-question', replacement);
+  assert.equal(await host.evaluate('document.querySelector("#dialog").open'), true);
+  assert.deepEqual((await room.snapshot()).question, beforeAnswer);
+  await pages[original].wait('document.querySelector("#final-answer-form").hidden', 'former captain cannot answer');
+  await pages[replacement].fill('#final-answer', 'Octopus');
+  await pages[replacement].click('#final-answer-form button.primary');
+  await pages[replacement].contains('#status', 'Ответ принят');
+  assert.equal(await host.evaluate('document.querySelector("#reveal").disabled'), true);
+  await pages[other].click('#final-pass');
   await host.click('#reveal');
   await host.contains('#final-review', 'Octopus');
   await host.click('[name="final-0"]');
