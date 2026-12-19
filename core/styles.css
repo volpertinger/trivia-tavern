@@ -917,3 +917,30 @@ body:has(#players:not([hidden])) .question-actions:has(.question-navigation) {
 
 /* Keep persistent controls in place while unavailable. */
 .wrap > header button:disabled, #host-game > .footer button:disabled { background: var(--bg); color: var(--muted); border-color: var(--line); border-style: dashed; cursor: not-allowed; }
+.lobby-launch-controls { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; justify-content: space-between; }
+.team-setup { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; flex: 1 1 auto; min-width: 0; }
+.team-setup > * + * { margin-top: 0; }
+.team-setup select, .team-setup input, #team-profile-form select, #team-responder-form select {
+  width: 100%;
+  min-width: 0;
+  padding: .55rem;
+  font: inherit;
+  color: inherit;
+  background: var(--dialog);
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+}
+#team-count { max-width: 8rem; }
+#game-mode { width: auto; max-width: 100%; }
+#team-options { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; }
+#team-setup-status { flex-basis: 100%; font-size: .85rem; }
+#team-options[hidden], #team-profile-form[hidden], #team-responder-form[hidden], #team-roster[hidden], #lobby-players[hidden] { display: none; }
+#team-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem; }
+.team-roster-card { border: 1px solid currentColor; border-radius: .55rem; padding: .65rem; min-width: 0; overflow-wrap: anywhere; }
+.team-roster-card > strong, .team-roster-card > span { display: block; }
+.team-roster-card ul { margin: .35rem 0 0; padding-left: 1.25rem; }
+#team-info { overflow-wrap: anywhere; }
+#team-avatar-preview { justify-self: center; width: 3.5rem; height: 3.5rem; }
+#team-profile-form, #team-responder-form { display: grid; gap: .3rem; }
+#team-name { max-width: none; width: 100%; }
+#team-profile-form select, #team-responder-form select { min-height: 44px; }
