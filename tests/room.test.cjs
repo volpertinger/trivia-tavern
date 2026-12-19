@@ -189,6 +189,69 @@ test('host can replace only a current captain with another team member without c
   ]);
 });
 
+test('server ledger restores an active question and settles only once per revision without leaking final entries', { timeout: 20_000 }, async t => {
+  const room = await launch(t, 'demo');
+  const host = (action, fields = {}, status = 200) => room.post('host', { action, ...fields }, status);
+  const players = [];
+  for (const name of ['One', 'Two']) {
+    const player = await room.post('join', { name });
+    players.push(player);
+    await room.post('ready', { token: player.token, ready: true });
+  }
+  await host('start');
+  const setup = { setId: null, background: null, cardCount: 2, roundCount: 1 };
+  await host('init-board', { setup });
+  const context = (kind, cardId, price = 0) => ({ kind, cardId, cardKey: String(cardId ?? 'final'), label: kind, price, miss: 0, deductOnMiss: true });
+  const begin = (id, version, ctx, extra = {}) => host('question', { id, version, context: ctx, eligible: [0, 1], ...extra });
+  await begin('first', 0, context('regular', 0, 100));
+  const open = await host('recover');
+  assert.equal(open.context.cardId, 0);
+  assert.equal(open.board.version, 0);
+  await host('clear', {}, 409);
+  await host('publish', { version: 0, view: { scene: { questionId: 'old', answerRevealed: true, answer: 'leak' } } }, 409);
+  await room.post('buzz', { token: players[0].token, id: 'first' });
+  const active = await host('recover');
+  assert.equal(active.view.question.active, 0);
+  assert.equal(active.view.question.deadline, null);
+  assert.ok(active.view.question.answerDeadline > Date.now());
+  await host('judge', { id: 'first', player: 0, correct: true });
+  assert.equal((await host('recover')).view.question.winner, 0);
+  assert.deepEqual((await host('recover')).board.game.scores, [0, 0]);
+  const receipt = await host('settle', { id: 'first', version: 0 });
+  assert.deepEqual(receipt.board.game.scores, [100, 0]);
+  assert.deepEqual((await room.snapshot()).display.scores, [['One', 100], ['Two', 0]]);
+  assert.deepEqual(await host('settle', { id: 'first', version: 0 }), receipt);
+  assert.equal((await host('recover')).board.game.history.length, 1);
+  await begin('second', 1, context('regular', 1, 200));
+  await host('settle', { id: 'first', version: 0 }); // a delayed receipt cannot touch second
+  assert.equal((await host('recover')).view.question.id, 'second');
+  await room.post('buzz', { token: players[1].token, id: 'second' });
+  await host('judge', { id: 'second', player: 1, correct: true });
+  await host('settle', { id: 'second', version: 1 });
+  await begin('final', 2, context('final', null), { auction: true, final: true, maxStakes: [100, 200] });
+  for (const [id, stake] of [[0, 100], [1, 200]]) await room.post('bid', { id: 'final', token: players[id].token, stake });
+  await host('auction-close', { id: 'final' });
+  await room.post('final-answer', { id: 'final', token: players[0].token, answer: 'secret answer' });
+  await host('final-reveal', { id: 'final' }, 409);
+  const privateBefore = await host('recover');
+  assert.doesNotMatch(JSON.stringify(privateBefore), /secret answer/);
+  const unauthorized = await room.request('/api/host', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'recover' }) });
+  assert.equal(unauthorized.status, 403); await unauthorized.text();
+  await room.post('final-answer', { id: 'final', token: players[1].token, answer: '' });
+  await host('final-reveal', { id: 'final' });
+  await host('review-mark', { id: 'final', player: 0, correct: true });
+  await host('review-mark', { id: 'final', player: 1, correct: true }, 409);
+  assert.deepEqual((await host('recover')).marks, [0]);
+  await host('settle', { id: 'final', version: 2, marks: [] }, 409);
+  assert.doesNotMatch(JSON.stringify(await room.snapshot()), /secret answer|"marks"|"context"/);
+  assert.equal((await host('final-review', { id: 'final' })).entries[0].answer, 'secret answer');
+  const final = await host('settle', { id: 'final', version: 2 });
+  assert.deepEqual(final.board.game.scores, [200, 0]);
+  assert.equal(final.board.game.final, true);
+  assert.deepEqual(await host('settle', { id: 'final', version: 2 }), final);
+  assert.equal((await host('recover')).view.question, null);
+});
+
 async function launch(t, pack, interfaces, directory = root, setup) {
   const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' };
   delete env.TRIVIA_PACK;
@@ -555,7 +618,7 @@ async function settingsFixture(t, source) {
   const directory = await mkdtemp(path.join(tmpdir(), 'trivia-settings-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await cp(path.join(root, 'server.js'), path.join(directory, 'server.js'));
-  for (const file of ['launcher-qr.cjs', 'qrcode.js']) {
+  for (const file of ['launcher-qr.cjs', 'qrcode.js', 'room-state.cjs']) {
     await cp(path.join(root, 'core', file), path.join(directory, 'core', file));
   }
   await cp(path.join(root, 'games', 'demo'), path.join(directory, 'games', 'demo'), { recursive: true });
@@ -951,6 +1014,8 @@ async function openTestBrowser(t) {
     async function click(value) {
       await wait(ready(value), value);
       await evaluate(selector(value) + '.click()');
+      // Settlement is now a server transaction, not a synchronous DOM edit.
+      if (value === '#commit') await wait('!document.querySelector("#commit") || !document.querySelector("#dialog").open', 'settlement acknowledged');
     }
     async function fill(value, text) {
       await wait(ready(value), value);
@@ -1212,6 +1277,185 @@ test('real browser room completes a regular question and a written final with pl
   assert.match(await host.evaluate('document.querySelector(".stage-results li:first-child").textContent'), /200/);
 });
 
+test('host refresh and fresh browser restore question, attempt, reveal, stakes, final answers and grading', { ...browserRequired, timeout: 90_000 }, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  let host = await newPage(room.host);
+  const anna = await newPage(room.player, true);
+  const boris = await newPage(room.player, true);
+  await joinFromPhone(anna, 'Anna', 'owl');
+  await joinFromPhone(boris, 'Boris', 'dragon');
+  await host.click('#start-game');
+  await host.click('#game .tile');
+  await anna.wait(anna.ready('#buzz'), 'question opened');
+  const question = (await room.snapshot()).question;
+  await host.reload();
+  await host.contains('#who-answers', 'Кто готов');
+  assert.deepEqual((await room.snapshot()).question, question);
+  await anna.click('#buzz');
+  await host.contains('#who-answers', 'Anna');
+  const attempt = (await room.snapshot()).question;
+  await host.evaluate('localStorage.clear()');
+  await host.reload(); // no client-side board or question snapshot remains
+  await host.contains('#who-answers', 'Anna');
+  assert.deepEqual((await room.snapshot()).question, attempt);
+  await host.click('#incorrect');
+  await boris.wait(boris.ready('#buzz'), 'next attempt');
+  const missed = (await room.snapshot()).question;
+  await host.reload();
+  await host.wait('document.querySelector("#scores .player.missed input")?.value === "Anna"', 'restored missed participant');
+  assert.deepEqual((await room.snapshot()).question, missed);
+  await boris.click('#buzz');
+  await host.contains('#who-answers', 'Boris');
+  await host.click('#correct');
+  await host.wait(host.ready('#commit'), 'revealed');
+  const revealed = (await room.snapshot()).question;
+  await host.reload();
+  await host.contains('#revealed-clue', 'В Евразии.');
+  assert.deepEqual((await room.snapshot()).question, revealed);
+  assert.deepEqual(await scores(host), [0, 0]);
+  await host.click('#commit');
+  await host.reload();
+  await host.wait(host.ready('#final'), 'saved board');
+  assert.deepEqual(await scores(host), [0, 100]);
+  await host.click('#final');
+  await anna.click('#bid-form button');
+  await anna.contains('#status', 'Ставка принята');
+  const bids = (await room.snapshot()).question;
+  await host.reload();
+  await host.contains('#bid-progress', '1 из 2');
+  assert.deepEqual((await room.snapshot()).question, bids);
+  assert.equal(await host.evaluate(host.ready('#open-bid-question')), false);
+  await boris.fill('#bid', 100);
+  await boris.click('#bid-form button');
+  await host.click('#open-bid-question');
+  await anna.click('#final-pass');
+  await anna.contains('#status', 'Пас принят');
+  const written = (await room.snapshot()).question;
+  // New browser context receives the same server state, without storage.
+  host = await newPage(room.host);
+  await host.contains('#final-readiness', '1 из 2');
+  assert.deepEqual((await room.snapshot()).question, written);
+  assert.equal(await host.evaluate(host.ready('#reveal')), false);
+  await boris.fill('#final-answer', 'Recovered secret');
+  await boris.click('#final-answer-form button.primary');
+  await host.click('#reveal');
+  await host.contains('#final-review', 'Recovered secret');
+  await host.click('[name="final-1"]');
+  await host.wait(host.ready('#commit'), 'grade acknowledged');
+  await host.reload();
+  await host.contains('#final-review', 'Recovered secret');
+  assert.equal(await host.evaluate('document.querySelector("[name=final-1]").checked'), true);
+  assert.doesNotMatch(JSON.stringify(await room.snapshot()), /Recovered secret/);
+  await host.click('#commit');
+  await host.reload();
+  await host.contains('#turn', 'Викторина завершена');
+  assert.deepEqual(await scores(host), [0, 200]);
+  assert.equal((await room.snapshot()).question, null);
+});
+
+test('auction refresh restores a deducted wager and next answer timer before atomic settlement', { ...browserRequired, timeout: 90_000 }, async t => {
+  const room = await launch(t, 'polnoch', undefined, root, { setId: 'polnoch-complete', testMode: true });
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  const anna = await newPage(room.player, true);
+  const boris = await newPage(room.player, true);
+  await joinFromPhone(anna, 'Anna', 'owl');
+  await joinFromPhone(boris, 'Boris', 'dragon');
+  await host.click('#start-game');
+  for (const [id, page, name] of [[0, anna, 'Anna'], [1, boris, 'Boris']]) {
+    await host.click('[data-card="' + id + '"]');
+    await page.click('#buzz');
+    await host.contains('#who-answers', name);
+    await host.click('#correct');
+    await host.click('#commit');
+  }
+  await host.click('[data-card="4"]');
+  await anna.fill('#bid', 100); await anna.click('#bid-form button');
+  await boris.fill('#bid', 150); await boris.click('#bid-form button');
+  await host.contains('#bid-progress', '2 из 2');
+  await host.reload();
+  await host.contains('#bid-progress', '2 из 2');
+  await host.click('#open-bid-question');
+  await host.contains('#who-answers', 'Boris');
+  await host.click('#incorrect');
+  await host.contains('#who-answers', 'Anna');
+  const missed = (await room.snapshot()).question;
+  await host.reload();
+  await host.contains('#who-answers', 'Anna');
+  assert.deepEqual((await room.snapshot()).question, missed);
+  await host.click('#correct');
+  await host.wait(host.ready('#commit'), 'auction reveal');
+  await host.reload();
+  await host.wait(host.ready('#commit'), 'restored auction reveal');
+  assert.deepEqual(await scores(host), [100, 200]);
+  await host.click('#commit');
+  await host.reload();
+  await host.wait('document.querySelector("[data-card=\\"4\\"]")?.disabled', 'auction recorded');
+  assert.deepEqual(await scores(host), [200, 50]);
+});
+
+test('test preview keeps its ID, deadline and revealed state across host reload', browserRequired, async t => {
+  const room = await launch(t, 'polnoch', undefined, root, { setId: 'mighty-russian-santa', testMode: true, startFinal: true });
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  await host.click('#start-game');
+  await host.wait(host.ready('#reveal'), 'preview started');
+  const before = (await room.snapshot()).question;
+  await host.reload();
+  await host.wait(host.ready('#reveal'), 'preview recovered');
+  assert.deepEqual((await room.snapshot()).question, before);
+  await host.click('#reveal');
+  await host.wait('!document.querySelector("#test-answer").hidden', 'preview revealed');
+  await host.reload();
+  await host.contains('#test-answer', 'Душ');
+  assert.equal(await host.evaluate('document.querySelector("#test-answer").hidden'), false);
+  await host.click('#commit');
+  await host.reload();
+  await host.contains('#turn', 'Викторина завершена');
+  assert.equal((await room.snapshot()).question, null);
+});
+
+test('team turn and captain transfer survive host reload without restarting bonus timer', browserRequired, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  await host.wait(host.ready('#game-mode'), 'lobby');
+  await host.evaluate('document.querySelector("#game-mode").value="teams"; document.querySelector("#game-mode").dispatchEvent(new Event("change"))');
+  const pages = [];
+  for (let id = 0; id < 3; id++) {
+    const page = await newPage(room.player, true);
+    await joinFromPhone(page, 'Player ' + id, 'owl');
+    pages.push(page);
+  }
+  await host.click('#assign-teams');
+  await host.wait('document.querySelectorAll(".team-roster-card").length === 2', 'teams assigned');
+  const [team, other] = (await room.snapshot()).teams;
+  const replacement = team.members.find(id => id !== team.captainId);
+  for (const [id, name] of [[team.captainId, 'Squad 0'], [other.captainId, 'Squad 1']]) {
+    await pages[id].fill('#team-name', name);
+    await pages[id].click('#team-profile-form button');
+    await pages[id].contains('#team-info', name);
+  }
+  await host.click('#start-game');
+  await host.click('#game .tile');
+  await pages[replacement].click('#buzz');
+  await host.contains('#who-answers', 'Squad 0');
+  const before = (await room.snapshot()).question;
+  assert.equal(before.answerSeconds, 15);
+  await host.reload();
+  await host.contains('#who-answers', 'Squad 0');
+  assert.deepEqual((await room.snapshot()).question, before);
+  await room.post('host', { action: 'change-captain', teamId: team.id, playerId: replacement, expectedCaptainId: team.captainId });
+  await pages[replacement].contains('#team-info', 'Вы капитан');
+  await host.reload();
+  await host.contains('#who-answers', 'Squad 0');
+  assert.deepEqual((await room.snapshot()).question, before);
+  await host.click('#correct');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [100, 0]);
+});
+
 
 test('real browser auction commits mixed results and preserves played cards across rounds', browserRequired, async t => {
   const setup = { setId: 'polnoch-complete', count: 2, prefer: false, background: null };
@@ -1260,6 +1504,7 @@ test('real browser auction commits mixed results and preserves played cards acro
   await host.click('#commit');
   assert.deepEqual(await scores(host), [200, 50]);
   await host.click('#undo');
+  await host.wait(host.ready('[data-card="2"]'), 'undo acknowledged');
   assert.equal(await host.evaluate('document.querySelector("[data-card=\\"2\\"]").disabled'), false);
   assert.deepEqual(await scores(host), [200, 50]);
 
@@ -1304,6 +1549,7 @@ test('empty test room previews questions and starts directly at the final in a r
     if (!startFinal) {
       await host.click('[data-card="0"]');
       await host.click('#reveal');
+      await host.wait('!document.querySelector("#test-answer").hidden', 'preview reveal acknowledged');
       assert.equal(await host.evaluate('document.querySelector("#test-answer").hidden'), false);
       await host.click('#commit');
       await host.click('#final');
@@ -1311,6 +1557,7 @@ test('empty test room previews questions and starts directly at the final in a r
     await host.wait('Boolean(document.querySelector("#test-answer"))', 'final preview');
     assert.deepEqual(await scores(host), []);
     await host.click('#reveal');
+    await host.wait('!document.querySelector("#test-answer").hidden', 'final preview reveal acknowledged');
     assert.equal(await host.evaluate('document.querySelector("#test-answer").hidden'), false);
     await host.click('#commit');
     assert.equal((await room.snapshot()).question, null);
@@ -1326,5 +1573,6 @@ test('Mighty final preview loads the set-specific image in a real browser', brow
  await host.wait('Boolean(document.querySelector(".clue-photo")?.naturalWidth)','Mighty final image loaded');
  assert.match(await host.evaluate('document.querySelector(".clue-photo").src'),/mighty-final\.jpg$/);
  await host.click('#reveal');
+ await host.wait('!document.querySelector("#test-answer").hidden','Mighty preview reveal acknowledged');
  assert.match(await host.evaluate('document.querySelector("#test-answer").textContent'),/Душ/);
 });
