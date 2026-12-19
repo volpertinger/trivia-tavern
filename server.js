@@ -5,7 +5,7 @@ const os = require('node:os');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createBoard, updateBoard, validContext, settleBoard } = require('./core/room-state.cjs');
+const { createBoard, updateBoard, validContext, finalJudgments, markFinal, finalConfirmation, settleBoard } = require('./core/room-state.cjs');
 let contentSession;
 
 const settingsFile = path.join(__dirname, 'settings.json');
@@ -311,12 +311,7 @@ function command(action, payload) {
     return true;
   }
   if (action === 'review-mark') {
-    if (!question?.context || !question.final || !question.closed || question.id !== payload.id ||
-        !question.eligible.includes(payload.player) || typeof payload.correct !== 'boolean' ||
-        !question.final.answers.get(payload.player)) return false;
-    question.marks = question.marks.filter(id => id !== payload.player);
-    if (payload.correct) question.marks.push(payload.player);
-    return true;
+    return markFinal(question, payload);
   }
   if (action === 'preview-reveal') {
     if (!question?.context?.kind.startsWith('preview') || question.id !== payload.id) return false;
@@ -345,10 +340,10 @@ function command(action, payload) {
       id: payload.id, eligible: [...payload.eligible], tried: [], active: null, closed: false,
       remaining: 0, deadline: auction ? null : Date.now() + (payload.context?.kind === 'preview-final' ? settings.finalSeconds : settings.questionSeconds) * 1000,
       answerDeadline: null, responderId: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null,
-      final: isFinal ? { answers: new Map() } : null,
+      final: isFinal ? { answers: new Map(), judgments: new Map() } : null,
       ...(managed ? { context: { kind: payload.context.kind, cardId: payload.context.cardId, cardKey: payload.context.cardKey,
         label: payload.context.label, price: payload.context.price, miss: payload.context.miss,
-        deductOnMiss: payload.context.deductOnMiss }, winner: null, marks: [] } : {})
+        deductOnMiss: payload.context.deductOnMiss }, winner: null } : {})
     };
     return true;
   }
@@ -539,7 +534,7 @@ const server = http.createServer(async (req, res) => {
       const data = await body(req);
       if (route === '/api/host' && data.action === 'recover') {
         return json(res, 200, { board: boardState, view: snapshot(), context: question?.context ?? null,
-          marks: question?.final && question.closed ? question.marks ?? [] : [] });
+          judgments: finalJudgments(question) });
       }
       if (route === '/api/host' && data.action === 'settle') {
         // Idempotent response for the most recent successful commit. An old
@@ -547,9 +542,9 @@ const server = http.createServer(async (req, res) => {
         if (lastSettlement?.id === data.id && lastSettlement.version === data.version &&
             boardState?.version === data.version + 1) return json(res, 200, lastSettlement.receipt);
         if (!boardState || question?.id !== data.id || boardState.version !== data.version || !question?.context) return json(res, 409, {});
-        if (question.final && data.marks !== undefined && (!Array.isArray(data.marks) ||
-            data.marks.length !== question.marks.length || new Set(data.marks).size !== data.marks.length ||
-            data.marks.some(id => !question.marks.includes(id)))) return json(res, 409, {});
+        // A complete, current confirmation is mandatory, even for all-pass
+        // or zero-stake finals. Never treat omitted verdicts as incorrect.
+        if (question.final && !finalConfirmation(question, data.judgments)) return json(res, 409, {});
         if (question.context.kind.startsWith('preview') && !question.closed) { question.closed = true; question.deadline = null; }
         const result = settleBoard(boardState, question);
         if (!result) return json(res, 409, {});
