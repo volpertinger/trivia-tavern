@@ -50,6 +50,35 @@ function validContext(board, payload) {
     integer(context.cardId, 0, board.setup.cardCount - 1) && !board.game.played.includes(context.cardId);
 }
 
+// Final verdicts are indexed by competitor ID. Passes are derived from the
+// accepted answer; absence of an explicit verdict is never a wrong answer.
+function finalJudgments(question) {
+  if (!question?.closed || !question.final) return [];
+  return Array.from({ length: question.eligible.length }, (_, id) => {
+    if (!question.eligible.includes(id) || !question.final.answers.has(id)) return null;
+    if (question.final.answers.get(id) === '') return 'pass';
+    const verdict = question.final.judgments.get(id);
+    return verdict === 'correct' || verdict === 'incorrect' ? verdict : null;
+  });
+}
+
+function markFinal(question, { id, player, verdict, expected }) {
+  if (!question?.context || !question.final || !question.closed || question.id !== id ||
+      !question.eligible.includes(player) || !question.final.answers.get(player) ||
+      !['correct', 'incorrect'].includes(verdict) || ![null, 'correct', 'incorrect'].includes(expected)) return false;
+  const current = question.final.judgments.get(player) ?? null;
+  if (current === verdict) return true; // retry of the same judgment
+  if (current !== expected) return false; // stale host view
+  question.final.judgments.set(player, verdict);
+  return true;
+}
+
+function finalConfirmation(question, judgments) {
+  if (!question?.closed || !question.final || !Array.isArray(judgments)) return false;
+  const current = finalJudgments(question);
+  return current.length === judgments.length && current.every((verdict, id) => verdict !== null && verdict === judgments[id]);
+}
+
 function settlement(board, question) {
   const context = question?.context;
   if (!context || !question.closed || board.game.final) return null;
@@ -57,10 +86,12 @@ function settlement(board, question) {
   const final = context.kind === 'final' || context.kind === 'preview-final';
   const winner = question.winner;
   if (context.kind === 'final') {
+    const judgments = finalJudgments(question);
+    if (judgments.length !== deltas.length || judgments.includes(null)) return null;
     for (const id of question.eligible) {
       if (!question.final.answers.has(id) || !Object.hasOwn(question.bids, id)) return null;
-      deltas[id] = question.final.answers.get(id) && question.marks.includes(id)
-        ? question.bids[id] : context.deductOnMiss ? -question.bids[id] : 0;
+      deltas[id] = judgments[id] === 'correct'
+        ? question.bids[id] : context.deductOnMiss && question.bids[id] ? -question.bids[id] : 0;
     }
   } else if (context.kind === 'auction') {
     if (context.deductOnMiss) for (const id of question.tried) deltas[id] = -question.bids[id];
@@ -86,4 +117,4 @@ function settleBoard(board, question) {
   return result;
 }
 
-module.exports = { createBoard, updateBoard, validContext, settlement, settleBoard };
+module.exports = { createBoard, updateBoard, validContext, finalJudgments, markFinal, finalConfirmation, settlement, settleBoard };

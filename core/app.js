@@ -585,16 +585,19 @@
     else await restoreRoom();
   }
 
-  async function commitRoom(final) {
+  async function commitRoom(final, judgments) {
     if (roomBusy || !activeQuestionId) return;
     roomBusy = true;
     const button = el('commit');
     if (button) button.disabled = true;
     const id = activeQuestionId;
-    const marks = final && el('final-review') ? playerIndices().filter(index => el('final-review').querySelector('[name="final-' + index + '"]')?.checked) : undefined;
-    const response = await room.command('settle', { id, version: boardVersion, marks });
+    const response = await room.command('settle', { id, version: boardVersion, judgments });
     roomBusy = false;
-    if (!response) { if (button) button.disabled = false; await restoreRoom(); return; }
+    if (!response) {
+      if (button) button.disabled = false;
+      await restoreRoom();
+      return;
+    }
     if (activeQuestionId !== id || !installBoard(response.board, latestRoomView)) return;
     activeQuestionId = undefined;
     latestDeltas = response.deltas;
@@ -1196,7 +1199,8 @@
   }
 
   function finalActions(disabled = false) {
-    return '<div class="row final-controls"><button id="reveal" class="primary"' +
+    return '<p id="final-review-progress" class="final-review-progress" role="status" hidden></p>' +
+      '<div class="row final-controls"><button id="reveal" class="primary"' +
       (disabled ? ' disabled' : '') + '>Открыть верный ответ</button>' +
       '<button class="primary" id="commit" hidden>Подвести итоги</button>' +
       '<button id="cancel-final">Отменить финал</button></div>';
@@ -1258,7 +1262,7 @@
       if (!review) { reveal.disabled = false; return; }
       reviewed = true;
       reveal.hidden = true;
-      showFinalReview(answer, review.entries, finalImage, saved.marks);
+      showFinalReview(answer, review.entries, finalImage, saved.judgments);
     }
     reveal.onclick = async () => {
       if (pending) return;
@@ -1295,46 +1299,94 @@
     };
   }
 
-  function showFinalReview(answer, entries, finalImage, marks = []) {
+  function showFinalReview(answer, entries, finalImage, savedJudgments = []) {
     const panel = el('final-review');
+    const finalScene = scene;
+    const choices = ['correct', 'incorrect', ...(!room ? ['pass'] : [])];
+    const labels = { correct: 'Верно', incorrect: 'Неверно', pass: 'Пас' };
+    const judgments = entries.map(({ answer: submitted }, index) => submitted === '' ? 'pass' :
+      choices.includes(savedJudgments[index]) ? savedJudgments[index] : null);
+    const pending = new Set();
+    const failed = new Set();
+    let committing = false;
+    let commitError = false;
+    const scores = [...game().scores];
+    const delta = index => judgments[index] === 'correct' ? entries[index].stake :
+      judgments[index] === null ? null : finalRules.deductOnMiss ? -entries[index].stake : 0;
     panel.hidden = false;
     panel.innerHTML = answerMarkup(answer, finalImage, false, true) +
-      '<fieldset class="final-judgments"><legend>Отметьте правильные ответы</legend>' +
+      '<section class="final-judgments" aria-label="Оценка финальных ответов">' +
       entries.map(({ answer: submitted, stake }, index) => {
         const pass = submitted === '';
-        const response = submitted === undefined ? '' : '<span>' + (pass ? 'Пас' : escapeText(submitted)) + '</span>';
-        return '<div class="row"><label><input type="checkbox" name="final-' + index + '"' +
-          (pass ? ' disabled' : marks.includes(index) ? ' checked' : '') + '> ' + player(index) + ' (' + stake + ')</label>' + response + '</div>';
-      }).join('') + '</fieldset>';
+        const response = submitted === undefined ? '' : '<p class="final-submitted-answer">' + (pass ? 'Ответ не дан' : escapeText(submitted)) + '</p>';
+        const controls = pass ? '' : '<div class="final-verdict-options" role="group" aria-label="Оценка: ' + player(index) + '">' +
+          choices.map(verdict => '<button type="button" id="final-' + index + '-' + verdict + '" data-verdict="' + verdict + '" aria-pressed="false">' + labels[verdict] + '</button>').join('') + '</div>';
+        return '<article class="final-verdict-row" id="final-row-' + index + '"><div class="final-verdict-heading"><strong>' + player(index) +
+          '</strong><span>Ставка: ' + stake + '</span></div>' + response + '<div class="final-verdict-detail">' + controls +
+          '<strong id="final-status-' + index + '" class="final-verdict-status"></strong></div>' +
+          '<p id="final-delta-' + index + '" class="final-verdict-delta"></p></article>';
+      }).join('') + '</section>';
     const submit = el('commit');
+    const progress = el('final-review-progress');
     submit.hidden = false;
-    if (room) {
-      let pending = 0;
-      for (const [index, entry] of entries.entries()) {
-        if (entry.answer === '') continue;
-        const checkbox = panel.querySelector('[name="final-' + index + '"]');
-        checkbox.onchange = async () => {
-          const id = activeQuestionId;
-          const checked = checkbox.checked;
-          checkbox.disabled = submit.disabled = true;
-          pending++;
-          const accepted = await room.command('review-mark', { id, player: index, correct: checked });
-          pending--;
-          if (!accepted) { await restoreRoom(); return; }
-          checkbox.disabled = false;
-          submit.disabled = pending > 0;
+    progress.hidden = false;
+    function currentScene() { return scene === finalScene && el('final-review') === panel; }
+    function renderJudgments() {
+      judgments.forEach((verdict, index) => {
+        const change = delta(index);
+        el('final-row-' + index).dataset.verdict = verdict ?? 'pending';
+        el('final-status-' + index).textContent = pending.has(index) ? 'Сохранение…' : failed.has(index) ? 'Не сохранено' : labels[verdict] ?? 'Не оценён';
+        el('final-delta-' + index).textContent = change === null ? 'Изменение: — · итог: —' :
+          'Изменение: ' + (change > 0 ? '+' : '') + change + ' · итог: ' + (scores[index] + change);
+        if (entries[index].answer !== '') for (const option of choices) {
+          const button = el('final-' + index + '-' + option);
+          button.setAttribute('aria-pressed', String(verdict === option));
+          button.disabled = committing || pending.has(index);
+        }
+      });
+      const count = judgments.filter(verdict => verdict !== null).length;
+      submit.disabled = committing || count !== entries.length || pending.size > 0 || failed.size > 0;
+      progress.textContent = (commitError ? 'Итоги не подтверждены. Проверьте связь и актуальные оценки. ' : '') + (failed.size ? 'Не удалось сохранить оценку. Повторите её после восстановления связи. ' : '') + 'Оценено: ' + count + ' из ' + entries.length +
+        (committing ? ' · Подтверждение итогов…' : pending.size ? ' · Сохранение оценок…' : submit.disabled ? ' · Оцените оставшиеся ответы' : ' · Проверьте предварительные итоги');
+    }
+    for (const [index, entry] of entries.entries()) {
+      if (entry.answer === '') continue; // accepted passes cannot be edited
+      for (const verdict of choices) {
+        el('final-' + index + '-' + verdict).onclick = async () => {
+          if (!currentScene() || committing || pending.has(index) || (judgments[index] === verdict && !failed.has(index))) return;
+          commitError = false;
+          if (!room) { judgments[index] = verdict; renderJudgments(); return; }
+          const expected = judgments[index];
+          pending.add(index);
+          renderJudgments();
+          const accepted = await room.command('review-mark', { id: activeQuestionId, player: index, verdict, expected });
+          if (!currentScene()) return;
+          pending.delete(index);
+          if (accepted) { judgments[index] = verdict; failed.delete(index); }
+          else {
+            failed.add(index);
+            if (!pending.size) await restoreRoom();
+            if (!currentScene()) return;
+          }
+          renderJudgments();
         };
       }
-      submit.onclick = () => commitRoom(true);
-      return;
     }
-    submit.onclick = () => {
+    submit.onclick = async () => {
+      if (!currentScene() || committing || pending.size || failed.size || judgments.includes(null) || submit.disabled) return;
       submit.disabled = true;
-      const deltas = entries.map(({ stake }, index) =>
-        panel.querySelector('[name="final-' + index + '"]').checked ? stake : finalRules.deductOnMiss ? -stake : 0);
-      commit(deltas, null, true);
+      if (room) {
+        committing = true;
+        commitError = false;
+        renderJudgments();
+        await commitRoom(true, judgments.slice());
+        if (currentScene()) { committing = false; commitError = true; renderJudgments(); }
+        return;
+      }
+      commit(entries.map((_, index) => delta(index)), null, true);
       showResults();
     };
+    renderJudgments();
   }
 
   function resultText(scores) {
