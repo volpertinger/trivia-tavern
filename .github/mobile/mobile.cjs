@@ -9,6 +9,7 @@ const { resolve } = require('node:path');
 const { test } = require('node:test');
 const { setTimeout: delay } = require('node:timers/promises');
 const { chromium, webkit, devices, _android } = require('playwright');
+const { withFinalDiagnostics } = require('./final-diagnostics.cjs');
 
 const root = resolve(__dirname, '../..');
 const engine = process.env.TRIVIA_MOBILE || 'chromium';
@@ -304,12 +305,14 @@ test('mobile player: touch, rotation, connection, auction, final and private ans
     // Browser profiles still verify layout with reduced usable screen height.
     await mobile.resizeForKeyboard(true);
   }
-  await page.locator('#final-answer').fill('Mobile final response');
-  await fit(page, '#final-answer-form button.primary', '#final-pass');
-  if (!mobile.native) await mobile.resizeForKeyboard(false);
-  await tap(page, '#final-answer-form button.primary');
-  await waitText(page, '#status', 'Ответ принят');
-  assert.equal(await page.locator('#final-answer-form').isVisible(), false);
+  await withFinalDiagnostics(page, game.player, async () => {
+    await page.locator('#final-answer').fill('Mobile final response');
+    await fit(page, '#final-answer-form button.primary', '#final-pass');
+    if (!mobile.native) await mobile.resizeForKeyboard(false);
+    await tap(page, '#final-answer-form button.primary');
+    await waitText(page, '#status', 'Ответ принят');
+    assert.equal(await page.locator('#final-answer-form').isVisible(), false);
+  });
   await game.host('final-reveal', { id: 'final' }, 409);
   await game.post('final-answer', { id: 'final', token: second.token, answer: '' });
   await game.host('final-reveal', { id: 'final' });
