@@ -944,7 +944,7 @@
       content + '</div><div class="question-actions">' + actions + '</div>');
     // During mandatory submission phases the main header is hidden and inert.
     // Provide a second entry point that never closes the question or timer.
-    if (teamGame && (el('bid-readiness') || el('final-readiness'))) {
+    if (room && teamGame && (el('bid-readiness') || el('final-readiness'))) {
       const controls = body.querySelector('.question-actions > .row');
       if (controls) captainManager?.attach(controls);
     }
