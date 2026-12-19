@@ -991,7 +991,7 @@ async function openTestBrowser(t) {
   const control = await debuggerConnection(version.webSocketDebuggerUrl);
   connections.push(control);
 
-  return async function newPage(url, mobile = false) {
+  return async function newPage(url, mobile = false, testReconnect = false) {
     const { browserContextId } = await control.call('Target.createBrowserContext');
     const { targetId } = await control.call('Target.createTarget', { url: 'about:blank', browserContextId });
     const target = await eventually(async () => {
@@ -1023,8 +1023,30 @@ async function openTestBrowser(t) {
         '; field.dispatchEvent(new Event("input", { bubbles: true })); })()');
     }
     const contains = (value, text) => wait('Boolean(' + selector(value) + '?.textContent.includes(' + JSON.stringify(text) + '))', value + ' ' + text);
+    if (testReconnect) await page.call('Page.enable');
+    if (testReconnect) await page.call('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      const Native = window.EventSource;
+      window.EventSource = class {
+        constructor(url) { this.url = url; window.testStream = this; this.reconnect(); }
+        reconnect() {
+          this.inner = new Native(this.url);
+          this.inner.onmessage = event => this.onmessage?.(event);
+          this.inner.onopen = event => this.onopen?.(event);
+          this.inner.onerror = event => this.onerror?.(event);
+        }
+        disconnect() { this.inner.close(); this.onerror?.(new Event('error')); }
+        close() { this.inner.close(); }
+      };
+    })();` });
     await page.call('Page.navigate', { url });
-    return { evaluate, wait, click, fill, contains, ready, async reload() {
+    return { evaluate, wait, click, fill, contains, ready, async setOffline(offline) {
+      assert.equal(await evaluate('typeof window.testStream?.disconnect'), 'function', 'SSE test wrapper installed');
+      await page.call('Network.enable');
+      await page.call('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      // Chromium's offline emulation can leave an established SSE stream
+      // alive. Close/re-open the real HTTP stream to exercise the reconnect.
+      await evaluate('window.testStream.' + (offline ? 'disconnect()' : 'reconnect()'));
+    }, async reload() {
       await evaluate('window.testReloadMarker = true');
       await page.call('Page.reload');
       await wait('!window.testReloadMarker && document.readyState === "complete"', 'reloaded page');
@@ -1280,7 +1302,7 @@ test('real browser room completes a regular question and a written final with pl
 test('host refresh and fresh browser restore question, attempt, reveal, stakes, final answers and grading', { ...browserRequired, timeout: 90_000 }, async t => {
   const room = await launch(t, 'demo');
   const newPage = await openTestBrowser(t);
-  let host = await newPage(room.host);
+  let host = await newPage(room.host, false, true);
   const anna = await newPage(room.player, true);
   const boris = await newPage(room.player, true);
   await joinFromPhone(anna, 'Anna', 'owl');
@@ -1292,9 +1314,15 @@ test('host refresh and fresh browser restore question, attempt, reveal, stakes, 
   await host.reload();
   await host.contains('#who-answers', 'Кто готов');
   assert.deepEqual((await room.snapshot()).question, question);
+  await host.setOffline(true);
+  await host.contains('#room-note', 'Восстанавливаем связь');
   await anna.click('#buzz');
-  await host.contains('#who-answers', 'Anna');
+  await eventually(async () => (await room.snapshot()).question.active === 0, 'accepted buzz while host disconnected');
   const attempt = (await room.snapshot()).question;
+  await host.setOffline(false);
+  await host.contains('#room-note', 'Партия восстановлена');
+  await host.contains('#who-answers', 'Anna');
+  assert.deepEqual((await room.snapshot()).question, attempt);
   await host.evaluate('localStorage.clear()');
   await host.reload(); // no client-side board or question snapshot remains
   await host.contains('#who-answers', 'Anna');
