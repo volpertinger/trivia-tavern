@@ -87,11 +87,37 @@ async function checkViewport(mode, url, width, height) {
       roomId: mode + width, now: Date.now(), started: true, players, display, joinAddresses: [],
       settings: { minPlayers: 2, maxPlayers: 32, questionSeconds: 20, answerSeconds: 10, finalSeconds: 30 },
     };
-    const emit = patch => win.eventStream.onmessage({ data: JSON.stringify({ ...initial, ...patch }) });
+    let simulatedBoard;
+    let simulatedView = initial;
+    const emit = patch => {
+      simulatedView = { ...initial, ...patch, ...(simulatedBoard ? { boardVersion: simulatedBoard.version } : {}) };
+      win.eventStream.onmessage({ data: JSON.stringify(simulatedView) });
+    };
     win.addEventListener('error', event => check(false, event.message));
 
     if (mode === 'host' || mode === 'offline') {
       if (mode === 'host') {
+        // This fixture uses synthetic SSE frames, not a running game server.
+        // Match the host-only recovery contract; keep all layout assertions.
+        const fetchResource = win.fetch.bind(win);
+        win.fetch = async (resource, options) => {
+          if (resource !== '/api/host') return fetchResource(resource, options);
+          const command = JSON.parse(options.body);
+          let result = {};
+          if (command.action === 'init-board') {
+            simulatedBoard = { version: 0, setup: command.setup, game: {
+              scores: players.map(() => 0), played: [], final: false, history: [], roundIndex: 0, testMode: false
+            } };
+            result = { board: simulatedBoard };
+          } else if (command.action === 'recover') {
+            result = { board: simulatedBoard ?? null, view: { ...simulatedView, boardVersion: simulatedBoard?.version }, context: null, marks: [] };
+          } else if (command.action === 'board-update') {
+            simulatedBoard.game.introShownRound = command.index;
+            simulatedBoard.version++;
+            result = { board: simulatedBoard };
+          }
+          return { ok: true, json: async () => JSON.parse(JSON.stringify(result)) };
+        };
         emit({ started: false, joinAddresses: [{name: "Wi-Fi", url: "http://192.168.1.10:3000/"}] });
         check(doc.querySelectorAll('#lobby-players .readiness-card').length === players.length, 'lobby omits participants');
         check(doc.querySelectorAll('#lobby-players .is-ready .profile-avatar').length === players.length, 'lobby misses ready avatars');
@@ -100,6 +126,15 @@ async function checkViewport(mode, url, width, height) {
         visible('#lobby-players .readiness-card:last-child', '#lobby .host-lobby-content');
         noPageScroll();
         emit({});
+        await new Promise((resolve, reject) => {
+          if (!get('#host-game').hidden) return resolve();
+          const observer = new MutationObserver(() => {
+            if (get('#host-game').hidden) return;
+            observer.disconnect(); clearTimeout(timeout); resolve();
+          });
+          const timeout = setTimeout(() => { observer.disconnect(); reject(new Error('Host recovery timed out')); }, 3000);
+          observer.observe(get('#host-game'), { attributes: true });
+        });
         check(get('#scores .score-rank').textContent === '1', 'equal scores have different ranks');
       }
       noPageScroll();
@@ -137,7 +172,8 @@ async function checkViewport(mode, url, width, height) {
       check(!get('.host-answer') && get('#revealed-clue').hidden, 'answer is exposed before judging');
       if (mode === 'host') {
         const now = Date.now();
-        emit({ now, question: { id: openedQuestion, active: 0, remaining: 18_000, answerDeadline: now + 8_500 } });
+        emit({ now, question: { id: openedQuestion, active: 0, remaining: 18_000, answerDeadline: now + 8_500,
+          eligible: players.map(player => player.id), tried: [], closed: false, deadline: null, winner: null } });
         visible('.question-status #clock');
         visible('#correct');
         check(get('#dialog [role="timer"]').textContent === '0:09', 'clock still shows the question timer');

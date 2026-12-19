@@ -174,6 +174,7 @@ test('merge detects delete-versus-edit and preserves entity order', () => {
 test('game HTTP server uses applied content, denies bank/API to players and pins current session', async t => {
   const { w, source, directory, write, edit } = await fixture(t);
   await write('server.js', await fs.readFile(path.join(repo, 'server.js')));
+  await write('core/room-state.cjs', await fs.readFile(path.join(repo, 'core/room-state.cjs')));
   await fs.cp(path.join(repo, 'studio'), path.join(source, 'studio'), { recursive: true });
   for (const name of ['index.html', 'player.html', 'theme.css', 'content.js']) await write('games/polnoch/' + name, 'fixture');
   await edit('topic-0-100', { answer: 'Applied HTTP answer' });

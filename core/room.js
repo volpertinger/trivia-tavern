@@ -8,6 +8,9 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
     let current;
     let pendingView;
     let publishing = false;
+    let version;
+    let disconnected = false;
+    const reconnectListeners = new Set();
 
     async function command(action, payload = {}, quiet = false) {
       try {
@@ -15,7 +18,14 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...payload, action })
         });
-        if (response.ok) return action === 'final-review' ? await response.json() : true;
+        if (response.ok) {
+          if (['final-review', 'recover', 'settle', 'init-board', 'board-update', 'clear'].includes(action)) {
+            const result = await response.json();
+            if (action === 'recover' && (!current || result.view.now >= current.now)) current = result.view;
+            return result;
+          }
+          return true;
+        }
         if (!quiet) note.textContent = response.status === 403 ? 'Откройте ссылку ведущего из терминала.' :
           'Действие уже недоступно. Проверьте состояние игры.';
       } catch {
@@ -27,12 +37,16 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
     events.onmessage = event => {
       current = JSON.parse(event.data);
       for (const listener of listeners) listener(current);
+      if (disconnected) {
+        disconnected = false;
+        for (const listener of reconnectListeners) listener();
+      }
     };
     events.onopen = () => { note.textContent = ''; };
-    events.onerror = () => { note.textContent = 'Восстанавливаем связь с сервером…'; };
+    events.onerror = () => { disconnected = true; note.textContent = 'Восстанавливаем связь с сервером…'; };
 
     async function publish(view, hostAnswer) {
-      pendingView = { view, hostAnswer };
+      pendingView = { view, hostAnswer, version };
       if (publishing) return;
       publishing = true;
       while (pendingView) {
@@ -44,7 +58,8 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
     }
 
     return {
-      command, publish,
+      command, publish, setVersion(next) { version = next; },
+      onReconnect(listener) { reconnectListeners.add(listener); },
       subscribe(listener) {
         listeners.add(listener);
         if (current) listener(current);
