@@ -944,3 +944,17 @@ body:has(#players:not([hidden])) .question-actions:has(.question-navigation) {
 #team-profile-form, #team-responder-form { display: grid; gap: .3rem; }
 #team-name { max-width: none; width: 100%; }
 #team-profile-form select, #team-responder-form select { min-height: 44px; }
+
+/* Host-only captain replacement is a separate modal: the running question,
+   submissions and action layout remain in place behind it. */
+#captain-dialog { width: min(34rem, calc(100% - 1.6rem)); max-height: calc(100dvh - 1.6rem); overflow: auto; }
+#captain-form { display: grid; gap: .5rem; }
+#captain-form select {
+  width: 100%; min-width: 0; min-height: 44px; padding: .5rem;
+  font: inherit; color: inherit; background: var(--dialog); border: 1px solid var(--line); border-radius: .45rem;
+}
+#captain-current { color: var(--gold); overflow-wrap: anywhere; }
+#captain-error { color: var(--red); }
+#captain-error:empty { display: none; }
+#captain-form .row > button { min-height: 44px; }
+.question-actions > .row > #change-captain-question { grid-area: 1 / 2; min-width: 0; line-height: 1.1; }
