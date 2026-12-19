@@ -148,6 +148,7 @@
   let stopWatchingQuestion;
   const stage = window.quizStage;
   const room = window.quizRoom;
+  const captainManager = room ? createCaptainManager() : null;
   const game = () => state.games.quiz;
   const escapeText = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   document.title = packTitle;
@@ -381,7 +382,7 @@
   }
 
   document.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey ||
+    if (captainManager?.isOpen() || event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey ||
       event.altKey || event.metaKey || event.shiftKey ||
       event.target.closest?.('input, textarea, select, [contenteditable]')) return;
     const shortcuts = dialog.open ? questionShortcuts : boardShortcuts;
@@ -394,6 +395,7 @@
   });
 
   function open(content) {
+    captainManager?.close();
     stage?.cancelEvents?.();
     stopTimer();
     stage?.setAnswering?.(false);
@@ -410,6 +412,7 @@
   }
 
   function close() {
+    captainManager?.close();
     stage?.cancelEvents?.();
     clearAnsweringScores();
     stage?.setAnswering?.(false);
@@ -423,6 +426,7 @@
   }
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
+    captainManager?.close();
     stage?.cancelEvents?.();
     clearAnsweringScores();
     stage?.setAnswering?.(false);
@@ -938,6 +942,12 @@
   function openQuestionDialog(content, actions) {
     open('<div class="question-content" tabindex="0" role="region" aria-label="Содержимое вопроса">' +
       content + '</div><div class="question-actions">' + actions + '</div>');
+    // During mandatory submission phases the main header is hidden and inert.
+    // Provide a second entry point that never closes the question or timer.
+    if (teamGame && (el('bid-readiness') || el('final-readiness'))) {
+      const controls = body.querySelector('.question-actions > .row');
+      if (controls) captainManager?.attach(controls);
+    }
   }
 
   function openAuction(card) {
@@ -1190,6 +1200,109 @@
     render();
   };
 
+  function createCaptainManager() {
+    const panel = document.createElement('dialog');
+    panel.id = 'captain-dialog';
+    panel.setAttribute('aria-labelledby', 'captain-title');
+    panel.innerHTML = '<div class="dialog-body"><h2 id="captain-title">Смена капитана</h2>' +
+      '<p>Команда, счёт, сделанные ставки и ответы сохранятся. Финал по-прежнему ждёт всех.</p>' +
+      '<form id="captain-form"><label for="captain-team-select">Команда</label><select id="captain-team-select" required></select>' +
+      '<p id="captain-current"></p><label for="captain-player-select">Новый капитан</label>' +
+      '<select id="captain-player-select" required></select><p id="captain-error" role="alert"></p>' +
+      '<div class="row"><button id="captain-confirm" class="primary" disabled>Подтвердить смену</button>' +
+      '<button id="captain-cancel" type="button">Закрыть</button></div></form></div>';
+    document.body.append(panel);
+    const teamSelect = el('captain-team-select');
+    const playerSelect = el('captain-player-select');
+    const confirm = el('captain-confirm');
+    const cancel = el('captain-cancel');
+    let view;
+    let pending = false;
+    let lastRoster = '';
+    const available = () => view?.teamMode ? (view.teams ?? []).filter(team => team.members.length > 1) : [];
+    const selectedTeam = () => available().find(team => String(team.id) === teamSelect.value);
+    const playerName = id => view.players.find(player => player.id === id)?.name ?? 'Игрок ' + (id + 1);
+    function updateButtons() {
+      const possible = available().length > 0;
+      el('players').textContent = view?.teamMode ? 'Капитаны' : 'Игроки';
+      el('players').disabled = !possible;
+      const questionButton = el('change-captain-question');
+      if (questionButton) questionButton.disabled = !possible;
+    }
+    function syncForm(reset = false) {
+      const teams = available();
+      const beforeTeam = teamSelect.value;
+      const beforePlayer = reset ? '' : playerSelect.value;
+      teamSelect.replaceChildren(...teams.map(team => new Option(team.name, String(team.id))));
+      if (teams.some(team => String(team.id) === beforeTeam)) teamSelect.value = beforeTeam;
+      const team = selectedTeam();
+      el('captain-current').textContent = team ? 'Текущий капитан: ' + playerName(team.captainId) : 'Нет команды, в которой можно сменить капитана.';
+      const candidates = team?.members.filter(id => id !== team.captainId) ?? [];
+      playerSelect.replaceChildren(new Option('Выберите участника', ''), ...candidates.map(id => new Option(playerName(id), String(id))));
+      if (candidates.some(id => String(id) === beforePlayer)) playerSelect.value = beforePlayer;
+      syncDisabled();
+    }
+    function syncDisabled() {
+      teamSelect.disabled = pending || !available().length;
+      playerSelect.disabled = pending || !selectedTeam();
+      confirm.disabled = pending || !selectedTeam() || playerSelect.value === '';
+      cancel.disabled = pending;
+    }
+    teamSelect.onchange = () => syncForm(true);
+    playerSelect.onchange = syncDisabled;
+    cancel.onclick = () => panel.close();
+    panel.oncancel = event => { if (pending) event.preventDefault(); };
+    el('captain-form').onsubmit = async event => {
+      event.preventDefault();
+      const team = selectedTeam();
+      if (pending || !team || !playerSelect.value) return;
+      const playerId = Number(playerSelect.value);
+      if (playerId === team.captainId || !team.members.includes(playerId)) return;
+      pending = true;
+      el('captain-error').textContent = '';
+      syncDisabled();
+      const accepted = await room.command('change-captain', { teamId: team.id, playerId, expectedCaptainId: team.captainId }, true);
+      pending = false;
+      if (accepted) panel.close();
+      else {
+        syncForm(true);
+        el('captain-error').textContent = 'Не удалось сменить капитана. Проверьте связь и актуальный состав команды, затем попробуйте ещё раз.';
+      }
+    };
+    function show() {
+      if (panel.open || !available().length) return;
+      el('captain-error').textContent = '';
+      syncForm(true);
+      panel.showModal();
+      teamSelect.focus();
+    }
+    return {
+      isOpen: () => panel.open,
+      close: () => { if (panel.open) panel.close(); },
+      show,
+      update(next) {
+        view = next;
+        updateButtons();
+        // Do not rebuild the selects during routine SSE timer updates.
+        const roster = JSON.stringify(available().map(team => [team.id, team.name, team.captainId, team.members.map(id => [id, playerName(id)])]));
+        if (roster !== lastRoster) {
+          lastRoster = roster;
+          if (panel.open) syncForm(true);
+        }
+      },
+      attach(controls) {
+        const button = document.createElement('button');
+        button.id = 'change-captain-question';
+        button.type = 'button';
+        button.textContent = 'Капитаны';
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.disabled = !available().length;
+        button.onclick = show;
+        controls.append(button);
+      },
+    };
+  }
+
   function renderJoin(container, view) {
     const addresses = view.joinAddresses ?? [];
     if (!addresses.length) {
@@ -1221,6 +1334,8 @@
   stage?.connect();
   if (room) {
     el('players').disabled = true;
+    el('players').onclick = captainManager.show;
+    el('players').setAttribute('aria-haspopup', 'dialog');
     el('lobby').hidden = false;
     el('host-game').hidden = true;
     const start = el('start-game');
@@ -1319,6 +1434,7 @@
     };
     room.subscribe(view => {
       connectionView = view;
+      captainManager.update(view);
       joinToggle.disabled = !view.started || !view.joinAddresses?.length;
       if (!view.started && !el('lobby-join').firstElementChild && view.joinAddresses?.length) renderJoin(el('lobby-join'), view);
       teamGame = view.teamMode === true;
