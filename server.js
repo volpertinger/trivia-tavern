@@ -5,6 +5,7 @@ const os = require('node:os');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { createBoard, updateBoard, validContext, settleBoard } = require('./core/room-state.cjs');
 let contentSession;
 
 const settingsFile = path.join(__dirname, 'settings.json');
@@ -117,6 +118,8 @@ let started = false;
 let display = null;
 let question = null;
 let lastMiss = null;
+let boardState = null;
+let lastSettlement = null;
 
 function interfacePriority({ name, ip }) {
   if (/^169\.254\./.test(ip)) return 4;
@@ -142,16 +145,28 @@ const joinUrl = () => playerUrl(joinInterfaces[0]?.ip ?? '127.0.0.1');
 const authorized = req => String(req.headers.cookie || '').split(/;\s*/).includes('triviaHost=' + hostKey);
 const participant = token => players.find(player => player.token === token);
 
+function publicDisplay() {
+  if (!boardState) return display;
+  const { game } = boardState;
+  const scores = competitors().map((profile, index) => [profile.name, game.scores[index]]);
+  const leaders = scores.filter(([, score]) => score === Math.max(...game.scores)).map(([name]) => name);
+  return { ...display, scores, roundNumber: game.roundIndex + 1, chooser: game.chooser,
+    finished: game.final, result: game.final ? !leaders.length ? 'Тестирование завершено' :
+      (leaders.length === 1 ? 'Победа — ' : 'Ничья — ') + leaders.join(', ') : undefined };
+}
+
 function snapshot() {
   return {
-    roomId, started, settings, launchSetup, joinUrl: joinUrl(), display, lastMiss, now: Date.now(),
+    roomId, started, settings, launchSetup, joinUrl: joinUrl(), display: publicDisplay(), lastMiss, now: Date.now(),
     teamMode, teamCount, teams,
+    ...(boardState ? { boardVersion: boardState.version } : {}),
     joinAddresses: joinInterfaces.map(({ name, ip }) => ({ name, url: playerUrl(ip) })),
     players: players.map(({ id, name, ready, avatarId, color }) => ({ id, name, ready, avatarId, color })),
     question: question && {
       id: question.id, eligible: question.eligible, tried: question.tried, active: question.active,
       deadline: question.deadline, remaining: question.remaining,
       answerDeadline: question.answerDeadline, closed: question.closed,
+      ...(question.context ? { winner: question.winner, preview: question.context.kind.startsWith('preview') } : {}),
       ...(teamMode ? { responderId: question.responderId, answerSeconds: answerDuration() } : {}),
       final: question.final ? {
         submitted: competitors().map(player => question.final.answers.has(player.id))
@@ -186,6 +201,7 @@ function endAttempt(correct) {
   question.responderId = null;
   question.answerDeadline = null;
   if (correct) {
+    question.winner = id;
     question.closed = true;
     question.deadline = null;
     return;
@@ -208,6 +224,10 @@ function endAttempt(correct) {
 
 function command(action, payload) {
   if (action === 'publish') {
+    // Only publish the active scene; delayed requests from an old/refreshing
+    // host must not replace a question or reveal one that was cancelled.
+    if (boardState && (payload.version !== boardState.version ||
+        (question?.context ? payload.view?.scene?.questionId !== question.id : Boolean(payload.view?.scene?.questionId)))) return false;
     display = payload.view;
     hostAnswer = display?.scene && typeof payload.hostAnswer === 'string' ? payload.hostAnswer : null;
     if (display?.scene) {
@@ -280,10 +300,37 @@ function command(action, payload) {
     return true;
   }
   if (!started) return false;
+  if (action === 'init-board') {
+    if (boardState || question) return false;
+    if (launchSetup && payload.setup?.setId !== (launchSetup.setId === 'random' ? 'polnoch-complete' : launchSetup.setId)) return false;
+    boardState = createBoard(competitors().length, payload.setup, launchSetup?.testMode === true);
+    return Boolean(boardState);
+  }
+  if (action === 'board-update') {
+    if (question || !updateBoard(boardState, payload)) return false;
+    return true;
+  }
+  if (action === 'review-mark') {
+    if (!question?.context || !question.final || !question.closed || question.id !== payload.id ||
+        !question.eligible.includes(payload.player) || typeof payload.correct !== 'boolean' ||
+        !question.final.answers.get(payload.player)) return false;
+    question.marks = question.marks.filter(id => id !== payload.player);
+    if (payload.correct) question.marks.push(payload.player);
+    return true;
+  }
+  if (action === 'preview-reveal') {
+    if (!question?.context?.kind.startsWith('preview') || question.id !== payload.id) return false;
+    question.closed = true;
+    question.deadline = null;
+    return true;
+  }
   if (action === 'question') {
+    const managed = Boolean(boardState);
+    const preview = managed && typeof payload.context?.kind === 'string' && payload.context.kind.startsWith('preview');
+    if (managed && (question || !validContext(boardState, payload))) return false;
     if (typeof payload.id !== 'string' || !payload.id.trim() ||
       question && !question.closed ||
-      !Array.isArray(payload.eligible) || !payload.eligible.length ||
+      !Array.isArray(payload.eligible) || (!payload.eligible.length && !preview) ||
       payload.eligible.some(id => !Number.isSafeInteger(id) || !competitors()[id]) ||
       new Set(payload.eligible).size !== payload.eligible.length) return false;
     lastMiss = null;
@@ -292,12 +339,16 @@ function command(action, payload) {
     if (isFinal && payload.eligible.length !== competitors().length) return false;
     const maxStakes = payload.maxStakes;
     if (auction && (!Array.isArray(maxStakes) || maxStakes.length !== competitors().length ||
-      maxStakes.some(value => !Number.isSafeInteger(value) || value < 0))) return false;
+      maxStakes.some((value, index) => !Number.isSafeInteger(value) || value < 0 ||
+        managed && value > Math.max(0, boardState.game.scores[index])))) return false;
     question = {
       id: payload.id, eligible: [...payload.eligible], tried: [], active: null, closed: false,
-      remaining: 0, deadline: auction ? null : Date.now() + settings.questionSeconds * 1000,
+      remaining: 0, deadline: auction ? null : Date.now() + (payload.context?.kind === 'preview-final' ? settings.finalSeconds : settings.questionSeconds) * 1000,
       answerDeadline: null, responderId: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null,
-      final: isFinal ? { answers: new Map() } : null
+      final: isFinal ? { answers: new Map() } : null,
+      ...(managed ? { context: { kind: payload.context.kind, cardId: payload.context.cardId, cardKey: payload.context.cardKey,
+        label: payload.context.label, price: payload.context.price, miss: payload.context.miss,
+        deductOnMiss: payload.context.deductOnMiss }, winner: null, marks: [] } : {})
     };
     return true;
   }
@@ -328,8 +379,10 @@ function command(action, payload) {
     return true;
   }
   if (action === 'clear') {
+    if (boardState && (!question || question.id !== payload.id)) return false;
     question = null;
     lastMiss = null;
+    if (boardState) { boardState.version++; display = null; hostAnswer = null; }
     return true;
   }
   if (action === 'finish-after-miss' && question?.id === payload.id && !question.closed &&
@@ -484,13 +537,35 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && route.startsWith('/api/')) {
       if (route === '/api/host' && !authorized(req)) return json(res, 403, {});
       const data = await body(req);
+      if (route === '/api/host' && data.action === 'recover') {
+        return json(res, 200, { board: boardState, view: snapshot(), context: question?.context ?? null,
+          marks: question?.final && question.closed ? question.marks ?? [] : [] });
+      }
+      if (route === '/api/host' && data.action === 'settle') {
+        // Idempotent response for the most recent successful commit. An old
+        // ID/version cannot apply a second score change or clear a new question.
+        if (lastSettlement?.id === data.id && lastSettlement.version === data.version &&
+            boardState?.version === data.version + 1) return json(res, 200, lastSettlement.receipt);
+        if (!boardState || question?.id !== data.id || boardState.version !== data.version || !question?.context) return json(res, 409, {});
+        if (question.final && data.marks !== undefined && (!Array.isArray(data.marks) ||
+            data.marks.length !== question.marks.length || new Set(data.marks).size !== data.marks.length ||
+            data.marks.some(id => !question.marks.includes(id)))) return json(res, 409, {});
+        if (question.context.kind.startsWith('preview') && !question.closed) { question.closed = true; question.deadline = null; }
+        const result = settleBoard(boardState, question);
+        if (!result) return json(res, 409, {});
+        const receipt = { board: structuredClone(boardState), deltas: result.deltas };
+        lastSettlement = { id: data.id, version: data.version, receipt };
+        question = null; lastMiss = null; display = null; hostAnswer = null;
+        json(res, 200, receipt); broadcast(); return;
+      }
       if (route === '/api/host' && data.action === 'final-review') {
         if (question?.id !== data.id || !question.final || !question.closed) return json(res, 409, {});
         return json(res, 200, {
           entries: competitors().map(({ id }) => ({ answer: question.final.answers.get(id), stake: question.bids[id] }))
         });
       }
-      const result = route === '/api/host' ? (command(data.action, data) ? {} : null) :
+      const result = route === '/api/host' ? (command(data.action, data) ?
+        (['init-board', 'board-update'].includes(data.action) || data.action === 'clear' && boardState ? { board: boardState } : {}) : null) :
         playerAction(route.slice('/api/'.length), data);
       if (!result) return json(res, 409, {});
       json(res, 200, result);
