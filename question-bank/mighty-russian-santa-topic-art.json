@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "setId": "mighty-russian-santa",
+  "rounds": [
+    {
+      "themeIds": [
+        "mighty-ai-supermarket",
+        "mighty-ded-moroz-gadget",
+        "mighty-ai-cinema",
+        "mighty-museum-oddities",
+        "mighty-hell-corporate"
+      ]
+    },
+    {
+      "themeIds": [
+        "mighty-ai-restaurant",
+        "mighty-literature",
+        "mighty-geography",
+        "mighty-ai-music",
+        "mighty-ai-devices"
+      ]
+    }
+  ],
+  "themes": [
+    {
+      "id": "mighty-ai-supermarket",
+      "name": "Нейросеть сходила в «Пятёрочку»",
+      "illustration": "media/topics/mighty-ai-supermarket.jpg"
+    },
+    {
+      "id": "mighty-ded-moroz-gadget",
+      "name": "Дед Мороз, доставай свой агрегат",
+      "illustration": "media/topics/mighty-ded-moroz-gadget.jpg"
+    },
+    {
+      "id": "mighty-ai-cinema",
+      "name": "Кино из жопы нейросети",
+      "illustration": "media/topics/mighty-ai-cinema.jpg"
+    },
+    {
+      "id": "mighty-museum-oddities",
+      "name": "Святой угодник, что за хрень",
+      "illustration": "media/topics/mighty-museum-oddities.jpg"
+    },
+    {
+      "id": "mighty-hell-corporate",
+      "name": "Корпоратив у Сатаны",
+      "illustration": "media/topics/mighty-hell-corporate.jpg"
+    },
+    {
+      "id": "mighty-ai-restaurant",
+      "name": "Нейросеть открыла ресторан",
+      "illustration": "media/topics/mighty-ai-restaurant.jpg"
+    },
+    {
+      "id": "mighty-literature",
+      "name": "Литературный стояк",
+      "illustration": "media/topics/mighty-literature.jpg"
+    },
+    {
+      "id": "mighty-geography",
+      "name": "География ниже пояса",
+      "illustration": "media/topics/mighty-geography.jpg"
+    },
+    {
+      "id": "mighty-ai-music",
+      "name": "Хит, который нейросеть рожала стоя",
+      "illustration": "media/topics/mighty-ai-music.jpg"
+    },
+    {
+      "id": "mighty-ai-devices",
+      "name": "Нейросеть разобрала бытовую вещь",
+      "illustration": "media/topics/mighty-ai-devices.jpg"
+    }
+  ]
+}

@@ -37,7 +37,7 @@
       "id": "kimr-cropped-cinema",
       "name": "Кино по иллюстрации сцены",
       "description": "Угадайте фильм по оригинальной иллюстрации детали сцены. Это не кадр из фильма.",
-      "illustration": "media/topics/cinema.svg",
+      "illustration": "media/topics/kimr-cropped-cinema.jpg",
       "status": "playable",
       "questions": [
         {
@@ -139,7 +139,7 @@
       "id": "kimr-new-year",
       "name": "Новый год с местными странностями",
       "description": "Необычные праздничные обычаи разных стран.",
-      "illustration": "media/topics/world.svg",
+      "illustration": "media/topics/kimr-new-year.jpg",
       "status": "playable",
       "questions": [
         {
@@ -204,7 +204,7 @@
       "id": "kimr-menu",
       "name": "Меню без названий",
       "description": "Угадайте блюдо по составу или необычной технологии приготовления.",
-      "illustration": "media/topics/food.svg",
+      "illustration": "media/topics/kimr-menu.jpg",
       "status": "playable",
       "questions": [
         {
@@ -283,7 +283,7 @@
       "id": "kimr-ai-insides",
       "name": "ИИ изобразил бытовую вещь",
       "description": "Угадайте бытовой прибор по абсурдной визуальной ассоциации, созданной ИИ.",
-      "illustration": "media/topics/technology.svg",
+      "illustration": "media/topics/kimr-ai-insides.jpg",
       "status": "playable",
       "questions": [
         {
@@ -382,7 +382,7 @@
       "id": "kimr-one-star",
       "name": "Одна звезда. Что купили?",
       "description": "Адаптированные отзывы покупателей с низкой оценкой. Назовите товар.",
-      "illustration": "media/topics/facts.svg",
+      "illustration": "media/topics/kimr-one-star.jpg",
       "status": "playable",
       "questions": [
         {
@@ -464,7 +464,7 @@
       "id": "kimr-photo-places",
       "name": "Где это снято?",
       "description": "Угадайте страну или город по настоящей фотографии.",
-      "illustration": "media/topics/geography.svg",
+      "illustration": "media/topics/kimr-photo-places.jpg",
       "status": "playable",
       "questions": [
         {
@@ -547,7 +547,7 @@
       "id": "kimr-salary",
       "name": "Сколько за это платят?",
       "description": "Угадайте месячную сумму из реальных вакансий. Допуск ±20%.",
-      "illustration": "media/topics/numbers.svg",
+      "illustration": "media/topics/kimr-salary.jpg",
       "status": "playable",
       "questions": [
         {
@@ -631,7 +631,7 @@
       "id": "kimr-ai-patents",
       "name": "ИИ защитил патент",
       "description": "Реальные патенты и заявки, абсурдные ИИ-описания и оригинальные иллюстрации изобретений.",
-      "illustration": "media/topics/inventions.svg",
+      "illustration": "media/topics/kimr-ai-patents.jpg",
       "status": "playable",
       "questions": [
         {
@@ -715,7 +715,7 @@
       "id": "kimr-animal-traces",
       "name": "Зверь был здесь",
       "description": "Определите животное по фотографии или реалистичной ИИ-реконструкции следа его деятельности.",
-      "illustration": "media/topics/animals.svg",
+      "illustration": "media/topics/kimr-animal-traces.jpg",
       "status": "playable",
       "questions": [
         {
@@ -817,7 +817,7 @@
       "id": "kimr-closest",
       "name": "На сколько хватит?",
       "description": "Ближе к числу: один закрытый ответ на игрока; ведущий сравнивает догадки вручную.",
-      "illustration": "media/topics/logic.svg",
+      "illustration": "media/topics/kimr-closest.jpg",
       "status": "playable",
       "questions": [
         {
@@ -876,7 +876,7 @@
       "id": "kimr-vintage-ads",
       "name": "Как это вообще продавали?",
       "description": "Угадайте товар по оригинальной ИИ-иллюстрации в стиле исторической рекламы с закрытым названием.",
-      "illustration": "media/topics/art.svg",
+      "illustration": "media/topics/kimr-vintage-ads.jpg",
       "status": "playable",
       "questions": [
         {
@@ -981,7 +981,7 @@
       "id": "kimr-ai-movies",
       "name": "Кино по всратому ИИ-описанию",
       "description": "Угадайте известный фильм по абсурдному пересказу нейросети.",
-      "illustration": "media/topics/cinema.svg",
+      "illustration": "media/topics/kimr-ai-movies.jpg",
       "status": "playable",
       "questions": [
         {
@@ -1040,7 +1040,7 @@
       "id": "kimr-instructions",
       "name": "Инструкция к чему?",
       "description": "Назовите предмет по адаптированному фрагменту настоящей инструкции.",
-      "illustration": "media/topics/technology.svg",
+      "illustration": "media/topics/kimr-instructions.jpg",
       "status": "playable",
       "questions": [
         {
@@ -1127,7 +1127,7 @@
       "id": "kimr-bestiary",
       "name": "Славянский бестиарий",
       "description": "Существа из славянских поверий, сказок и литературных образов.",
-      "illustration": "media/topics/mythology.svg",
+      "illustration": "media/topics/kimr-bestiary.jpg",
       "status": "playable",
       "questions": [
         {
@@ -1213,7 +1213,7 @@
       "id": "kimr-idioms",
       "name": "Как это перевели?",
       "description": "Угадайте значение буквального перевода иностранной идиомы.",
-      "illustration": "media/topics/languages.svg",
+      "illustration": "media/topics/kimr-idioms.jpg",
       "status": "playable",
       "questions": [
         {

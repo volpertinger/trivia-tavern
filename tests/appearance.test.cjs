@@ -107,11 +107,20 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
     assert.ok((await response.arrayBuffer()).byteLength > 1000);
   }
   const bank = JSON.parse(read('question-bank/bank.json'));
+  const coverFormats = {
+    '.svg': ['image/svg+xml', bytes => /<svg\b/.test(bytes.toString('utf8'))],
+    '.jpg': ['image/jpeg', bytes => bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) && bytes.subarray(-2).equals(Buffer.from([0xff, 0xd9]))],
+    '.png': ['image/png', bytes => bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+    '.webp': ['image/webp', bytes => bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP']
+  };
+  coverFormats['.jpeg'] = coverFormats['.jpg'];
   for (const topic of bank.topics) {
+    const format = coverFormats[path.extname(topic.illustration).toLowerCase()];
+    assert.ok(format, topic.id + ': unsupported cover format');
     const response = await fetch(origin + '/question-bank/' + topic.illustration);
     assert.equal(response.status, 200, topic.id);
-    assert.equal(response.headers.get('content-type'), 'image/svg+xml', topic.id);
-    assert.match(await response.text(), /<svg/);
+    assert.equal(response.headers.get('content-type'), format[0], topic.id);
+    assert.ok(format[1](Buffer.from(await response.arrayBuffer())), topic.id + ': invalid image signature');
   }
   assert.equal((await fetch(origin + '/question-bank/bank.json')).status, 404);
   assert.equal((await fetch(origin + '/question-bank/additional-questions.json')).status, 404);
