@@ -141,6 +141,19 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Check Launcher stop and close confirmation handlers
+        shell: pwsh
+        run: |
+          $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          $launcher = (Resolve-Path -LiteralPath 'windows/Launcher.cs').Path
+          $fixture = (Resolve-Path -LiteralPath 'tests/fixtures/LauncherSafetyCheck.cs').Path
+          $binary = Join-Path $env:RUNNER_TEMP 'LauncherSafetyCheck.exe'
+          & $compiler /nologo /target:exe /platform:anycpu /main:LauncherSafetyCheck /codepage:65001 `
+            /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll `
+            "/out:$binary" $launcher $fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $binary
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build installer and portable ZIP
         shell: pwsh
         run: ./windows/build.ps1 -Architecture ${{ matrix.arch }} -Version $env:APP_VERSION -Installer
