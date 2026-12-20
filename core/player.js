@@ -26,8 +26,27 @@
     render();
   };
   let receipt;
-  try { receipt = JSON.parse(sessionStorage.getItem(receiptKey)); } catch {}
+  try { receipt = JSON.parse(localStorage.getItem(receiptKey)); } catch {}
+  if (!receipt) try { receipt = JSON.parse(sessionStorage.getItem(receiptKey)); } catch {}
   const join = el('join');
+  const joinButton = join.querySelector('button');
+  const nickname = el('nickname');
+  const nameHint = document.createElement('span');
+  nameHint.id = 'nickname-hint';
+  join.querySelector('label[for="nickname"]').append(nameHint);
+  nickname.setAttribute('aria-describedby', nameHint.id);
+  const joinHelp = document.createElement('p');
+  joinHelp.className = 'join-help';
+  joinHelp.hidden = true;
+  join.prepend(joinHelp);
+  const avatarPicker = join.querySelector('.avatar-picker');
+  const avatarLegend = avatarPicker.querySelector('legend');
+  const bidInput = el('bid');
+  const bidPreview = document.createElement('p');
+  bidPreview.id = 'bid-preview';
+  bidPreview.setAttribute('aria-live', 'polite');
+  el('bid-form').append(bidPreview);
+  bidInput.setAttribute('aria-describedby', bidPreview.id);
   const avatars = [
     ['gnome', 'Факел'],
     ['winter-wizard', 'Заколдованный меч'],
@@ -98,7 +117,7 @@
     input.value = id;
     input.setAttribute('aria-label', name);
     input.checked = id === selectedAvatar;
-    input.onchange = () => { selectedAvatar = id; };
+    input.onchange = () => { selectedAvatar = id; render(); };
     const image = document.createElement('img');
     image.src = '/core/assets/avatars/' + id + '.svg';
     image.alt = '';
@@ -135,6 +154,10 @@
     pendingJoin = undefined;
     removedNotice = true;
     try { sessionStorage.removeItem(receiptKey); } catch {}
+    try {
+      const saved = JSON.parse(localStorage.getItem(receiptKey));
+      if (saved?.roomId === removed.roomId && saved.playerId === removed.id) localStorage.removeItem(receiptKey);
+    } catch {}
   }
 
   function rememberReceipt(id, field, value) {
@@ -143,6 +166,7 @@
     const previous = currentReceipt(id);
     receipt = { ...previous, ...owner, [field]: value };
     try { sessionStorage.setItem(receiptKey, JSON.stringify(receipt)); } catch {}
+    try { localStorage.setItem(receiptKey, JSON.stringify(receipt)); } catch {}
     render();
   }
 
@@ -177,9 +201,27 @@
     const closedRegistration = view.started || Boolean(view.teams?.length);
     if (pendingJoin && (pendingJoin.wire.roomId !== view.roomId || Date.now() >= pendingJoin.expires || player)) pendingJoin = undefined;
     join.hidden = Boolean(player);
-    join.querySelector('button').disabled = !connected || busy;
-    join.querySelector('button').textContent = pendingJoin ? 'Подтвердить подключение' : closedRegistration ? 'Вернуться в игру' : 'Присоединиться';
-    el('nickname').disabled = Boolean(pendingJoin);
+    const returnOnly = closedRegistration || full;
+    const normalizedName = nickname.value.trim().replace(/\s+/g, ' ');
+    const saved = view.players.find(profile => profile.name.toLowerCase() === normalizedName.toLowerCase());
+    const teamReturnBlocked = view.teamMode && returnOnly && !pendingJoin;
+    const duplicate = view.teamMode && Boolean(saved) && !pendingJoin;
+    const unknownReturn = returnOnly && normalizedName && !saved && !pendingJoin;
+    joinButton.disabled = !connected || busy || teamReturnBlocked || duplicate || Boolean(unknownReturn);
+    joinButton.textContent = pendingJoin ? 'Подтвердить подключение' : (returnOnly || saved) ? 'Вернуться в игру' : 'Присоединиться';
+    nickname.disabled = Boolean(pendingJoin);
+    joinHelp.hidden = !teamReturnBlocked;
+    joinHelp.textContent = teamReturnBlocked ? 'Набор закрыт. Откройте ссылку в том же браузере, где вы подключались. Если профиль потерян, обратитесь к ведущему.' : '';
+    nickname.hidden = teamReturnBlocked;
+    join.querySelector('label[for="nickname"]').hidden = teamReturnBlocked;
+    joinButton.hidden = teamReturnBlocked;
+    avatarPicker.hidden = returnOnly && !pendingJoin;
+    join.dataset.mode = teamReturnBlocked ? 'closed' : returnOnly && !pendingJoin ? 'return' : 'join';
+    const hint = duplicate ? 'Имя уже занято. Используйте другой вариант или вернитесь в прежнем браузере.' :
+      unknownReturn ? 'В этой партии нет такого имени.' : returnOnly ? 'Введите имя, использованное при входе.' :
+      saved ? 'Найден существующий профиль. Возвращайтесь только в свой.' : 'До 28 символов.';
+    if (nameHint.textContent !== hint) nameHint.textContent = hint;
+    nickname.setAttribute('aria-invalid', String(Boolean(duplicate || unknownReturn)));
     el('controls').hidden = !player;
     const connection = !connected ? 'Связь потеряна. Переподключаемся…' :
       busy ? pendingMessage : pendingJoin ? 'Подключение не подтверждено. Повторите с тем же запросом.' : !player && removedNotice ? 'Ведущий удалил вас из лобби. Если набор открыт, можно подключиться заново.' : !player && view.started ? 'Игра уже началась. Укажите имя, которое вводили при входе.' :
@@ -191,11 +233,11 @@
         el('connection').textContent = removedNotice ? 'Ведущий удалил вас из лобби. Новые подключения закрыты.' : 'Команды сформированы. Для возврата откройте игру в том же браузере.';
         join.querySelector('button').disabled = true;
       }
-      const nickname = el('nickname').value.trim().replace(/\s+/g, ' ').toLowerCase();
-      const saved = view.players.find(profile => profile.name.toLowerCase() === nickname);
       const selected = avatarChoices.get(saved?.avatarId ?? selectedAvatar);
       if (selected) selected.checked = true;
       for (const option of avatarChoices.values()) option.disabled = Boolean(saved || pendingJoin);
+      const avatarLabel = 'Аватарка: ' + (avatars.find(([id]) => id === selected?.value)?.[1] || 'Выберите аватарку');
+      if (avatarLegend.textContent !== avatarLabel) avatarLegend.textContent = avatarLabel;
       return;
     }
     el('identity').textContent = player.name;
@@ -257,7 +299,6 @@
     const finalForm = el('final-answer-form');
     const finalInput = el('final-answer');
     const bidForm = el('bid-form');
-    const bidInput = el('bid');
     const bidding = Boolean(auction?.bidding);
     const eligible = question?.eligible.includes(contestant);
     const confirmation = currentReceipt(question?.id);
@@ -286,6 +327,14 @@
       if (limit.textContent !== range) limit.textContent = range;
       bidInput.disabled = submitted || !captain || !connected || busy;
       for (const button of bidForm.querySelectorAll('button')) button.disabled = submitted || !captain || !connected || busy;
+      const stake = bidInput.valueAsNumber;
+      const valid = Number.isSafeInteger(stake) && stake >= 0 && stake <= maxStake;
+      const preview = !valid ? 'Введите целое число от 0 до ' + maxStake + '.' :
+        'Ставка: ' + stake + (stake > 0 ? (auction.deductOnMiss === false ? ' · При ошибке 0' : ' · При ошибке −' + stake) :
+          ' · ' + (final ? 'Можно ответить без риска.' : 'Пас — без участия в аукционе.'));
+      if (bidPreview.textContent !== preview) bidPreview.textContent = preview;
+      bidInput.setAttribute('aria-invalid', String(!valid));
+      bidForm.querySelector('button.primary').disabled = !valid || submitted || !captain || !connected || busy;
     }
     const now = Date.now() + offset;
     const canBuzz = question && !auction && !bidding && !question.closed && question.active === null &&
@@ -460,6 +509,7 @@
   el('nickname').addEventListener('input', render);
   join.onsubmit = async event => {
     event.preventDefault();
+    if (joinButton.disabled || joinButton.hidden) return;
     const action = pendingJoin?.action || (view?.started ? 'reconnect' : 'join');
     const failure = view?.started ? 'В этой партии нет игрока с таким именем.' :
       'Такое имя уже занято или достигнуто максимальное число игроков.';
@@ -494,11 +544,13 @@
     button.onclick = () => {
       const bid = el('bid');
       bid.value = String(Math.floor(Number(bid.max) * Number(button.dataset.bidPercent) / 100));
+      render();
     };
   }
+  bidInput.addEventListener('input', render);
   el('bid-form').onsubmit = async event => {
     event.preventDefault();
-    const stake = Number(el('bid').value);
+    const stake = bidInput.valueAsNumber;
     if (!Number.isSafeInteger(stake) || stake < 0 || stake > Number(el('bid').max) ||
       currentReceipt(view.question?.id).bid !== undefined || view.question?.auction?.submitted[competitorId()]) return;
     const id = view.question?.id;
