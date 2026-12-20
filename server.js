@@ -220,6 +220,7 @@ function snapshot() {
         bidding: question.bidding,
         submitted: competitors().map((_, index) => Object.hasOwn(question.bids, index)),
         maxStakes: question.maxStakes,
+        deductOnMiss: question.context?.deductOnMiss !== false,
         stakes: question.bidding || question.final ? null : competitors().map((_, index) => question.bids[index] ?? 0)
       } : null
     }
