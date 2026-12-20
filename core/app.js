@@ -410,6 +410,14 @@
     hostAnswer = null;
     dialog.oncancel = null;
     body.innerHTML = content;
+    if (room) {
+      const connection = document.createElement('p');
+      connection.id = 'question-network';
+      connection.className = 'question-network';
+      connection.setAttribute('role', 'status');
+      body.prepend(connection);
+      room.attachStatus(connection);
+    }
     describeShortcuts(questionShortcuts);
     if (!dialog.open) dialog.showModal();
     body.querySelector('h2')?.focus();
@@ -453,13 +461,13 @@
 
   async function cancelRoomQuestion() {
     if (!room || !activeQuestionId) { close(); return; }
-    if (roomBusy || !confirm('Отменить текущий вопрос? Принятые ставки, ответы и оценки этого вопроса будут удалены.')) return;
+    if (roomBusy || room.isMutating() || el('leave-question')?.disabled || !confirm('Отменить текущий вопрос? Принятые ставки, ответы и оценки этого вопроса будут удалены.')) return;
     roomBusy = true;
     const id = activeQuestionId;
     const accepted = await room.command('clear', { id });
     roomBusy = false;
     if (accepted && activeQuestionId === id) {
-      installBoard(accepted.board, latestRoomView);
+      if (!installBoard(accepted.board, latestRoomView)) { await restoreRoom(); return; }
       activeQuestionId = undefined;
       close();
       render();
@@ -554,6 +562,7 @@
   }
 
   function installBoard(board, view) {
+    if (view.boardVersion !== undefined && board.version < view.boardVersion) return false;
     const setup = board.setup;
     if (bankMode && (questionSetup?.setId !== setup.setId || questionSetup?.backgroundOverride !== setup.background || questionSetup?.roomId !== view.roomId)) {
       if (!applyQuestionSetup(setup.setId, setup.background, view.roomId)) return false;
@@ -573,7 +582,9 @@
     const response = await room.command('board-update', { version: boardVersion, operation, index });
     roomBusy = false;
     if (!response) { await restoreRoom(); return false; }
-    return installBoard(response.board, latestRoomView);
+    if (installBoard(response.board, latestRoomView)) return true;
+    await restoreRoom();
+    return false;
   }
 
   async function startManagedQuestion(id, payload) {
@@ -598,7 +609,8 @@
       await restoreRoom();
       return;
     }
-    if (activeQuestionId !== id || !installBoard(response.board, latestRoomView)) return;
+    if (activeQuestionId !== id) return;
+    if (!installBoard(response.board, latestRoomView)) { await restoreRoom(); return; }
     activeQuestionId = undefined;
     latestDeltas = response.deltas;
     clearTimeout(scoreDeltaTimer);
@@ -706,9 +718,20 @@
     present(label, question, image, 'Тестовый просмотр без игроков', answer, id);
     el('close').onclick = cancelRoomQuestion;
     dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
-    el('reveal').onclick = () => room.command('preview-reveal', { id });
+    const previewScene = scene;
+    let shared;
+    function refreshPreviewActions() {
+      if (scene !== previewScene) return;
+      const blocked = !shared || room.isMutating();
+      el('commit').disabled = blocked;
+      el('reveal').disabled = blocked || shared?.closed;
+      el('close').disabled = room.isMutating();
+    }
+    el('reveal').onclick = async () => {
+      if (el('reveal').disabled) return;
+      if (!await room.command('preview-reveal', { id }) && scene === previewScene) await restoreRoom();
+    };
     el('commit').onclick = () => commitRoom(final);
-    if (!restored) el('commit').disabled = el('reveal').disabled = true;
     let deadline, offset = 0;
     const timeouts = window.TriviaMusicEvents?.watcher((kind, key) => stage?.cue?.(kind, key));
     const paint = () => {
@@ -718,10 +741,9 @@
       timeouts?.observe('question-timeout', id, left);
     };
     const unsubscribe = room.subscribe(view => {
-      const shared = view.question;
-      if (shared?.id !== id) return;
-      el('commit').disabled = false;
-      el('reveal').disabled = shared.closed;
+      if (view.question?.id !== id || scene !== previewScene) return;
+      shared = view.question;
+      refreshPreviewActions();
       deadline = shared.deadline;
       offset = view.now - Date.now();
       paint();
@@ -735,7 +757,8 @@
       }
     });
     const timer = setInterval(paint, 200);
-    stopWatchingQuestion = () => { unsubscribe(); clearInterval(timer); };
+    const unwatchMutations = room.onMutationChange(refreshPreviewActions);
+    stopWatchingQuestion = () => { unsubscribe(); unwatchMutations(); clearInterval(timer); };
     if (!restored) startManagedQuestion(id, { eligible: [], context: questionContext(card, label, final ? 'preview-final' : 'preview') });
   }
 
@@ -794,6 +817,7 @@
     let selected = null;
     let winner;
     let done = false;
+    let questionPending = false;
     let mainExpired = false;
     let questionCountdown;
     let shared;
@@ -830,7 +854,12 @@
         button.classList.toggle('missed', attempted.has(index));
       }
       el('judgment').hidden = selected === null;
-      if (teamGame) el('correct').disabled = el('incorrect').disabled = el('judgment').hidden;
+      const blocked = questionPending || Boolean(room?.isMutating());
+      if (room || teamGame) el('correct').disabled = el('incorrect').disabled = blocked || el('judgment').hidden;
+      if (room) {
+        noAnswer.disabled = finishAfterMiss.disabled = el('leave-question').disabled = blocked;
+        el('commit').disabled = blocked;
+      }
       noAnswer.hidden = !mainExpired || selected !== null || attempted.size > 0;
       finishAfterMiss.hidden = attempted.size === 0 || (selected !== null && !stakeAmounts);
     }
@@ -869,6 +898,7 @@
       publish();
       const commitButton = el('commit');
       commitButton.hidden = false;
+      if (room) commitButton.disabled = questionPending || room.isMutating();
       commitButton.focus();
     }
     function giveTurn(index) {
@@ -926,10 +956,26 @@
       refresh();
       responders.find(button => !button.disabled)?.focus();
     }
+    async function questionAction(action, payload = {}) {
+      if (questionPending || room.isMutating() || done || scene !== activeScene) return;
+      questionPending = true;
+      refresh();
+      const accepted = await room.command(action, { id: questionId, ...payload });
+      if (scene !== activeScene) return;
+      questionPending = false;
+      if (!accepted) {
+        // Reconcile rather than assume the request was rejected or replay it
+        // with another ID. The same question may have advanced on the server.
+        await restoreRoom();
+        if (scene !== activeScene) return;
+      }
+      if (!done) refresh();
+      else el('commit').disabled = room.isMutating();
+    }
     async function judge(correct) {
-      if (selected === null || done) return;
+      if (selected === null || done || questionPending) return;
       if (room) {
-        await room.command('judge', { id: questionId, player: selected, correct });
+        await questionAction('judge', { player: selected, correct });
         return;
       }
       if (correct) correctAnswer();
@@ -939,7 +985,7 @@
     el('incorrect').onclick = () => judge(false);
     noAnswer.onclick = async () => {
       if (!mainExpired || selected !== null || done) return;
-      if (room) { await room.command('skip', { id: questionId }); return; }
+      if (room) { await questionAction('skip'); return; }
       if (scene !== activeScene) return;
       if (stakeAmounts && auctionRules.deductOnMiss) {
         for (const index of eligible) if (!attempted.has(index)) deltas[index] = -stakeAmounts[index];
@@ -949,8 +995,8 @@
     };
     finishAfterMiss.onclick = async () => {
       if (done || !attempted.size || finishAfterMiss.disabled) return;
+      if (room) { await questionAction('finish-after-miss'); return; }
       finishAfterMiss.disabled = true;
-      if (room) { if (!await room.command('finish-after-miss', { id: questionId })) finishAfterMiss.disabled = false; return; }
       if (scene !== activeScene || done) return;
       status('Вопрос завершён без верного ответа');
       finish();
@@ -1036,7 +1082,12 @@
       paintClocks();
     });
     const interval = setInterval(paintClocks, 100);
-    stopWatchingQuestion = () => { unsubscribe(); clearInterval(interval); };
+    const unwatchMutations = room.onMutationChange(() => {
+      if (scene !== activeScene) return;
+      if (done) el('commit').disabled = questionPending || room.isMutating();
+      else if (shared) refresh();
+    });
+    stopWatchingQuestion = () => { unsubscribe(); unwatchMutations(); clearInterval(interval); };
     if (!roomQuestionStarted) {
       startManagedQuestion(questionId, { eligible, context: questionContext(card, label, 'regular', miss) });
     }
@@ -1104,8 +1155,14 @@
     const readiness = el('bid-readiness');
     let pending = false;
     let transitioning = false;
+    let latestSubmitted;
+    function refreshBidAction() {
+      if (scene !== biddingScene) return;
+      button.disabled = !latestSubmitted || pending || transitioning || room.isMutating() ||
+        (isFinal && !eligible.every(index => latestSubmitted[index]));
+    }
 
-    stopWatchingQuestion = room.subscribe(view => {
+    const unsubscribe = room.subscribe(view => {
       const shared = view.question;
       if (scene !== biddingScene || shared?.id !== id) return;
       if (!shared.auction.bidding) {
@@ -1126,17 +1183,21 @@
       if (el('bid-progress').textContent !== progress) el('bid-progress').textContent = progress;
       const markup = readinessMarkup(eligible, submitted, 'ставка готова', 'ожидаем ставку');
       if (readiness.innerHTML !== markup) readiness.innerHTML = markup;
-      button.disabled = pending || (isFinal && !eligible.every(index => submitted[index]));
+      latestSubmitted = submitted;
+      refreshBidAction();
     });
 
+    const unwatchMutations = room.onMutationChange(refreshBidAction);
+    stopWatchingQuestion = () => { unsubscribe(); unwatchMutations(); };
     el('close').onclick = cancelRoomQuestion;
     dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
     button.onclick = async () => {
+      if (button.disabled) return;
       pending = true;
       button.disabled = true;
       if (!await room.command('auction-close', { id }) && scene === biddingScene) {
         pending = false;
-        button.disabled = false;
+        refreshBidAction();
       }
     };
     if (!restored) startManagedQuestion(id, { eligible, auction: true, final: isFinal, maxStakes, context });
@@ -1176,7 +1237,13 @@
       scene.answerImage = resolveAnswerImage(image, card.answerImage);
       publish();
       el('commit').onclick = () => commit(state.names.map(() => 0), card.id);
-      if (room) dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
+      if (room) {
+        const auctionScene = scene;
+        stopWatchingQuestion = room.onMutationChange(() => {
+          if (scene === auctionScene) el('commit').disabled = room.isMutating();
+        });
+        dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
+      }
     }, false, room ? questionContext(card, label, 'auction') : null, restored);
   }
 
@@ -1218,6 +1285,10 @@
     let pending = false;
     let revealed = false;
     let reviewed = false;
+    let allSubmitted = false;
+    function refreshReveal() {
+      if (scene === finalScene && !reviewed) reveal.disabled = pending || !allSubmitted || room.isMutating();
+    }
     const timeouts = window.TriviaMusicEvents?.watcher((kind,key) => stage?.cue?.(kind,key));
     let offset = 0;
     let clockReady = false;
@@ -1238,10 +1309,12 @@
       if (readiness.textContent !== status) readiness.textContent = status;
       const markup = readinessMarkup(playerIndices(), submitted, 'ответ готов', 'ожидаем ответ');
       if (el('final-ready-players').innerHTML !== markup) el('final-ready-players').innerHTML = markup;
-      reveal.disabled = pending || count !== submitted.length;
+      allSubmitted = count === submitted.length;
+      refreshReveal();
       if (view.question.closed && !reviewed && !pending) loadReview();
     });
-    stopWatchingQuestion = () => { unsubscribe(); clearInterval(timer); };
+    const unwatchMutations = room.onMutationChange(refreshReveal);
+    stopWatchingQuestion = () => { unsubscribe(); unwatchMutations(); clearInterval(timer); };
 
     el('cancel-final').onclick = cancelRoomQuestion;
     dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
@@ -1265,7 +1338,7 @@
       showFinalReview(answer, review.entries, finalImage, saved.judgments);
     }
     reveal.onclick = async () => {
-      if (pending) return;
+      if (pending || room.isMutating()) return;
       pending = true;
       reveal.disabled = true;
       if (!revealed) {
@@ -1387,6 +1460,7 @@
       showResults();
     };
     renderJudgments();
+    if (room) room.attachStatus(el('question-network'));
   }
 
   function resultText(scores) {
