@@ -153,6 +153,7 @@
   let loadingRoom = Boolean(room);
   let roomBusy = false;
   let hostInitialized = false;
+  const actionConfirmation = createActionConfirmation();
   const captainManager = room ? createCaptainManager() : null;
   const game = () => state.games.quiz;
   const escapeText = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -328,7 +329,7 @@
     open(heading('Настройки игры') + '<p>Значения действуют для этой игры. При следующем запуске загрузятся настройки из settings.json.</p>' +
       '<form id="game-settings" class="stake">' + fields.map(([key, label, min, max]) =>
         '<label>' + label + '<input name="' + key + '" type="number" required min="' + min + '" max="' + max + '" value="' + Number(settings[key]) + '"></label>'
-      ).join('') + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить</button></div><p id="settings-error" role="alert"></p></form>');
+      ).join('') + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить настройки</button></div><p id="settings-error" role="alert"></p></form>');
     el('cancel-settings').onclick = close;
     el('game-settings').onsubmit = async event => {
       event.preventDefault();
@@ -349,7 +350,19 @@
     };
   }
 
+  function canEditQuestionSetup() {
+    return bankMode && (!room || (room.isConnected() && latestRoomView && !latestRoomView.started &&
+      !latestRoomView.launchSetup && !new URLSearchParams(location.search).has('launcher')));
+  }
+
+  function hasGameProgress() {
+    const current = game();
+    return Boolean(current.played.length || current.history.length || current.final || current.roundIndex ||
+      current.scores.some(score => score !== 0));
+  }
+
   function openQuestionSetup() {
+    if (!canEditQuestionSetup()) return;
     const options = availableSets.map(set =>
       '<option value="' + escapeText(set.id) + '"' +
       (window.TriviaQuestionBank.isPlayableSet(set) ? '' : ' disabled') + '>' +
@@ -360,7 +373,8 @@
       '<p id="round-summary" role="status"></p>' +
       '<label>Фон всех раундов <select id="round-background"><option value="">Фон по умолчанию для каждого раунда</option>' +
       Object.entries(window.TriviaQuestionBank.DEFAULT_BACKGROUNDS).map(([id,label]) => '<option value="' + id + '">' + escapeText(label) + '</option>').join('') +
-      '</select></label><div class="row"><button id="apply-setup" class="primary">Начать игру</button></div>');
+      '</select></label><div class="row"><button id="cancel-setup" type="button">Отмена</button><button id="apply-setup" class="primary">Сохранить настройки</button></div>' +
+      '<p id="setup-error" role="alert"></p>');
     const setSelect = el('question-set');
     setSelect.value = preparedById.has(questionSetup?.setId) ? questionSetup.setId : defaultSet.id;
     function updateRoundSummary() {
@@ -372,16 +386,28 @@
     updateRoundSummary();
     setSelect.onchange = updateRoundSummary;
     el('round-background').value = questionSetup?.backgroundOverride || '';
-    el('apply-setup').onclick = () => {
+    el('cancel-setup').onclick = close;
+    el('apply-setup').onclick = async () => {
       const setId = el('question-set').value;
       const backgroundOverride = el('round-background').value || null;
-      if (!applyQuestionSetup(setId, backgroundOverride)) return;
+      const sameSet = setId === (questionSetup?.setId ?? defaultSet.id);
+      const preserveProgress = !room && sameSet;
+      if (!room && !sameSet && hasGameProgress() && !await actionConfirmation.ask({
+        title: 'Сменить набор вопросов?', message: 'Начнётся новая партия: текущие очки, сыгранные карточки и итоги будут сброшены. Имена игроков сохранятся.',
+        action: 'Сменить набор и сбросить счёт', safe: 'Оставить текущий набор'
+      })) return;
+      if (!dialog.open || el('question-set') !== setSelect) return;
+      if (!canEditQuestionSetup()) {
+        el('setup-error').textContent = 'Набор нельзя изменить после старта партии или при отсутствии связи.';
+        return;
+      }
+      if (!applyQuestionSetup(setId, backgroundOverride, latestRoomView?.roomId, preserveProgress)) return;
       close();
       render();
     };
   }
 
-  function applyQuestionSetup(setId, backgroundOverride, roomId) {
+  function applyQuestionSetup(setId, backgroundOverride, roomId, preserveProgress = false) {
     const set = preparedById.get(setId === 'random' ? 'polnoch-complete' : setId);
     if (!window.TriviaQuestionBank.isPlayableSet(set)) {
       alert('Набор не готов к игре.');
@@ -391,7 +417,7 @@
     selectFinal(set);
     questionSetup = { setId: set.id, roundCount: nextRounds.length, backgroundOverride, roomId, rounds: nextRounds, final: finalForGame };
     try { localStorage.setItem(setupKey, JSON.stringify(questionSetup)); } catch {}
-    state.games.quiz = fresh(state.names.length);
+    if (!preserveProgress) state.games.quiz = fresh(state.names.length);
     activateRounds(nextRounds);
     save();
     return true;
@@ -412,7 +438,7 @@
   }
 
   document.addEventListener('keydown', event => {
-    if (captainManager?.isOpen() || event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey ||
+    if (actionConfirmation.isOpen() || captainManager?.isOpen() || event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey ||
       event.altKey || event.metaKey || event.shiftKey ||
       event.target.closest?.('input, textarea, select, [contenteditable]')) return;
     const shortcuts = dialog.open ? questionShortcuts : boardShortcuts;
@@ -425,6 +451,7 @@
   });
 
   function open(content) {
+    actionConfirmation.cancel();
     captainManager?.close();
     stage?.cancelEvents?.();
     stopTimer();
@@ -450,6 +477,7 @@
   }
 
   function close() {
+    actionConfirmation.cancel();
     captainManager?.close();
     stage?.cancelEvents?.();
     clearAnsweringScores();
@@ -482,11 +510,65 @@
     stopWatchingQuestion = undefined;
   }
 
-  async function cancelRoomQuestion() {
-    if (!room || !activeQuestionId) { close(); return; }
-    if (roomBusy || room.isMutating() || el('leave-question')?.disabled || !confirm('Отменить текущий вопрос? Принятые ставки, ответы и оценки этого вопроса будут удалены.')) return;
-    setRoomBusy(true);
+  function createActionConfirmation() {
+    const panel = document.createElement('dialog');
+    panel.id = 'action-confirmation';
+    panel.setAttribute('aria-labelledby', 'action-confirm-title');
+    panel.setAttribute('aria-describedby', 'action-confirm-description');
+    panel.innerHTML = '<div class="dialog-body"><h2 id="action-confirm-title"></h2>' +
+      '<p id="action-confirm-description"></p><div class="row">' +
+      '<button type="button" id="action-confirm-cancel" class="primary" autofocus></button>' +
+      '<button type="button" id="action-confirm-accept" class="action-danger"></button></div></div>';
+    document.body.append(panel);
+    const safeButton = panel.querySelector('#action-confirm-cancel');
+    const dangerButton = panel.querySelector('#action-confirm-accept');
+    let pending;
+    function finish(accepted) {
+      const resolve = pending;
+      pending = undefined;
+      if (panel.open) panel.close();
+      resolve?.(accepted);
+    }
+    safeButton.onclick = () => finish(false);
+    dangerButton.onclick = () => finish(true);
+    panel.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+    panel.addEventListener('close', () => { if (!panel.open && pending) finish(false); });
+    return {
+      isOpen: () => panel.open,
+      cancel: () => { if (pending) finish(false); },
+      ask({ title, message, action, safe = 'Продолжить игру' }) {
+        if (pending) return Promise.resolve(false);
+        panel.querySelector('#action-confirm-title').textContent = title;
+        panel.querySelector('#action-confirm-description').textContent = message;
+        safeButton.textContent = safe;
+        dangerButton.textContent = action;
+        return new Promise(resolve => {
+          pending = resolve;
+          panel.showModal();
+          safeButton.focus();
+        });
+      }
+    };
+  }
+
+  const currentQuestionActions = () => body.querySelector('.question-actions[data-cancel-kind]');
+  const canCancelQuestion = () => !room || (room.isConnected() && activeQuestionId && !roomBusy && !room.isMutating());
+  async function requestQuestionCancellation() {
+    const actions = currentQuestionActions();
+    if (!dialog.open || !actions || !canCancelQuestion()) return;
     const id = activeQuestionId;
+    const kind = actions.dataset.cancelKind;
+    const subject = kind === 'final' ? 'финал' : kind === 'auction' ? 'аукцион' : 'вопрос';
+    const consequences = kind === 'final' ? 'Принятые ставки, ответы и незачтённые оценки финала будут удалены. Ранее начисленные очки сохранятся.' :
+      kind === 'auction' ? 'Ставки, ответы и незачтённые изменения счёта аукциона будут удалены. Карточка снова станет доступной; ранее начисленные очки сохранятся.' :
+      'Текущие попытки, ответы и незачтённые очки будут потеряны. Карточка снова станет доступной; ранее начисленные очки сохранятся.';
+    if (!await actionConfirmation.ask({ title: 'Отменить ' + subject + '?', message: consequences,
+      action: 'Отменить ' + subject, safe: 'Продолжить ' + subject })) return;
+    // A reconnect or a second host may have advanced to another scene while the
+    // confirmation was open. Never apply consent to a different question.
+    if (!dialog.open || actions !== currentQuestionActions() || id !== activeQuestionId || !canCancelQuestion()) return;
+    if (!room) { close(); return; }
+    setRoomBusy(true);
     const accepted = await room.command('clear', { id });
     setRoomBusy(false);
     if (accepted && activeQuestionId === id) {
@@ -497,6 +579,37 @@
     }
     else if (!accepted) await restoreRoom();
   }
+
+  dialog.addEventListener('click', event => {
+    if (!event.target.closest('button[data-abandon-question]')) return;
+    event.preventDefault();
+    requestQuestionCancellation();
+  });
+  dialog.addEventListener('cancel', event => {
+    if (!currentQuestionActions()) return;
+    event.preventDefault();
+    if (!actionConfirmation.isOpen()) requestQuestionCancellation();
+  });
+  // Handle Escape before native dialog close watchers. Some browsers group
+  // nested dialogs when there has been no new user activation between them.
+  // One Escape must never close both the confirmation and the question below.
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || captainManager?.isOpen()) return;
+    if (actionConfirmation.isOpen()) {
+      event.preventDefault();
+      if (!event.repeat) actionConfirmation.cancel();
+    } else if (dialog.open && currentQuestionActions()) {
+      event.preventDefault();
+      if (!event.repeat) requestQuestionCancellation();
+    }
+  }, true);
+  // A running server retains the active scene across reload/close (UX-02).
+  // Offline only: committed scores are stored, the live question is not.
+  if (!room) window.addEventListener('beforeunload', event => {
+    if (!dialog.open || !currentQuestionActions()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
 
   function heading(text) {
     return '<h2 id="dialog-title" tabindex="-1">'+text+'</h2>';
@@ -695,13 +808,16 @@
       'min="' + minPlayers + '" max="' + maxPlayers + '" value="' + count + '"></label>' +
       '<div class="row"><button class="primary">Сохранить</button><button id="close" type="button">Назад</button></div></form>');
     el('close').onclick = close;
-    el('player-setup').onsubmit = event => {
+    el('player-setup').onsubmit = async event => {
       event.preventDefault();
-      const newCount = Number(new FormData(event.currentTarget).get('count'));
+      const form = event.currentTarget;
+      const newCount = Number(new FormData(form).get('count'));
       if (!Number.isInteger(newCount) || newCount < minPlayers || newCount > maxPlayers) return;
       if (count !== newCount) {
-        const inProgress = game().played.length || game().final;
-        if (inProgress && !confirm('Изменение числа игроков начнёт новую партию. Продолжить?')) return;
+        if (hasGameProgress() && !await actionConfirmation.ask({ title: 'Изменить количество игроков?',
+          message: 'Начнётся новая партия: текущие очки, сыгранные карточки и итоги будут сброшены.',
+          action: 'Изменить состав и сбросить счёт', safe: 'Оставить состав' })) return;
+        if (!dialog.open || el('player-setup') !== form) return;
         state.names = Array.from({ length: newCount }, (_, index) => state.names[index] ?? defaultName(index));
         state.games.quiz = fresh(newCount);
         save();
@@ -723,10 +839,9 @@
 
   function openTestPreview(label, question, answer, image, id, final = false) {
     openQuestionDialog(heading(escapeText(label)) + questionMarkup(question, image) + '<section id="test-answer" hidden></section>',
-      '<div class="row"><button id="reveal" class="primary">Показать ответ</button><button id="commit">Завершить</button><button id="close">Назад</button></div>' + timerMarkup());
+      '<div class="row"><button id="reveal" class="primary">Показать ответ</button><button id="commit">Завершить</button><button id="close" data-abandon-question>Назад</button></div>' + timerMarkup(), final ? 'final' : 'question');
     present(label, question, image, 'Тестовый просмотр без игроков', answer);
     startTimer(final ? settings.finalSeconds : settings.questionSeconds);
-    el('close').onclick = close;
     el('reveal').onclick = () => { stopTimer(); el('test-answer').hidden = false; el('test-answer').innerHTML = answerMarkup(answer, image, false, true); revealAnswer(answer); publish(); };
     el('commit').onclick = () => commit([], id, final);
   }
@@ -737,10 +852,8 @@
     const id = restored?.view.question.id ?? newQuestionId();
     activeQuestionId = id;
     openQuestionDialog(heading(escapeText(label)) + questionMarkup(question, image) + '<section id="test-answer" hidden></section>',
-      '<div class="row"><button id="reveal" class="primary">Показать ответ</button><button id="commit">Завершить</button><button id="close">Назад</button></div>');
+      '<div class="row"><button id="reveal" class="primary">Показать ответ</button><button id="commit">Завершить</button><button id="close" data-abandon-question>Назад</button></div>', final ? 'final' : 'question');
     present(label, question, image, 'Тестовый просмотр без игроков', answer, id);
-    el('close').onclick = cancelRoomQuestion;
-    dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
     const previewScene = scene;
     let shared;
     function refreshPreviewActions() {
@@ -852,8 +965,8 @@
       eligible.map(index => '<button data-respond="' + index + '">' + player(index) + '</button>').join('') +
       '</div><div class="row" id="judgment" hidden><button id="correct" class="primary">Верно</button>' +
       '<button id="incorrect">Неверно</button></div></div>' +
-      '<div class="row question-navigation"><button id="no-answer" hidden>На вопрос не ответили</button><button id="finish-after-miss" hidden>Завершить вопрос</button><button id="leave-question">Назад</button>' +
-      '<button id="commit" class="primary" hidden>К игровому полю</button></div>');
+      '<div class="row question-navigation"><button id="no-answer" hidden>На вопрос не ответили</button><button id="finish-after-miss" hidden>Завершить вопрос</button><button id="leave-question" data-abandon-question>Назад</button>' +
+      '<button id="commit" class="primary" hidden>К игровому полю</button></div>', stakeAmounts ? 'auction' : 'question');
     const questionId = room ? (sharedQuestionId ?? newQuestionId()) : undefined;
     if (room) activeQuestionId = questionId;
     present(label, card.question, image, '', card.answer, questionId, card.presentation);
@@ -1024,8 +1137,6 @@
       status('Вопрос завершён без верного ответа');
       finish();
     };
-    el('leave-question').onclick = room ? cancelRoomQuestion : close;
-    if (room) dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
     el('commit').onclick = () => commit(deltas, card.id, false, winner);
     status(eligible.length === 1 ? 'Право ответа у ' + name(eligible[0]) : 'Кто готов ответить?');
     if (!room) {
@@ -1149,9 +1260,8 @@
         '<form id="offline-stakes" class="stake">' + eligible.map(index =>
           '<label>' + player(index) + '<input name="stake-' + index + '" type="number" min="0" max="' +
           maxStakes[index] + '" step="1" value="0" required></label>').join('') + '</form>',
-        '<div class="row"><button class="primary" form="offline-stakes">Открыть вопрос</button><button id="close">Назад</button></div>');
+        '<div class="row"><button class="primary" form="offline-stakes">Открыть вопрос</button><button id="close" data-abandon-question>Назад</button></div>', isFinal ? 'final' : 'auction');
       const form = el('offline-stakes');
-      el('close').onclick = close;
       form.onsubmit = event => {
         event.preventDefault();
         const stakes = eligible.map(index => form.elements.namedItem('stake-' + index).valueAsNumber);
@@ -1171,7 +1281,7 @@
       (isFinal ? 'Можно поставить 0 и ответить.' : 'Ставка 0 пропускает аукцион.') + '</p>' +
       '<p id="bid-progress" class="readiness-progress" role="status"></p><ul id="bid-readiness" class="readiness-grid"></ul>',
       '<div class="row"><button id="open-bid-question" class="primary" disabled>Открыть вопрос</button>' +
-      '<button id="close">Назад</button></div>');
+      '<button id="close" data-abandon-question>Назад</button></div>', isFinal ? 'final' : 'auction');
     present(label, 'Сделайте ставку на своём устройстве', null, 'Ожидаем ставки', null, id);
     const biddingScene = scene;
     const button = el('open-bid-question');
@@ -1212,8 +1322,6 @@
 
     const unwatchMutations = room.onMutationChange(refreshBidAction);
     stopWatchingQuestion = () => { unsubscribe(); unwatchMutations(); };
-    el('close').onclick = cancelRoomQuestion;
-    dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
     button.onclick = async () => {
       if (button.disabled) return;
       pending = true;
@@ -1226,9 +1334,9 @@
     if (!restored) startManagedQuestion(id, { eligible, auction: true, final: isFinal, maxStakes, context });
   }
 
-  function openQuestionDialog(content, actions) {
+  function openQuestionDialog(content, actions, kind = 'question') {
     open('<div class="question-content" tabindex="0" role="region" aria-label="Содержимое вопроса">' +
-      content + '</div><div class="question-actions">' + actions + '</div>');
+      content + '</div><div class="question-actions" data-cancel-kind="' + kind + '">' + actions + '</div>');
     // During mandatory submission phases the main header is hidden and inert.
     // Provide a second entry point that never closes the question or timer.
     if (room && teamGame && (el('bid-readiness') || el('final-readiness'))) {
@@ -1254,7 +1362,7 @@
       openQuestionDialog(heading(escapeText(label)) + '<div id="revealed-clue">' +
         answerMarkup(card.answer, image, false, true, card.answerImage) + '</div>' +
         '<p>Никто не сделал положительную ставку.</p>',
-        '<button id="commit" class="primary">К игровому полю</button>');
+        '<button id="commit" class="primary">К игровому полю</button>', 'auction');
       present(label, card.question, image, 'Все пропустили аукцион', card.answer, id, card.presentation);
       revealAnswer();
       scene.answerImage = resolveAnswerImage(image, card.answerImage);
@@ -1265,7 +1373,6 @@
         stopWatchingQuestion = room.onMutationChange(() => {
           if (scene === auctionScene) el('commit').disabled = room.isMutating();
         });
-        dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
       }
     }, false, room ? questionContext(card, label, 'auction') : null, restored);
   }
@@ -1293,14 +1400,14 @@
       '<div class="row final-controls"><button id="reveal" class="primary"' +
       (disabled ? ' disabled' : '') + '>Открыть верный ответ</button>' +
       '<button class="primary" id="commit" hidden>Подвести итоги</button>' +
-      '<button id="cancel-final">Отменить финал</button></div>';
+      '<button id="cancel-final" data-abandon-question>Отменить финал</button></div>';
   }
 
   function openFinalAnswers(id, deadline, label, question, answer, finalImage) {
     openQuestionDialog(heading(escapeText(label)) + '<section id="final-review" hidden></section>' +
       questionMarkup(question, finalImage) + '<p>Игроки отправляют ответы со своих устройств.</p>' +
       '<p id="final-readiness" class="readiness-progress" role="status"></p><ul id="final-ready-players" class="readiness-grid"></ul>',
-      finalActions(true));
+      finalActions(true), 'final');
     present(label, question, finalImage, 'Отправьте ответ с телефона', answer, id);
     const finalScene = scene;
     const reveal = el('reveal');
@@ -1339,8 +1446,6 @@
     const unwatchMutations = room.onMutationChange(refreshReveal);
     stopWatchingQuestion = () => { unsubscribe(); unwatchMutations(); clearInterval(timer); };
 
-    el('cancel-final').onclick = cancelRoomQuestion;
-    dialog.oncancel = event => { event.preventDefault(); cancelRoomQuestion(); };
     async function loadReview() {
       if (reviewed || pending || scene !== finalScene) return;
       pending = true;
@@ -1378,10 +1483,9 @@
   function openOfflineFinal(label, question, answer, stakes, finalImage) {
     openQuestionDialog(heading(escapeText(label)) + '<section id="final-review" hidden></section>' +
       questionMarkup(question, finalImage) +
-      '<p>Запишите ответы. Ведущий откроет правильный ответ перед оценкой.</p>', finalActions());
+      '<p>Запишите ответы. Ведущий откроет правильный ответ перед оценкой.</p>', finalActions(), 'final');
     present(label, question, finalImage, 'Запишите ответы', answer);
     startTimer(settings.finalSeconds);
-    el('cancel-final').onclick = close;
     el('reveal').onclick = () => {
       stopTimer();
       el('clock').hidden = true;
@@ -1564,10 +1668,7 @@
 
   el('players').onclick = openPlayers;
   if (el('configure-settings')) el('configure-settings').onclick = openSettings;
-  if (el('configure-game')) el('configure-game').onclick = () => {
-    if (state.games.quiz.played.length && !confirm('Начать заново с другими вопросами? Текущий счёт раунда сбросится.')) return;
-    openQuestionSetup();
-  };
+  if (el('configure-game')) el('configure-game').onclick = openQuestionSetup;
   el('undo').onclick = () => {
     if (room) { changeRoomBoard('undo').then(accepted => { if (accepted) { latestDeltas = []; render(); } }); return; }
     const current = game();
@@ -1578,11 +1679,17 @@
     render();
   };
   el('reset').onclick = async () => {
-    if (!confirm('Сбросить счёт и задания выбранной игры?')) return;
-    latestDeltas = [];
-    stage?.newGame?.();
+    if (el('reset').disabled || dialog.open) return;
+    const current = game();
+    const version = boardVersion;
+    if (!await actionConfirmation.ask({ title: 'Сбросить игру?',
+      message: 'Все очки, сыгранные карточки, история ходов и итоги будут сброшены. Состав игроков и выбранный набор сохранятся.',
+      action: 'Сбросить игру' })) return;
+    if (el('reset').disabled || dialog.open || version !== boardVersion || current !== game()) return;
     if (room) { if (!await changeRoomBoard('reset')) return; }
     else state.games.quiz = fresh(state.names.length);
+    latestDeltas = [];
+    stage?.newGame?.();
     save();
     await showRoundIntro();
     if (room) await changeRoomBoard('intro', game().roundIndex || 0);
@@ -1827,6 +1934,7 @@
     room.onConnectionChange(() => {
       refreshBoardControls();
       if (el('configure-settings')) el('configure-settings').disabled = !connectionView || !room.isConnected() || connectionView.started;
+      if (el('configure-game')) el('configure-game').disabled = !canEditQuestionSetup();
       if (!connectionView || !connectionView.started) {
         syncTeamControls(connectionView);
         start.disabled = !connectionView || !room.isConnected() || starting || updatingTeams || !canStart;
@@ -1848,6 +1956,7 @@
         render();
       }
       if (el('configure-settings')) el('configure-settings').disabled = !room.isConnected() || Boolean(view.started);
+      if (el('configure-game')) el('configure-game').disabled = !canEditQuestionSetup();
       if (!view.started) {
         loadingRoom = false;
         if (bankMode && !questionSetup && !view.launchSetup && !lobbySetupOffered && !new URLSearchParams(location.search).has('launcher')) {
@@ -1915,7 +2024,7 @@
   window.addEventListener('trivia-appearance-change', render);
   render();
   const configuredInLauncher = room && new URLSearchParams(location.search).has('launcher');
-  if (el('configure-game')) el('configure-game').disabled = Boolean(configuredInLauncher || !bankMode);
+  if (el('configure-game')) el('configure-game').disabled = !canEditQuestionSetup();
   if (bankMode && !questionSetup && !configuredInLauncher && !room) openQuestionSetup();
 }
 

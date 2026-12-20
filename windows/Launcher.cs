@@ -73,9 +73,11 @@ internal sealed class Launcher : Form
     private bool scenariosBound;
     private Uri studioUrl;
     private readonly System.Windows.Forms.Timer studioStartup = new System.Windows.Forms.Timer { Interval = 120000 };
+    private readonly Func<bool, bool> confirmStop;
 
-    internal Launcher(bool openStudio = false)
+    internal Launcher(bool openStudio = false, Func<bool, bool> stopConfirmation = null)
     {
+        confirmStop = stopConfirmation ?? ConfirmServerStop;
         Text = "Trivia Tavern";
         ClientSize = new Size(640, 630);
         StartPosition = FormStartPosition.CenterScreen;
@@ -130,7 +132,7 @@ internal sealed class Launcher : Form
         serverButton.Click += delegate
         {
             if (server == null) StartServer();
-            else StopServer("Игра остановлена.");
+            else if (confirmStop(false)) StopServer("Игра остановлена.");
         };
         buttons.Controls.Add(serverButton);
         buttons.Controls.Add(hostButton);
@@ -156,7 +158,23 @@ internal sealed class Launcher : Form
                 status.Text = "Выберите сеть и нажмите «Запустить игру».";
         };
         studioStartup.Tick += delegate { StopStudio("Банк вопросов долго запускается. Повторите попытку."); };
+        FormClosing += delegate(object sender, FormClosingEventArgs args)
+        {
+            // Do not interfere with OS shutdown or internal process cleanup.
+            if (args.CloseReason == CloseReason.UserClosing && server != null && !confirmStop(true))
+                args.Cancel = true;
+        };
         FormClosed += delegate { StopStudio(null); studioStartup.Dispose(); StopServer(null); startup.Dispose(); };
+    }
+
+    private bool ConfirmServerStop(bool closingWindow)
+    {
+        string title = closingWindow ? "Закрыть Trivia Tavern?" : "Остановить игру?";
+        string message = (closingWindow ? "При закрытии окна игровой сервер будет остановлен. " : "Игровой сервер будет остановлен. ") +
+            "Текущая партия, включая очки, ставки и ответы, будет потеряна; все игроки отключатся. " +
+            "Восстановить её после остановки сервера нельзя.\n\nПродолжить?";
+        return MessageBox.Show(this, message, title, MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
     }
 
     private void LoadScenarios()

@@ -986,3 +986,16 @@ body:has(#players:not([hidden])) .question-actions:has(.question-navigation) {
 .question-network[data-state="offline"], .question-network[data-state="error"], #connection[data-state="offline"] { color: var(--red); }
 .question-network[data-state="pending"], #connection[data-state="pending"] { color: var(--gold); }
 .controller-main #error:not(:empty) { color: var(--red); }
+
+/* A separate modal preserves the running timer, entered fields and focus of
+   the underlying scene. Explicit consent is never the focused default. */
+#action-confirmation {
+  width: min(34rem, calc(100% - 1.6rem));
+  max-height: calc(100dvh - 1.6rem);
+  overflow: auto;
+}
+#action-confirm-description { line-height: 1.55; overflow-wrap: anywhere; }
+#action-confirmation .row { gap: .6rem; flex-wrap: wrap; }
+#action-confirmation button { min-height: 44px; white-space: normal; }
+#action-confirmation .action-danger { color: var(--red); border-color: var(--red); }
+#action-confirmation .action-danger:hover { background: var(--raised); }
