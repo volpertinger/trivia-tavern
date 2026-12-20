@@ -1083,6 +1083,99 @@ function scores(page) {
   return page.evaluate('Array.from(document.querySelectorAll("#scores output"), item => Number(item.textContent))');
 }
 
+test('UX-12: explain stakes, preserve accepted receipt on reload and confirm an incomplete auction', browserRequired, async t => {
+  const room = await launch(t, 'polnoch', undefined, root, { setId: 'polnoch-complete', testMode: true });
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  const anna = await newPage(room.player, true);
+  const boris = await newPage(room.player, true);
+  await joinFromPhone(anna, 'Anna', 'owl');
+  await joinFromPhone(boris, 'Boris', 'dragon');
+  await host.click('#start-game');
+  await host.click('[data-card="0"]');
+  await anna.click('#buzz');
+  await host.contains('#who-answers', 'Anna');
+  await host.click('#correct');
+  await host.click('#commit');
+  await host.click('[data-card="4"]');
+  await anna.contains('#bid-preview', 'Пас');
+  await anna.fill('#bid', 101);
+  await anna.contains('#bid-preview', 'от 0 до 100');
+  assert.equal(await anna.evaluate(anna.ready('#bid-form button.primary')), false);
+  await anna.fill('#bid', 75);
+  await anna.contains('#bid-preview', 'При ошибке −75');
+  await anna.click('#bid-form button.primary');
+  await anna.contains('#status', 'Ставка принята · 75');
+  await anna.evaluate('sessionStorage.removeItem("polnoch-player:receipt")');
+  await anna.reload();
+  await anna.contains('#status', 'Ставка принята · 75');
+  assert.equal(await anna.evaluate(anna.ready('#bid-form button.primary')), false);
+  await host.contains('#bid-progress', '1 из 2');
+  assert.equal((await room.snapshot()).question.auction.stakes, null);
+  await host.click('#open-bid-question');
+  await host.contains('#action-confirm-description', 'Не получено ставок: 1');
+  await host.click('#action-confirm-cancel');
+  assert.equal((await room.snapshot()).question.auction.bidding, true);
+  await host.click('#open-bid-question');
+  await host.click('#action-confirm-accept');
+  await host.contains('#who-answers', 'Anna');
+  assert.deepEqual((await room.snapshot()).question.auction.stakes, [75, 0]);
+  await host.click('#correct');
+  await host.click('#commit');
+  await host.click('#final');
+  await anna.contains('#bid-preview', 'Можно ответить без риска');
+  assert.equal(await host.evaluate(host.ready('#open-bid-question')), false);
+});
+
+test('UX-13: entry labels selected avatar, distinguishes return and explains a closed team room', browserRequired, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  const first = await newPage(room.player, true);
+  const second = await newPage(room.player, true);
+  await host.wait(host.ready('#game-mode'), 'game mode selector');
+  await host.evaluate('document.querySelector("#game-mode").value = "teams"; document.querySelector("#game-mode").dispatchEvent(new Event("change"))');
+  await eventually(async () => (await room.snapshot()).teamMode, 'team mode enabled');
+  await first.fill('#nickname', 'Original');
+  await first.click('input[value="dragon"] + img');
+  await first.contains('.avatar-picker legend', 'Дракончик');
+  await first.click('#join button');
+  await first.contains('#identity', 'Original');
+  await first.click('#ready');
+  await second.fill('#nickname', ' Original ');
+  await second.contains('#nickname-hint', 'Имя уже занято');
+  assert.equal(await second.evaluate(second.ready('#join button')), false);
+  await joinFromPhone(second, 'Another', 'owl');
+  await host.click('#assign-teams');
+  const stranger = await newPage(room.player, true);
+  await stranger.contains('.join-help', 'в том же браузере');
+  assert.equal(await stranger.evaluate(stranger.ready('#join button')), false);
+  assert.equal(await stranger.evaluate(stranger.ready('#nickname')), false);
+  await first.reload();
+  await first.contains('#identity', 'Original');
+  assert.equal((await room.snapshot()).players.length, 2);
+});
+
+test('UX-13: individual return-only screen restores an existing profile and rejects unknown names', browserRequired, async t => {
+  const room = await launch(t, 'demo');
+  for (const name of ['Existing', 'Second']) {
+    const player = await room.post('join', { name, avatarId: 'owl' });
+    await room.post('ready', { token: player.token, ready: true });
+  }
+  await room.post('host', { action: 'start' });
+  const newPage = await openTestBrowser(t);
+  const page = await newPage(room.player, true);
+  await page.contains('#join button', 'Вернуться в игру');
+  assert.equal(await page.evaluate('document.querySelector(".avatar-picker").hidden'), true);
+  await page.fill('#nickname', 'Unknown');
+  await page.contains('#nickname-hint', 'нет такого имени');
+  assert.equal(await page.evaluate(page.ready('#join button')), false);
+  await page.fill('#nickname', ' existing ');
+  await page.click('#join button');
+  await page.contains('#identity', 'Existing');
+  assert.equal((await room.snapshot()).players.length, 2);
+});
+
 test('real browser team game: member buzzes, timer starts immediately and team earns points without nomination', browserRequired, async t => {
   const room = await launch(t, 'demo');
   const newPage = await openTestBrowser(t);
