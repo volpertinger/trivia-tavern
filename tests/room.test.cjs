@@ -998,7 +998,7 @@ async function openTestBrowser(t) {
   const control = await debuggerConnection(version.webSocketDebuggerUrl);
   connections.push(control);
 
-  return async function newPage(url, mobile = false, testReconnect = false) {
+  return async function newPage(url, mobile = false, testReconnect = false, holdFirstFrame = false) {
     const { browserContextId } = await control.call('Target.createBrowserContext');
     const { targetId } = await control.call('Target.createTarget', { url: 'about:blank', browserContextId });
     const target = await eventually(async () => {
@@ -1037,7 +1037,14 @@ async function openTestBrowser(t) {
         constructor(url) { this.url = url; window.testStream = this; this.reconnect(); }
         reconnect() {
           this.inner = new Native(this.url);
-          this.inner.onmessage = event => this.onmessage?.(event);
+          this.inner.onmessage = event => {
+            if (${JSON.stringify(holdFirstFrame)} && !window.firstFrameReleased) {
+              window.releaseFirstFrame = () => {
+                window.firstFrameReleased = true;
+                this.onmessage?.(event);
+              };
+            } else this.onmessage?.(event);
+          };
           this.inner.onopen = event => this.onopen?.(event);
           this.inner.onerror = event => this.onerror?.(event);
         }
@@ -1860,4 +1867,61 @@ test('preview controls wait for HTTP confirmation even when the SSE transition a
   await host.evaluate('window.releasePreview()');
   await host.click('#commit');
   assert.equal((await room.snapshot()).question, null);
+});
+
+test('lobby commands are disabled until first SSE state and throughout reconnect', { ...browserRequired, timeout: 45_000 }, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host, false, true, true);
+  await host.wait('document.querySelector("#game-mode") && typeof window.releaseFirstFrame === "function"', 'first snapshot withheld');
+  assert.equal(await host.evaluate('document.querySelector("#game-mode").disabled'), true);
+  assert.equal(await host.evaluate('document.querySelector("#configure-settings").disabled'), true);
+  assert.equal(await host.evaluate('document.querySelector("#start-game").disabled'), true);
+  await host.evaluate('window.releaseFirstFrame()');
+  await host.wait(host.ready('#game-mode'), 'initial state applied');
+  await host.evaluate('document.querySelector("#game-mode").value="teams"; document.querySelector("#game-mode").dispatchEvent(new Event("change"))');
+  await eventually(async () => (await room.snapshot()).teamMode, 'team selection accepted');
+  await host.wait(host.ready('#game-mode'), 'mode receipt confirmed');
+  await host.setOffline(true);
+  await host.contains('#room-note', 'Восстанавливаем связь');
+  assert.equal(await host.evaluate('document.querySelector("#game-mode").disabled'), true);
+  assert.equal(await host.evaluate('document.querySelector("#team-count").disabled'), true);
+  await host.setOffline(false);
+  await host.wait(host.ready('#game-mode'), 'lobby reconnected');
+  assert.equal(await host.evaluate('document.querySelector("#game-mode").value'), 'teams');
+});
+
+test('board tiles cannot be silently clicked while a board transaction is pending', { ...browserRequired, timeout: 45_000 }, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  const anna = await newPage(room.player, true);
+  const boris = await newPage(room.player, true);
+  await joinFromPhone(anna, 'Anna', 'owl');
+  await joinFromPhone(boris, 'Boris', 'dragon');
+  await host.click('#start-game');
+  await host.wait(host.ready('#game .tile'), 'board loaded');
+  await host.evaluate(`(() => {
+    window.confirm = () => true;
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (url, options) => {
+      const data = url === '/api/host' && JSON.parse(options.body);
+      const response = await nativeFetch(url, options);
+      if (data?.action === 'board-update' && data.operation === 'reset') {
+        await response.clone().text();
+        await new Promise(resolve => { window.releaseBoard = resolve; });
+      }
+      return response;
+    };
+  })()`);
+  await host.click('#reset');
+  await host.wait('typeof window.releaseBoard === "function"', 'reset accepted, response withheld');
+  assert.equal(await host.evaluate('document.querySelector("#game .tile").disabled'), true);
+  assert.equal(await host.evaluate('document.querySelector("#reset").disabled'), true);
+  assert.equal((await room.snapshot()).question, null);
+  await host.evaluate('window.releaseBoard()');
+  await host.click('#game .tile');
+  await anna.click('#buzz');
+  await host.contains('#who-answers', 'Anna');
+  assert.equal((await room.snapshot()).question.active, 0);
 });
