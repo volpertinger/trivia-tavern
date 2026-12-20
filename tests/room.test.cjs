@@ -1616,3 +1616,248 @@ test('Mighty final preview loads the set-specific image in a real browser', brow
  await host.wait('!document.querySelector("#test-answer").hidden','Mighty preview reveal acknowledged');
  assert.match(await host.evaluate('document.querySelector("#test-answer").textContent'),/Душ/);
 });
+
+test('keyed actions return the original receipt, reject changed payloads and explain a competing buzz', { timeout: 20_000 }, async t => {
+  const room = await launch(t, 'demo');
+  const roomId = (await room.snapshot()).roomId;
+  const key = () => crypto.randomUUID().replaceAll('-', '');
+  const send = (route, payload, requestId = key(), status = 200) =>
+    room.post(route, { ...payload, roomId, requestId }, status);
+  const host = (action, payload = {}, requestId, status) => send('host', { action, ...payload }, requestId, status);
+  const joinKey = key();
+  const one = await send('join', { name: 'One' }, joinKey);
+  assert.equal((await send('join', { name: 'One' }, joinKey)).token, one.token);
+  assert.equal((await send('join', { name: 'Impostor' }, joinKey, 409)).code, 'request-conflict');
+  const two = await send('join', { name: 'Two' });
+  for (const player of [one, two]) await send('ready', { token: player.token, ready: true });
+  await host('start');
+  await host('init-board', { setup: { setId: null, background: null, cardCount: 1, roundCount: 1 } });
+  await host('question', { id: 'q', version: 0, eligible: [0, 1], context: {
+    kind: 'regular', cardId: 0, cardKey: '0', label: 'Question', price: 100, miss: 0, deductOnMiss: true
+  } });
+  const firstKey = key(), secondKey = key();
+  const race = await Promise.all([one, two].map(async (p, i) => {
+    const response = await room.request('/api/buzz', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: p.token, id: 'q', roomId, requestId: i ? secondKey : firstKey })
+    });
+    return { status: response.status, body: await response.json() };
+  }));
+  assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+  const winner = race.findIndex(r => r.status === 200);
+  const loser = 1 - winner;
+  assert.equal(race[loser].body.code, 'already-answering');
+  assert.equal(race[loser].body.name, ['One', 'Two'][winner]);
+  const initialAttempt = (await room.snapshot()).question;
+  const judgeKey = key();
+  await host('judge', { id: 'q', player: winner, correct: false }, judgeKey);
+  const afterMiss = (await room.snapshot()).question;
+  assert.deepEqual(afterMiss.tried, [winner]);
+  const original = [one, two][winner];
+  const originalKey = winner ? secondKey : firstKey;
+  const replay = await send('buzz', { token: original.token, id: 'q' }, originalKey);
+  assert.deepEqual(replay._view.question, afterMiss);
+  assert.notEqual(initialAttempt.active, afterMiss.active);
+  await host('judge', { id: 'q', player: winner, correct: false }, judgeKey);
+  assert.equal((await host('judge', { id: 'q', player: winner, correct: true }, judgeKey, 409)).code, 'request-conflict');
+  assert.deepEqual((await room.snapshot()).question, afterMiss);
+  await send('buzz', { token: [one, two][loser].token, id: 'q' });
+  await host('judge', { id: 'q', player: loser, correct: true });
+  const settleKey = key();
+  const result = await host('settle', { id: 'q', version: 0 }, settleKey);
+  const duplicate = await host('settle', { id: 'q', version: 0 }, settleKey);
+  assert.deepEqual(duplicate.board, result.board);
+  assert.equal(result.board.game.history.length, 1);
+  assert.deepEqual(result.board.game.scores, winner === 0 ? [0, 100] : [100, 0]);
+  await host('question', { id: 'f', version: 1, eligible: [0, 1], auction: true, final: true,
+    maxStakes: result.board.game.scores, context: {
+      kind: 'final', cardId: null, cardKey: 'final', label: 'Final', price: 0, miss: 0, deductOnMiss: true
+    }
+  });
+  const bidKey = key(), answerKey = key();
+  const submitter = [one, two][loser], other = [one, two][winner];
+  await send('bid', { token: submitter.token, id: 'f', stake: 100 }, bidKey);
+  await send('bid', { token: submitter.token, id: 'f', stake: 100 }, bidKey);
+  assert.equal((await send('bid', { token: submitter.token, id: 'f', stake: 0 }, bidKey, 409)).code, 'request-conflict');
+  await send('bid', { token: other.token, id: 'f', stake: 0 });
+  await host('auction-close', { id: 'f' });
+  await send('final-answer', { token: submitter.token, id: 'f', answer: 'private answer' }, answerKey);
+  await send('final-answer', { token: submitter.token, id: 'f', answer: 'private answer' }, answerKey);
+  assert.equal((await send('final-answer', { token: submitter.token, id: 'f', answer: 'overwrite' }, answerKey, 409)).code, 'request-conflict');
+  await send('final-answer', { token: other.token, id: 'f', answer: '' });
+  assert.doesNotMatch(JSON.stringify(await room.snapshot()), /private answer|requestId|judgments/);
+  await host('final-reveal', { id: 'f' });
+  assert.deepEqual((await room.post('host', { action: 'final-review', id: 'f' })).entries[loser], { answer: 'private answer', stake: 100 });
+  assert.equal((await room.post('buzz', { token: submitter.token, id: 'f', roomId: 'old-room', requestId: key() }, 409)).code, 'stale-request');
+});
+
+test('real browser retries lost accepted judgment, bid and final-answer receipts without repeating effects', { ...browserRequired, timeout: 90_000 }, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host, false, true);
+  const anna = await newPage(room.player, true);
+  const boris = await newPage(room.player, true);
+  await joinFromPhone(anna, 'Anna', 'owl');
+  await joinFromPhone(boris, 'Boris', 'dragon');
+  await host.click('#start-game');
+  await host.click('#game .tile');
+  await anna.click('#buzz');
+  await host.contains('#who-answers', 'Anna');
+  await host.setOffline(true);
+  await host.contains('#question-network', 'Восстанавливаем связь');
+  assert.equal(await host.evaluate('document.querySelector(".question-actions").inert'), true);
+  await host.setOffline(false);
+  await host.contains('#room-note', 'Партия восстановлена');
+  await host.contains('#who-answers', 'Anna');
+
+  async function loseReceipt(page, route, action) {
+    await page.evaluate(`(() => {
+      window.sentOperations = [];
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = async (url, options) => {
+        const data = options?.body && JSON.parse(options.body);
+        if (url !== ${JSON.stringify(route)} || !data ||
+            (${JSON.stringify(action)} && data.action !== ${JSON.stringify(action)})) return nativeFetch(url, options);
+        window.sentOperations.push(data.requestId);
+        const response = await nativeFetch(url, options);
+        if (window.sentOperations.length === 1) {
+          await response.clone().text();
+          await new Promise(resolve => { window.releaseLostReceipt = resolve; });
+          throw new TypeError('simulated lost response');
+        }
+        return response;
+      };
+    })()`);
+  }
+  async function release(page) {
+    await page.wait('typeof window.releaseLostReceipt === "function"', 'accepted request response withheld');
+    await page.evaluate('window.releaseLostReceipt(); delete window.releaseLostReceipt');
+    await page.wait('window.sentOperations.length === 2', 'same request retried');
+    const keys = await page.evaluate('window.sentOperations');
+    assert.match(keys[0], /^[a-f0-9]{32}$/);
+    assert.equal(keys[0], keys[1]);
+  }
+
+  // A definitive refusal must remain visible in the active dialog after
+  // recovery, and it must not be retried or apply a judgment.
+  await host.evaluate(`(() => {
+    const nativeFetch = window.fetch.bind(window);
+    let rejected = false;
+    window.fetch = (url, options) => {
+      if (!rejected && url === '/api/host' && JSON.parse(options.body).action === 'judge') {
+        rejected = true;
+        return Promise.resolve({ ok: false, status: 409, json: async () => ({ code: 'not-available' }) });
+      }
+      return nativeFetch(url, options);
+    };
+  })()`);
+  await host.click('#incorrect');
+  await host.contains('#question-network', 'Действие уже недоступно');
+  await host.wait(host.ready('#incorrect'), 'judgment restored after refusal');
+  assert.deepEqual((await room.snapshot()).question.tried, []);
+
+  await loseReceipt(host, '/api/host', 'judge');
+  await host.click('#incorrect');
+  await host.wait('typeof window.releaseLostReceipt === "function"', 'judge received');
+  await host.contains('#question-network', 'Отправляем действие');
+  assert.equal(await host.evaluate('document.querySelector("#finish-after-miss").disabled'), true);
+  assert.deepEqual((await room.snapshot()).question.tried, [0]);
+  await release(host);
+  await boris.click('#buzz');
+  await host.contains('#who-answers', 'Boris');
+  await host.click('#correct');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [0, 100]);
+  await host.click('#final');
+
+  await anna.click('#bid-form button');
+  await boris.fill('#bid', 100);
+  await loseReceipt(boris, '/api/bid', null);
+  await boris.click('#bid-form button');
+  await boris.contains('#connection', 'Отправляем ставку');
+  assert.deepEqual((await room.snapshot()).question.auction.submitted, [true, true]);
+  await release(boris);
+  await boris.contains('#status', 'Ставка принята · 100');
+  await host.click('#open-bid-question');
+  await anna.click('#final-pass');
+  await boris.fill('#final-answer', 'Secret retry answer');
+  await loseReceipt(boris, '/api/final-answer', null);
+  await boris.click('#final-answer-form button.primary');
+  await boris.contains('#connection', 'Отправляем ответ');
+  await release(boris);
+  await boris.contains('#status', 'Ответ принят');
+  assert.doesNotMatch(JSON.stringify(await room.snapshot()), /Secret retry answer|requestId/);
+  await host.click('#reveal');
+  await host.contains('#final-review', 'Secret retry answer');
+  await host.click('#final-1-correct');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [0, 200]);
+});
+
+test('real browser can recover a lost join receipt in team mode using the original operation key', { ...browserRequired, timeout: 45_000 }, async t => {
+  const room = await launch(t, 'demo');
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  const page = await newPage(room.player, true);
+  await host.wait(host.ready('#game-mode'), 'game mode selector');
+  await host.evaluate('document.querySelector("#game-mode").value = "teams"; document.querySelector("#game-mode").dispatchEvent(new Event("change"))');
+  await eventually(async () => (await room.snapshot()).teamMode, 'team mode accepted');
+  await page.fill('#nickname', 'Lost receipt');
+  await page.evaluate(`(() => {
+    const nativeFetch = window.fetch.bind(window);
+    window.joinKeys = [];
+    window.fetch = async (url, options) => {
+      if (url !== '/api/join') return nativeFetch(url, options);
+      window.joinKeys.push(JSON.parse(options.body).requestId);
+      const response = await nativeFetch(url, options);
+      if (window.joinKeys.length <= 2) {
+        await response.clone().text();
+        throw new TypeError('lost join receipt');
+      }
+      return response;
+    };
+  })()`);
+  await page.click('#join button');
+  await page.contains('#join button', 'Подтвердить подключение');
+  assert.equal((await room.snapshot()).players.length, 1);
+  assert.equal(await page.evaluate('document.querySelector("#nickname").disabled'), true);
+  await page.click('#join button');
+  await page.contains('#identity', 'Lost receipt');
+  await page.wait(page.ready('#ready'), 'identity recovered');
+  const keys = await page.evaluate('window.joinKeys');
+  assert.deepEqual(keys, Array(3).fill(keys[0]));
+  assert.equal((await room.snapshot()).players.length, 1);
+});
+
+
+test('preview controls wait for HTTP confirmation even when the SSE transition arrives first', { ...browserRequired, timeout: 45_000 }, async t => {
+  const room = await launch(t, undefined, undefined, root, { setId: 'polnoch-complete', testMode: true, startFinal: true });
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  await host.wait(host.ready('#start-game'), 'empty test start');
+  await host.evaluate(`(() => {
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (url, options) => {
+      const action = url === '/api/host' && JSON.parse(options.body).action;
+      const response = await nativeFetch(url, options);
+      if (action === 'question' || action === 'preview-reveal') {
+        await response.clone().text();
+        await new Promise(resolve => { window.heldPreview = action; window.releasePreview = resolve; });
+      }
+      return response;
+    };
+  })()`);
+  await host.click('#start-game');
+  await host.wait('window.heldPreview === "question"', 'question accepted, response withheld');
+  assert.ok((await room.snapshot()).question);
+  assert.equal(await host.evaluate('document.querySelector("#reveal").disabled'), true);
+  assert.equal(await host.evaluate('document.querySelector("#commit").disabled'), true);
+  await host.evaluate('window.releasePreview()');
+  await host.click('#reveal');
+  await host.wait('window.heldPreview === "preview-reveal"', 'reveal accepted, response withheld');
+  await host.wait('!document.querySelector("#test-answer").hidden', 'SSE revealed preview');
+  assert.equal(await host.evaluate('document.querySelector("#commit").disabled'), true);
+  await host.evaluate('window.releasePreview()');
+  await host.click('#commit');
+  assert.equal((await room.snapshot()).question, null);
+});
