@@ -972,3 +972,17 @@ body:has(#players:not([hidden])) .question-actions:has(.question-navigation) {
 .final-verdict-row[data-verdict="pending"] .final-verdict-status { color: var(--gold); }
 .final-verdict-delta { font-variant-numeric: tabular-nums; }
 .final-review-progress { padding: .2rem .3rem; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-size: .9rem; line-height: 1.25; font-weight: 650; }
+/* Keep transport status outside the scrolling question. Its fixed height
+   prevents a disconnect or pending request from moving the judgment buttons. */
+.question-network {
+  min-width: 0; height: 1.75rem; margin: 0; padding: .15rem .45rem;
+  overflow: auto; overflow-wrap: anywhere; border: 1px solid var(--line);
+  border-radius: .35rem; font-size: .83rem; line-height: 1.25;
+  color: var(--muted); background: var(--card);
+}
+.dialog-body:has(.question-actions):has(.question-network) {
+  grid-template-rows: 1.75rem minmax(0, 1fr) auto;
+}
+.question-network[data-state="offline"], .question-network[data-state="error"], #connection[data-state="offline"] { color: var(--red); }
+.question-network[data-state="pending"], #connection[data-state="pending"] { color: var(--gold); }
+.controller-main #error:not(:empty) { color: var(--red); }

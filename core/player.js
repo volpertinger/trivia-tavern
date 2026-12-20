@@ -2,11 +2,15 @@
 
 {
   const el = id => document.getElementById(id);
-  const events = new EventSource('/api/events');
+  const network = window.TriviaNetwork;
+  let events;
   let connected = false;
   let view;
   let identity;
   let busy = false;
+  let pendingMessage = '';
+  let unconfirmed;
+  let pendingJoin;
   let offset = 0;
   let lastQuestionId;
   let lastAnsweringId;
@@ -126,15 +130,19 @@
     const captain = !view.teamMode || team?.captainId === player?.id;
     const contestant = team?.id ?? player?.id;
     const full = view.players.length >= view.settings.maxPlayers;
+    if (pendingJoin && (pendingJoin.wire.roomId !== view.roomId || Date.now() >= pendingJoin.expires || player)) pendingJoin = undefined;
     join.hidden = Boolean(player);
     join.querySelector('button').disabled = !connected || busy;
-    join.querySelector('button').textContent = view.started ? 'Вернуться в игру' : 'Присоединиться';
+    join.querySelector('button').textContent = pendingJoin ? 'Подтвердить подключение' : view.started ? 'Вернуться в игру' : 'Присоединиться';
+    el('nickname').disabled = Boolean(pendingJoin);
     el('controls').hidden = !player;
-    el('connection').textContent = !connected ? 'Связь потеряна. Переподключаемся…' :
-      !player && view.started ? 'Игра уже началась. Укажите имя, которое вводили при входе.' :
+    const connection = !connected ? 'Связь потеряна. Переподключаемся…' :
+      busy ? pendingMessage : pendingJoin ? 'Подключение не подтверждено. Повторите с тем же запросом.' : !player && view.started ? 'Игра уже началась. Укажите имя, которое вводили при входе.' :
         !player && full ? 'Все места заняты. Чтобы вернуться, укажите своё имя.' : player ? 'На связи' : '';
+    if (el('connection').textContent !== connection) el('connection').textContent = connection;
+    el('connection').dataset.state = !connected ? 'offline' : busy ? 'pending' : 'online';
     if (!player) {
-      if (view.teamMode && (view.started || view.teams?.length)) {
+      if (connected && !busy && !pendingJoin && view.teamMode && (view.started || view.teams?.length)) {
         el('connection').textContent = 'Команды сформированы. Для возврата откройте игру в том же браузере.';
         join.querySelector('button').disabled = true;
       }
@@ -142,7 +150,7 @@
       const saved = view.players.find(profile => profile.name.toLowerCase() === nickname);
       const selected = avatarChoices.get(saved?.avatarId ?? selectedAvatar);
       if (selected) selected.checked = true;
-      for (const option of avatarChoices.values()) option.disabled = Boolean(saved);
+      for (const option of avatarChoices.values()) option.disabled = Boolean(saved || pendingJoin);
       return;
     }
     el('identity').textContent = player.name;
@@ -210,6 +218,7 @@
     const confirmation = currentReceipt(question?.id);
     if (question?.id !== lastQuestionId) {
       lastQuestionId = question?.id;
+      el('error').textContent = '';
       bidInput.value = '0';
       finalInput.value = '';
     }
@@ -306,51 +315,96 @@
       canBuzz ? 'available' : status.endsWith('принят') || status.startsWith('Ставка принята') ? 'accepted' : 'waiting';
   }
 
-  async function send(action, payload, failure) {
+  function acceptView(next) {
+    if (!network.isCurrent(next, view)) return;
+    view = next;
+    offset = view.now - Date.now();
+    render();
+  }
+
+  function openEvents() {
+    const stream = new EventSource('/api/events');
+    events = stream;
+    stream.onmessage = event => {
+      if (events !== stream) return;
+      connected = true;
+      acceptView(JSON.parse(event.data));
+      if (unconfirmed) {
+        const { roomId, id, action, competitor } = unconfirmed;
+        const question = view.question;
+        if (view.roomId === roomId && question?.id === id && id) {
+          const submitted = action === 'bid' ? question.auction?.submitted[competitor] :
+            action === 'final-answer' ? question.final?.submitted[competitor] :
+              action === 'buzz' && (question.active === competitor || question.tried.includes(competitor));
+          el('error').textContent = submitted ? '' : 'Подтверждения нет. Повторите действие, если оно доступно.';
+        } else if (view.roomId === roomId && !id) {
+          el('error').textContent = 'Связь восстановлена. Проверьте статус действия.';
+        } else el('error').textContent = '';
+        unconfirmed = undefined;
+      }
+      render();
+    };
+    stream.onerror = () => {
+      if (events !== stream) return;
+      connected = false;
+      if (view) render();
+      else el('connection').textContent = 'Не удалось связаться с игрой. Проверьте Wi-Fi и адрес на экране ведущего.';
+    };
+  }
+
+  async function send(action, payload, failure, replay = null) {
     if (busy || !connected) return;
+    const messages = { buzz: 'Отправляем заявку…', bid: 'Отправляем ставку…', 'final-answer': 'Отправляем ответ…' };
+    pendingMessage = messages[action] || 'Отправляем действие…';
     busy = true;
     render();
     el('error').textContent = '';
+    const roomId = view.roomId;
+    const wire = replay?.wire || { token: identity?.token, ...payload, requestId: network.requestId(), roomId };
     try {
-      const response = await fetch('/api/' + action, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: identity?.token, ...payload })
-      });
-      if (response.ok) return await response.json();
-      if (failure) el('error').textContent = failure;
-    } catch {
-      el('error').textContent = 'Связь прервалась. Попробуйте ещё раз.';
+      const response = await network.post('/api/' + action, wire);
+      if (response.result?._view && view.roomId === roomId) acceptView(response.result._view);
+      if (response.ok && view.roomId === roomId) { pendingJoin = undefined; return response.result; }
+      if (response.uncertain) {
+        // Do not invent a receipt. Get a fresh SSE frame before any manual
+        // retry; accepted stakes/answers remain locked by server state.
+        if (action === 'join' || action === 'reconnect') pendingJoin = replay || { action, wire, expires: Date.now() + 90_000 };
+        unconfirmed = { roomId, id: payload.id, action, competitor: competitorId() };
+        connected = false;
+        events.close();
+        openEvents();
+        el('error').textContent = 'Нет подтверждения. Проверяем состояние; повторите только если действие доступно.';
+      } else if (view.roomId === roomId && (!payload.id || payload.id === view.question?.id)) {
+        if (action === 'join' || action === 'reconnect') pendingJoin = undefined;
+        const { code, name } = response.result || {};
+        el('error').textContent = code === 'already-answering' ? 'Уже отвечает ' + (name || 'другой участник') :
+          code === 'already-tried' ? 'Вы уже отвечали на этот вопрос.' :
+          code === 'already-submitted' ? '' :
+          code === 'not-authorized' ? 'Нет доступа. Вернитесь в игру.' :
+          failure || 'Действие больше недоступно. Проверьте состояние игры.';
+      }
     } finally {
       busy = false;
+      pendingMessage = '';
       render();
     }
   }
 
-  events.onmessage = event => {
-    connected = true;
-    view = JSON.parse(event.data);
-    offset = view.now - Date.now();
-    render();
-  };
-  events.onerror = () => {
-    connected = false;
-    if (view) render();
-    else el('connection').textContent = 'Не удалось связаться с игрой. Проверьте Wi-Fi и адрес на экране ведущего.';
-  };
+  openEvents();
   setInterval(render, 200);
   el('nickname').addEventListener('input', render);
   join.onsubmit = async event => {
     event.preventDefault();
-    const action = view?.started ? 'reconnect' : 'join';
+    const action = pendingJoin?.action || (view?.started ? 'reconnect' : 'join');
     const failure = view?.started ? 'В этой партии нет игрока с таким именем.' :
       'Такое имя уже занято или достигнуто максимальное число игроков.';
-    const result = await send(action, { name: el('nickname').value, avatarId: selectedAvatar }, failure);
+    const result = await send(action, { name: el('nickname').value, avatarId: selectedAvatar }, failure, pendingJoin);
     if (!result) return;
     rememberIdentity(result);
     render();
   };
   el('ready').onclick = () => send('ready', { ready: !view.players[identity.id].ready });
-  el('buzz').onclick = () => send('buzz', { id: view.question?.id });
+  el('buzz').onclick = () => send('buzz', { id: view.question?.id }, 'Заявка не принята. Попробуйте снова, если кнопка доступна.');
   teamForm.onsubmit = event => {
     event.preventDefault();
     send('team-profile', { name: el('team-name').value, avatarId: el('team-avatar').value }, 'Не удалось сохранить команду. Проверьте название и полномочия капитана.');

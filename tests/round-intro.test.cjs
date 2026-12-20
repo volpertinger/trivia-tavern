@@ -11,7 +11,7 @@ const start = source.indexOf('  function showIntro(');
 const end = source.indexOf("  el('players').onclick", start);
 const bootIntro = compileFunction('let intro;\n' + source.slice(start, end) + '\nreturn { showIntro, showRoundIntro };', [
   'bankMode', 'rounds', 'board', 'effectiveRound', 'stage', 'publish',
-  'open', 'heading', 'dialog', 'el', 'setInterval', 'clearInterval', 'setTimeout', 'state', 'save'
+  'open', 'heading', 'dialog', 'el', 'setInterval', 'clearInterval', 'setTimeout', 'state', 'save', 'refreshBoardControls'
 ]);
 
 function fixture({ bankMode = true, roundIndex = 0 } = {}) {
@@ -34,7 +34,7 @@ function fixture({ bankMode = true, roundIndex = 0 } = {}) {
     { play: track => music.push(track), renderIntro: (_, value) => { intro = value; } },
     () => {}, value => { markup = value; }, value => value, dialog, () => ({}),
     () => 1, id => assert.equal(id, 1), (callback, delay) => { timer = { callback, delay }; },
-    { games: { quiz } }, () => { saved = true; }
+    { games: { quiz } }, () => { saved = true; }, () => {}
   );
   return { ...controller, dialog, music, quiz, get intro() { return intro; },
     get markup() { return markup; }, get timer() { return timer; },

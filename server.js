@@ -4,7 +4,7 @@ const http = require('node:http');
 const os = require('node:os');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const { createBoard, updateBoard, validContext, finalJudgments, markFinal, finalConfirmation, settleBoard } = require('./core/room-state.cjs');
 let contentSession;
 
@@ -83,7 +83,7 @@ if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(packId)) {
 
 const pack = '/games/' + packId + '/';
 const packFiles = ['index.html', 'content.js', 'theme.css', 'player.html'];
-const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/qrcode.js',
+const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/network.js', '/core/qrcode.js',
   '/core/assets/music/funky-intro.mp3', '/core/assets/music/quiz-master.mp3', '/core/assets/music/gameshow-brazz.mp3',
   pack + 'theme.css', pack + 'player.html']);
 const hostFiles = new Set(['/core/app.js', '/core/music-catalog.js', '/core/music-events.js', '/core/music.js', '/core/room.js', '/core/turns.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);
@@ -115,6 +115,40 @@ function isPublicImage(file) {
 
 const aliases = { '/': pack + 'player.html', '/theme.css': pack + 'theme.css' };
 let started = false;
+let eventVersion = 0;
+// Only short-lived logical mutations are cached, not timer/scene publications
+// or private recovery reads. The fingerprint includes route, payload and actor.
+const actionReceipts = new Map();
+const receiptLifetime = 120_000;
+const maxReceipts = 1024;
+const digest = value => createHash('sha256').update(value).digest('hex');
+
+function actionReceipt(route, data) {
+  if (data.requestId === undefined) return null; // legacy clients
+  if (typeof data.requestId !== 'string' || !/^[a-f0-9]{32}$/.test(data.requestId) ||
+      data.roomId !== roomId) return { rejected: 'stale-request' };
+  if (route === '/api/host' && ['recover', 'final-review', 'publish'].includes(data.action)) return null;
+  if (route !== '/api/host' && !['/api/join', '/api/reconnect'].includes(route) && !participant(data.token))
+    return { rejected: 'not-authorized' };
+  const now = Date.now();
+  for (const [key, receipt] of actionReceipts) if (receipt.expires <= now) actionReceipts.delete(key);
+  const actor = route === '/api/host' ? 'host' : digest(typeof data.token === 'string' ? data.token : 'anonymous');
+  const key = actor + ':' + data.requestId;
+  const fingerprint = digest(JSON.stringify([route, data]));
+  const previous = actionReceipts.get(key);
+  if (previous) return previous.fingerprint === fingerprint ? { previous } : { rejected: 'request-conflict' };
+  return { key, fingerprint, expires: now + receiptLifetime };
+}
+
+function actionResponse(res, receipt, status, body) {
+  if (receipt?.key) {
+    while (actionReceipts.size >= maxReceipts) actionReceipts.delete(actionReceipts.keys().next().value);
+    actionReceipts.set(receipt.key, { fingerprint: receipt.fingerprint, expires: receipt.expires, status, body: structuredClone(body) });
+  }
+  // The receipt is immutable; the public snapshot is always fresh on a retry.
+  json(res, status, receipt ? { ...body, _view: snapshot() } : body);
+}
+
 let display = null;
 let question = null;
 let lastMiss = null;
@@ -157,7 +191,7 @@ function publicDisplay() {
 
 function snapshot() {
   return {
-    roomId, started, settings, launchSetup, joinUrl: joinUrl(), display: publicDisplay(), lastMiss, now: Date.now(),
+    roomId, eventVersion, started, settings, launchSetup, joinUrl: joinUrl(), display: publicDisplay(), lastMiss, now: Date.now(),
     teamMode, teamCount, teams,
     ...(boardState ? { boardVersion: boardState.version } : {}),
     joinAddresses: joinInterfaces.map(({ name, ip }) => ({ name, url: playerUrl(ip) })),
@@ -487,6 +521,23 @@ function playerAction(action, data) {
   return {};
 }
 
+function refusal(route, data) {
+  const player = participant(data.token);
+  if (!player && route !== '/api/host' && !['/api/join', '/api/reconnect'].includes(route)) return { code: 'not-authorized' };
+  const competitorId = teamMode && player ? teamOf(player)?.id : player?.id;
+  if (route === '/api/buzz' && question && question.id === data.id) {
+    if (question.active !== null) return { code: 'already-answering', name: competitors()[question.active]?.name };
+    if (question.tried.includes(competitorId)) return { code: 'already-tried' };
+  }
+  if (question && question.id === data.id && (route === '/api/bid' && Object.hasOwn(question.bids, competitorId) ||
+      route === '/api/final-answer' && question.final?.answers.has(competitorId)))
+    return { code: 'already-submitted' };
+  if (route === '/api/bid' && question && question.id === data.id && question.bidding &&
+      (!Number.isSafeInteger(data.stake) || data.stake < 0 || data.stake > question.maxStakes[competitorId]))
+    return { code: 'invalid-stake' };
+  return { code: 'not-available' };
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
@@ -532,6 +583,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && route.startsWith('/api/')) {
       if (route === '/api/host' && !authorized(req)) return json(res, 403, {});
       const data = await body(req);
+      const requestReceipt = actionReceipt(route, data);
+      if (requestReceipt?.rejected) return actionResponse(res, requestReceipt, 409, { code: requestReceipt.rejected });
+      if (requestReceipt?.previous) return actionResponse(res, requestReceipt, requestReceipt.previous.status, requestReceipt.previous.body);
+      const respond = (status, result) => actionResponse(res, requestReceipt, status, !requestReceipt && status >= 400 ? {} : result);
       if (route === '/api/host' && data.action === 'recover') {
         return json(res, 200, { board: boardState, view: snapshot(), context: question?.context ?? null,
           judgments: finalJudgments(question) });
@@ -540,18 +595,19 @@ const server = http.createServer(async (req, res) => {
         // Idempotent response for the most recent successful commit. An old
         // ID/version cannot apply a second score change or clear a new question.
         if (lastSettlement?.id === data.id && lastSettlement.version === data.version &&
-            boardState?.version === data.version + 1) return json(res, 200, lastSettlement.receipt);
-        if (!boardState || question?.id !== data.id || boardState.version !== data.version || !question?.context) return json(res, 409, {});
+            boardState?.version === data.version + 1) return respond(200, lastSettlement.receipt);
+        if (!boardState || question?.id !== data.id || boardState.version !== data.version || !question?.context) return respond(409, { code: 'not-available' });
         // A complete, current confirmation is mandatory, even for all-pass
         // or zero-stake finals. Never treat omitted verdicts as incorrect.
-        if (question.final && !finalConfirmation(question, data.judgments)) return json(res, 409, {});
+        if (question.final && !finalConfirmation(question, data.judgments)) return respond(409, { code: 'not-available' });
         if (question.context.kind.startsWith('preview') && !question.closed) { question.closed = true; question.deadline = null; }
         const result = settleBoard(boardState, question);
-        if (!result) return json(res, 409, {});
+        if (!result) return respond(409, { code: 'not-available' });
         const receipt = { board: structuredClone(boardState), deltas: result.deltas };
         lastSettlement = { id: data.id, version: data.version, receipt };
         question = null; lastMiss = null; display = null; hostAnswer = null;
-        json(res, 200, receipt); broadcast(); return;
+        eventVersion++;
+        respond(200, receipt); broadcast(); return;
       }
       if (route === '/api/host' && data.action === 'final-review') {
         if (question?.id !== data.id || !question.final || !question.closed) return json(res, 409, {});
@@ -562,8 +618,9 @@ const server = http.createServer(async (req, res) => {
       const result = route === '/api/host' ? (command(data.action, data) ?
         (['init-board', 'board-update'].includes(data.action) || data.action === 'clear' && boardState ? { board: boardState } : {}) : null) :
         playerAction(route.slice('/api/'.length), data);
-      if (!result) return json(res, 409, {});
-      json(res, 200, result);
+      if (!result) return respond(409, requestReceipt ? refusal(route, data) : {});
+      eventVersion++;
+      respond(200, result);
       broadcast();
       return;
     }
