@@ -148,6 +148,7 @@
   let stopWatchingQuestion;
   const stage = window.quizStage;
   const room = window.quizRoom;
+  document.body.classList.toggle('room-game', Boolean(room));
   let boardVersion;
   let activeQuestionId;
   let loadingRoom = Boolean(room);
@@ -242,6 +243,22 @@
 
   let scoreDeltaTimer;
   let latestDeltas = [];
+  const signedScore = value => value > 0 ? '+' + value : String(value).replace('-', '−');
+  function showScoreDeltas(deltas) {
+    latestDeltas = [...deltas];
+    clearTimeout(scoreDeltaTimer);
+    scoreDeltaTimer = setTimeout(() => {
+      latestDeltas = [];
+      el('scores').querySelectorAll('.score-delta').forEach(node => node.remove());
+      el('scores').querySelectorAll('.score-changed').forEach(node => node.classList.remove('score-changed'));
+    }, 4200);
+  }
+  function deltaSummary(deltas) {
+    const changes = deltas.map((delta, index) => delta ? '<li><span>' + player(index) +
+      '</span><strong class="' + (delta < 0 ? 'negative' : 'positive') + '">' + signedScore(delta) + '</strong></li>' : '').join('');
+    return changes ? '<section class="question-score-summary"><h3>Изменения за вопрос</h3><ul>' + changes +
+      '</ul><p>Будут начислены при возврате к полю.</p></section>' : '<p class="question-score-summary">Счёт не изменится.</p>';
+  }
   function rankOf(scores, index) {
     return 1 + scores.filter(score => score > scores[index]).length;
   }
@@ -269,19 +286,25 @@
 
   function render() {
     const current = game();
-    el('scores').innerHTML = current.scores.map((score, index) => {
+    const scoreboard = el('scores');
+    const scoreTitle = teamGame ? 'Счёт команд' : 'Счёт игроков';
+    scoreboard.setAttribute('aria-label', scoreTitle);
+    scoreboard.dataset.count = String(current.scores.length);
+    scoreboard.tabIndex = 0;
+    scoreboard.innerHTML = '<h2 class="scores-heading">' + scoreTitle + '</h2>' + current.scores.map((score, index) => {
       const chooser = index === current.chooser && !current.final;
       const rank = rankOf(current.scores, index);
       const delta = latestDeltas[index] || 0;
-      const deltaText = delta > 0 ? '+' + delta : String(delta);
-      return '<div class="player' + (chooser ? ' choosing' : '') + '">' +
-        '<span class="score-rank" title="Место ' + rank + (chooser ? ' · выбирает тему' : '') + '">' + rank + '</span>' +
-        avatarMarkup(profiles[index]) + '<input aria-label="Имя игрока ' + (index + 1) + '" maxlength="28" title="' + player(index) +
-        (chooser ? ' · выбирает тему' : '') + '" value="' + escapeText(state.names[index]) + '"><output>' + score + '</output>' +
-        (delta ? '<span class="score-delta ' + (delta < 0 ? 'negative' : '') + '" aria-label="Изменение счёта">' + deltaText + '</span>' : '') + '</div>';
+      const identity = room ? '<span class="score-name">' + player(index) + '</span>' :
+        '<input aria-label="Имя игрока ' + (index + 1) + '" maxlength="28" value="' + escapeText(state.names[index]) + '">';
+      return '<article class="player' + (chooser ? ' choosing' : '') + (delta ? ' score-changed' : '') + '">' +
+        '<span class="score-rank" aria-label="Место ' + rank + '">' + rank + '</span>' + avatarMarkup(profiles[index]) +
+        '<div class="score-identity">' + identity + (chooser ? '<span class="score-chooser">Выбирает тему</span>' : '') +
+        '</div><div class="score-value"><output>' + score + '</output><span class="score-change">' +
+        (delta ? '<span class="score-delta ' + (delta < 0 ? 'negative' : '') + '" aria-label="Изменение счёта: ' + signedScore(delta) + '">' + signedScore(delta) + '</span>' : '') +
+        '</span></div></article>';
     }).join('');
-    el('scores').querySelectorAll('input').forEach((input,index) => input.oninput = () => { state.names[index] = input.value; save(); publish(); });
-    if (room) el('scores').querySelectorAll('input').forEach(input => { input.readOnly = true; });
+    scoreboard.querySelectorAll('input').forEach((input,index) => input.oninput = () => { state.names[index] = input.value; save(); publish(); });
     el('undo').disabled = !current.history.length;
 
     if (bankMode) board = rounds[current.roundIndex || 0]?.topics || rounds[0]?.topics || board;
@@ -676,12 +699,7 @@
     const current = game();
     current.history.push({scores:[...current.scores],played:[...current.played],final:current.final,chooser:current.chooser ?? null});
     current.scores = current.scores.map((score,index) => score+deltas[index]);
-    latestDeltas = deltas;
-    clearTimeout(scoreDeltaTimer);
-    scoreDeltaTimer = setTimeout(() => {
-      latestDeltas = [];
-      el('scores').querySelectorAll('.score-delta').forEach(node => node.remove());
-    }, 3500);
+    showScoreDeltas(deltas);
     if (final) current.final = true;
     else current.played.push(id);
     if (winner !== undefined) current.chooser = winner;
@@ -748,9 +766,7 @@
     if (activeQuestionId !== id) return;
     if (!installBoard(response.board, latestRoomView)) { await restoreRoom(); return; }
     activeQuestionId = undefined;
-    latestDeltas = response.deltas;
-    clearTimeout(scoreDeltaTimer);
-    scoreDeltaTimer = setTimeout(() => { latestDeltas = []; el('scores').querySelectorAll('.score-delta').forEach(node => node.remove()); }, 3500);
+    showScoreDeltas(response.deltas);
     close();
     render();
     if (final) showResults();
@@ -1008,8 +1024,8 @@
       revealAnswer(card.answer);
       scene.answerImage = resolveAnswerImage(image, card.answerImage);
       const revealed = el('revealed-clue');
-      revealed.innerHTML = answerMarkup(card.answer, image, false, true, card.answerImage) +
-        (Number.isInteger(winner) ? '<p class="stage-award">' + player(winner) + ' · +' + deltas[winner] + ' за вопрос</p>' : '');
+      revealed.innerHTML = answerMarkup(card.answer, image, false, true, card.answerImage);
+      revealed.querySelector('.answer').insertAdjacentHTML('afterend', deltaSummary(deltas));
       const content = body.querySelector('.question-content');
       content.querySelector('.clue').hidden = true;
       content.append(revealed);
@@ -1062,7 +1078,7 @@
       if (selected === null || done) return;
       winner = selected;
       deltas[winner] = stakeAmounts ? stakeAmounts[winner] : points;
-      status(name(winner) + ' · верно. Следующую тему выбирает ' + name(winner));
+      status('Верно · ' + name(winner) + ' выбирает тему');
       finish();
     }
     function incorrectAnswer() {
@@ -1197,7 +1213,7 @@
       if (Number.isInteger(winner)) deltas[winner] = stakeAmounts ? stakeAmounts[winner] : points;
       if (shared.closed) {
         selected = null;
-        if (Number.isInteger(winner)) status(name(winner) + ' · верно. Следующую тему выбирает ' + name(winner));
+        if (Number.isInteger(winner)) status('Верно · ' + name(winner) + ' выбирает тему');
         else status('Без верного ответа');
         finish();
         return;
@@ -1229,7 +1245,8 @@
 
   function questionMarkup(question, image, withTimer = true, presentation) {
     const layout = image ? (presentation === 'image' ? ' clue-image-first' : ' with-photo') : '';
-    const prompt = question ? '<div class="question">' + escapeText(question) + '</div>' : '';
+    const density = (question?.length ?? 0) > 280 ? ' long' : (question?.length ?? 0) > 145 ? ' medium' : '';
+    const prompt = question ? '<div class="question' + density + '">' + escapeText(question) + '</div>' : '';
     return (withTimer ? timerMarkup() : '') + '<div class="clue' + layout + '">' + prompt +
       (image ? '<img class="clue-photo" src="' + escapeText(image.src) + '" alt="' + escapeText(image.alt) + '">' : '') + '</div>';
   }
