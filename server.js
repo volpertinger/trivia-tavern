@@ -68,11 +68,19 @@ let hostAnswer = null;
 let launchSetup = null;
 const roomId = randomUUID();
 const players = [];
+const revokedTokens = new Set();
+let nextPlayerId = 0;
+let lobbyVersion = 0;
+let assignmentVersion = 0;
 let teamMode = false;
 let teamCount = 2;
 let teams = [];
 const competitors = () => teamMode ? teams : players;
 const teamOf = player => teams.find(team => team.members.includes(player.id));
+// Participant IDs are immutable for the lifetime of the room. Question and
+// score arrays use dense competitor positions, frozen when the game starts.
+const competitorIndex = player => player ? (teamMode ? teamOf(player)?.id : players.indexOf(player)) : undefined;
+function replaceTeams(next) { teams = next; assignmentVersion++; }
 const answerDuration = () => settings.answerSeconds + (teamMode ? 5 : 0);
 const streams = new Set();
 const packId = process.env.TRIVIA_PACK ?? 'polnoch';
@@ -136,6 +144,9 @@ function actionReceipt(route, data) {
   const key = actor + ':' + data.requestId;
   const fingerprint = digest(JSON.stringify([route, data]));
   const previous = actionReceipts.get(key);
+  // A lost join receipt cannot revive a profile that the host has removed.
+  if (previous && ['/api/join', '/api/reconnect'].includes(route) && previous.status === 200 &&
+      !participant(previous.body.token)) return { rejected: 'participant-removed' };
   if (previous) return previous.fingerprint === fingerprint ? { previous } : { rejected: 'request-conflict' };
   return { key, fingerprint, expires: now + receiptLifetime };
 }
@@ -192,7 +203,7 @@ function publicDisplay() {
 function snapshot() {
   return {
     roomId, eventVersion, started, settings, launchSetup, joinUrl: joinUrl(), display: publicDisplay(), lastMiss, now: Date.now(),
-    teamMode, teamCount, teams,
+    teamMode, teamCount, teams, lobbyVersion, assignmentVersion,
     ...(boardState ? { boardVersion: boardState.version } : {}),
     joinAddresses: joinInterfaces.map(({ name, ip }) => ({ name, url: playerUrl(ip) })),
     players: players.map(({ id, name, ready, avatarId, color }) => ({ id, name, ready, avatarId, color })),
@@ -203,13 +214,13 @@ function snapshot() {
       ...(question.context ? { winner: question.winner, preview: question.context.kind.startsWith('preview') } : {}),
       ...(teamMode ? { responderId: question.responderId, answerSeconds: answerDuration() } : {}),
       final: question.final ? {
-        submitted: competitors().map(player => question.final.answers.has(player.id))
+        submitted: competitors().map((_, index) => question.final.answers.has(index))
       } : null,
       auction: question.auction ? {
         bidding: question.bidding,
-        submitted: competitors().map(player => Object.hasOwn(question.bids, player.id)),
+        submitted: competitors().map((_, index) => Object.hasOwn(question.bids, index)),
         maxStakes: question.maxStakes,
-        stakes: question.bidding || question.final ? null : competitors().map(player => question.bids[player.id] ?? 0)
+        stakes: question.bidding || question.final ? null : competitors().map((_, index) => question.bids[index] ?? 0)
       } : null
     }
   };
@@ -257,6 +268,8 @@ function endAttempt(correct) {
 }
 
 function command(action, payload) {
+  if (['start', 'team-mode', 'assign-teams', 'reset-teams', 'remove-player'].includes(action) &&
+      payload.expectedLobbyVersion !== undefined && payload.expectedLobbyVersion !== lobbyVersion) return false;
   if (action === 'publish') {
     // Only publish the active scene; delayed requests from an old/refreshing
     // host must not replace a question or reveal one that was cancelled.
@@ -289,12 +302,23 @@ function command(action, payload) {
     if (started || (!launchSetup?.testMode && players.length < settings.minPlayers) || players.some(player => !player.ready)) return false;
     if (teamMode && (teams.length !== teamCount || teams.some(team => !team.configured))) return false;
     started = true;
+    lobbyVersion++;
+    return true;
+  }
+  if (action === 'remove-player') {
+    if (started || payload.expectedLobbyVersion !== lobbyVersion || !Number.isSafeInteger(payload.playerId)) return false;
+    const index = players.findIndex(player => player.id === payload.playerId);
+    if (index < 0) return false;
+    revokedTokens.add(players[index].token);
+    players.splice(index, 1); // retain all remaining IDs, tokens and readiness
+    if (teams.length) replaceTeams([]); // membership changed: reopen registration, rebalance explicitly
+    lobbyVersion++;
     return true;
   }
   if (action === 'team-mode') {
     if (started || typeof payload.enabled !== 'boolean' || !Number.isInteger(payload.count) ||
         payload.count < 2 || payload.count > settings.maxPlayers) return false;
-    if (teamMode !== payload.enabled || teamCount !== payload.count) teams = [];
+    if (teamMode !== payload.enabled || teamCount !== payload.count) { replaceTeams([]); lobbyVersion++; }
     teamMode = payload.enabled;
     teamCount = payload.count;
     return true;
@@ -302,22 +326,25 @@ function command(action, payload) {
   if (action === 'assign-teams') {
     if (started || !teamMode || players.length < Math.max(teamCount, settings.minPlayers) ||
         players.some(player => !player.ready)) return false;
-    teams = require('./core/teams.cjs').distributeTeams(players, teamCount, avatarIds, profileColors);
+    replaceTeams(require('./core/teams.cjs').distributeTeams(players, teamCount, avatarIds, profileColors));
+    lobbyVersion++;
     return true;
   }
   if (action === 'reset-teams' && !started && teamMode) {
-    teams = [];
+    if (teams.length) { replaceTeams([]); lobbyVersion++; }
     return true;
   }
   // Host-only replacement of a captain, not a reassignment of the team or
   // its submissions. The expected captain acts as a stale-request guard.
   if (action === 'change-captain') {
     if (!teamMode || !Number.isSafeInteger(payload.teamId) ||
-        !Number.isSafeInteger(payload.expectedCaptainId) || !Number.isSafeInteger(payload.playerId)) return false;
+        !Number.isSafeInteger(payload.expectedCaptainId) || !Number.isSafeInteger(payload.playerId) ||
+        (payload.assignmentVersion !== undefined && payload.assignmentVersion !== assignmentVersion)) return false;
     const team = teams[payload.teamId];
     if (!team || team.captainId !== payload.expectedCaptainId ||
         team.captainId === payload.playerId || !team.members.includes(payload.playerId)) return false;
     team.captainId = payload.playerId;
+    if (!started) lobbyVersion++;
     return true;
   }
   if (action === 'settings') {
@@ -331,6 +358,7 @@ function command(action, payload) {
     if (nextSettings.maxPlayers < players.length || teamMode && nextSettings.maxPlayers < teamCount) return false;
     settings = nextSettings;
     if (!teamMode) teamCount = Math.min(teamCount, settings.maxPlayers);
+    lobbyVersion++;
     return true;
   }
   if (!started) return false;
@@ -456,6 +484,7 @@ async function body(req) {
 const playerIdentity = ({ token, id, avatarId, color }) => ({ token, id, roomId, avatarId, color });
 
 function playerAction(action, data) {
+  if (revokedTokens.has(data.token)) return null;
   if (action === 'reconnect' && typeof data.name !== 'string') {
     const player = participant(data.token);
     return player ? playerIdentity(player) : null;
@@ -468,27 +497,30 @@ function playerAction(action, data) {
     if (action === 'reconnect' || started || teams.length || players.length >= settings.maxPlayers) return null;
     const avatarId = avatarIds.includes(data.avatarId) ? data.avatarId : avatarIds[players.length % avatarIds.length];
     const player = {
-      id: players.length, name, token: randomUUID(), ready: false, avatarId,
+      id: nextPlayerId++, name, token: randomUUID(), ready: false, avatarId,
       color: profileColors[players.length % profileColors.length]
     };
     players.push(player);
+    lobbyVersion++;
     return playerIdentity(player);
   }
   const player = participant(data.token);
   if (!player) return null;
   if (action === 'reconnect') return playerIdentity(player);
   if (action === 'ready' && !started && !teams.length) {
-    player.ready = data.ready === true;
+    if (player.ready !== (data.ready === true)) { player.ready = data.ready === true; lobbyVersion++; }
     return {};
   }
   const team = teamOf(player);
-  const competitorId = teamMode ? team?.id : player.id;
+  const competitorId = competitorIndex(player);
   const captain = !teamMode || team?.captainId === player.id;
   if (action === 'team-profile') {
     const name = typeof data.name === 'string' ? data.name.trim().replace(/\s+/g, ' ') : '';
-    if (started || !team || !captain || !name || name.length > 28 || !avatarIds.includes(data.avatarId) ||
+    if (started || !team || !captain || (data.assignmentVersion !== undefined && data.assignmentVersion !== assignmentVersion) ||
+        !name || name.length > 28 || !avatarIds.includes(data.avatarId) ||
         teams.some(other => other !== team && other.name.toLowerCase() === name.toLowerCase())) return null;
     Object.assign(team, { name, avatarId: data.avatarId, configured: true });
+    lobbyVersion++;
     return {};
   }
   if (action === 'team-responder') {
@@ -523,8 +555,9 @@ function playerAction(action, data) {
 
 function refusal(route, data) {
   const player = participant(data.token);
+  if (revokedTokens.has(data.token)) return { code: 'participant-removed' };
   if (!player && route !== '/api/host' && !['/api/join', '/api/reconnect'].includes(route)) return { code: 'not-authorized' };
-  const competitorId = teamMode && player ? teamOf(player)?.id : player?.id;
+  const competitorId = competitorIndex(player);
   if (route === '/api/buzz' && question && question.id === data.id) {
     if (question.active !== null) return { code: 'already-answering', name: competitors()[question.active]?.name };
     if (question.tried.includes(competitorId)) return { code: 'already-tried' };
@@ -535,6 +568,8 @@ function refusal(route, data) {
   if (route === '/api/bid' && question && question.id === data.id && question.bidding &&
       (!Number.isSafeInteger(data.stake) || data.stake < 0 || data.stake > question.maxStakes[competitorId]))
     return { code: 'invalid-stake' };
+  if (route === '/api/host' && data.expectedLobbyVersion !== undefined && data.expectedLobbyVersion !== lobbyVersion)
+    return { code: 'lobby-changed' };
   return { code: 'not-available' };
 }
 
@@ -612,7 +647,7 @@ const server = http.createServer(async (req, res) => {
       if (route === '/api/host' && data.action === 'final-review') {
         if (question?.id !== data.id || !question.final || !question.closed) return json(res, 409, {});
         return json(res, 200, {
-          entries: competitors().map(({ id }) => ({ answer: question.final.answers.get(id), stake: question.bids[id] }))
+          entries: competitors().map((_, index) => ({ answer: question.final.answers.get(index), stake: question.bids[index] }))
         });
       }
       const result = route === '/api/host' ? (command(data.action, data) ?

@@ -1209,7 +1209,7 @@
         if (changed) status(name(shared.tried.at(-1)) + ' · неверно. Кто отвечает дальше?');
       }
       if (teamGame && shared.active !== null && shared.responderId != null) {
-        const message = name(shared.active) + ' — отвечает ' + roomMembers[shared.responderId]?.name;
+        const message = name(shared.active) + ' — отвечает ' + roomMembers.find(member => member.id === shared.responderId)?.name;
         if (shared.answerDeadline > Date.now() + offset && el('who-answers').textContent !== message) status(message);
       }
       refresh();
@@ -1719,7 +1719,7 @@
     const selectedTeam = () => available().find(team => String(team.id) === teamSelect.value);
     const playerName = id => view.players.find(player => player.id === id)?.name ?? 'Игрок ' + (id + 1);
     function updateButtons() {
-      const possible = available().length > 0;
+      const possible = available().length > 0 && room.isConnected();
       el('players').textContent = view?.teamMode ? 'Капитаны' : 'Игроки';
       el('players').disabled = !possible;
       const questionButton = el('change-captain-question');
@@ -1739,9 +1739,10 @@
       syncDisabled();
     }
     function syncDisabled() {
-      teamSelect.disabled = pending || !available().length;
-      playerSelect.disabled = pending || !selectedTeam();
-      confirm.disabled = pending || !selectedTeam() || playerSelect.value === '';
+      const blocked = pending || !room.isConnected();
+      teamSelect.disabled = blocked || !available().length;
+      playerSelect.disabled = blocked || !selectedTeam();
+      confirm.disabled = blocked || !selectedTeam() || playerSelect.value === '';
       cancel.disabled = pending;
     }
     teamSelect.onchange = () => syncForm(true);
@@ -1757,7 +1758,8 @@
       pending = true;
       el('captain-error').textContent = '';
       syncDisabled();
-      const accepted = await room.command('change-captain', { teamId: team.id, playerId, expectedCaptainId: team.captainId }, true);
+      const accepted = await room.command('change-captain', { teamId: team.id, playerId, expectedCaptainId: team.captainId,
+        assignmentVersion: view.assignmentVersion }, true);
       pending = false;
       if (accepted) panel.close();
       else {
@@ -1766,7 +1768,7 @@
       }
     };
     function show() {
-      if (panel.open || !available().length) return;
+      if (panel.open || !available().length || !room.isConnected()) return;
       el('captain-error').textContent = '';
       syncForm(true);
       panel.showModal();
@@ -1780,11 +1782,11 @@
         view = next;
         updateButtons();
         // Do not rebuild the selects during routine SSE timer updates.
-        const roster = JSON.stringify(available().map(team => [team.id, team.name, team.captainId, team.members.map(id => [id, playerName(id)])]));
+        const roster = JSON.stringify([view.assignmentVersion, available().map(team => [team.id, team.name, team.captainId, team.members.map(id => [id, playerName(id)])])]);
         if (roster !== lastRoster) {
           lastRoster = roster;
           if (panel.open) syncForm(true);
-        }
+        } else if (panel.open) syncDisabled();
       },
       attach(controls) {
         const button = document.createElement('button');
@@ -1810,7 +1812,7 @@
         '<option value="' + escapeText(url) + '">' + escapeText(name + ' · ' + new URL(url).hostname) + '</option>').join('') +
         '</select></label>' : '';
     container.innerHTML = '<div class="host-join-card"><h3>Подключение игроков</h3>' +
-      '<p>Подключитесь к одной сети и отсканируйте QR-код.</p><p id="join-url" class="join-url"></p>' +
+      '<p id="join-mode" role="status"></p><p id="join-url" class="join-url"></p>' +
       selector + '<div id="join-qr" aria-label="QR-код для входа"></div></div>';
     const draw = url => {
       container.querySelector('#join-url').textContent = url;
@@ -1825,6 +1827,18 @@
       select.onchange = () => draw(select.value);
     }
     draw(url);
+    updateJoinMode(container, view);
+  }
+
+  function updateJoinMode(container, view) {
+    const mode = container.querySelector('#join-mode');
+    if (!mode) return;
+    const closed = view.started || Boolean(view.teams?.length);
+    const text = closed ? 'Только возврат в игру. Новые подключения закрыты.' :
+      view.players.length >= view.settings.maxPlayers ? 'Все места заняты. QR-код — для возврата в игру.' :
+      'Подключитесь к одной сети и отсканируйте QR-код.';
+    if (mode.textContent !== text) mode.textContent = text;
+    container.querySelector('#join-qr')?.setAttribute('aria-label', closed ? 'QR-код для возврата в игру' : 'QR-код для входа');
   }
 
   stage?.connect();
@@ -1835,6 +1849,16 @@
     el('lobby').hidden = false;
     el('host-game').hidden = true;
     const start = el('start-game');
+    const lobbyProgress = document.createElement('div');
+    lobbyProgress.className = 'lobby-progress';
+    el('lobby-status').before(lobbyProgress);
+    lobbyProgress.append(el('lobby-status'));
+    const steps = document.createElement('ol');
+    steps.id = 'lobby-steps';
+    steps.setAttribute('aria-label', 'Этапы подготовки партии');
+    steps.innerHTML = ['Подключение', 'Готовность', 'Команды', 'Старт'].map(label =>
+      '<li>' + label + '</li>').join('');
+    lobbyProgress.append(steps);
     const teamControls = document.createElement('section');
     teamControls.className = 'team-setup';
     teamControls.innerHTML = '<label for="game-mode">Режим игры</label>' +
@@ -1844,7 +1868,6 @@
       '<div class="row"><button id="assign-teams" type="button" disabled>Распределить команды</button>' +
       '<button id="reset-teams" type="button" hidden disabled>Открыть набор игроков</button></div>' +
       '<p id="team-setup-status" role="status"></p></div>';
-    const lobbyContent = el('lobby-players').parentElement;
     const rosterColumn = document.createElement('div');
     el('lobby-players').before(rosterColumn);
     rosterColumn.append(el('lobby-players'));
@@ -1855,20 +1878,51 @@
     const launchControls = document.createElement('div');
     launchControls.className = 'lobby-launch-controls';
     start.before(launchControls);
-    launchControls.append(teamControls, start);
+    const startGroup = document.createElement('div');
+    startGroup.className = 'lobby-start-group';
+    const startReason = document.createElement('p');
+    startReason.id = 'lobby-start-reason';
+    startReason.setAttribute('role', 'status');
+    start.setAttribute('aria-describedby', startReason.id);
+    startGroup.append(startReason, start);
+    launchControls.append(teamControls, startGroup);
     const modeSelect = el('game-mode');
     const teamCountInput = el('team-count');
     let updatingTeams = false;
-    async function updateTeams(action, payload) {
-      if (updatingTeams || !connectionView || !room.isConnected()) return;
+    let starting = false;
+    let lobbySetupOffered = false;
+    let canStart = false;
+    let connectionView;
+    let lastTeamMarkup, lastLobbyMarkup;
+    const lobbyBlocked = () => !connectionView || connectionView.started || !room.isConnected() ||
+      updatingTeams || starting || room.isMutating();
+    function lobbyRequirements(view) {
+      const count = view.players.length;
+      const ready = view.players.filter(player => player.ready).length;
+      const assigned = view.teams?.length ?? 0;
+      const minimum = view.teamMode ? Math.max(view.teamCount, view.launchSetup?.testMode && assigned ? 0 : view.settings.minPlayers) :
+        view.launchSetup?.testMode ? 0 : view.settings.minPlayers;
+      const configured = view.teams?.filter(team => team.configured).length ?? 0;
+      const reason = count < minimum ? 'Нужно подключить ещё игроков: ' + (minimum - count) + '.' :
+        ready < count ? 'Ждём готовности игроков: ' + (count - ready) + '.' :
+        view.teamMode && assigned !== view.teamCount ? 'Распределите игроков по командам.' :
+        view.teamMode && configured !== assigned ? 'Ждём оформления команд капитанами: ' + (assigned - configured) + '.' : '';
+      return { count, ready, minimum, assigned, configured, reason };
+    }
+    async function updateLobby(action, payload = {}, warning) {
+      if (lobbyBlocked() || actionConfirmation.isOpen()) return;
+      const base = connectionView;
+      if (warning && !await actionConfirmation.ask(warning)) { syncLobby(connectionView, true); return; }
+      if (lobbyBlocked() || base.roomId !== connectionView.roomId || base.lobbyVersion !== connectionView.lobbyVersion) {
+        el('room-note').textContent = 'Состояние лобби изменилось. Проверьте состав и повторите действие.';
+        syncLobby(connectionView, true);
+        return;
+      }
       updatingTeams = true;
-      start.disabled = true;
-      modeSelect.disabled = teamCountInput.disabled = true;
-      el('assign-teams').disabled = el('reset-teams').disabled = true;
-      await room.command(action, payload);
+      syncLobby(connectionView, true);
+      await room.command(action, { ...payload, expectedLobbyVersion: base.lobbyVersion });
       updatingTeams = false;
-      syncTeamControls(connectionView);
-      start.disabled = starting || !canStart || !room.isConnected();
+      syncLobby(connectionView, true);
     }
     function changeMode() {
       const count = teamCountInput.valueAsNumber;
@@ -1876,38 +1930,82 @@
         teamCountInput.value = String(connectionView?.teamCount ?? 2);
         return;
       }
-      updateTeams('team-mode', { enabled: modeSelect.value === 'teams', count });
+      const enabled = modeSelect.value === 'teams';
+      if (!connectionView || (enabled === connectionView.teamMode && count === connectionView.teamCount)) return;
+      updateLobby('team-mode', { enabled, count }, connectionView.teams?.length ? {
+        title: 'Изменить режим или число команд?', message: 'Текущее распределение, названия и аватары команд будут сброшены. Набор игроков откроется; готовность участников сохранится.',
+        action: 'Изменить и сбросить команды', safe: 'Оставить команды'
+      } : null);
     }
     modeSelect.onchange = teamCountInput.onchange = changeMode;
-    el('assign-teams').onclick = () => updateTeams('assign-teams');
-    el('reset-teams').onclick = () => updateTeams('reset-teams');
-    function syncTeamControls(view) {
+    el('assign-teams').onclick = () => updateLobby('assign-teams', {}, connectionView?.teams?.length ? {
+      title: 'Перераспределить игроков?', message: 'Команды и капитаны будут выбраны заново. Названия и аватары текущих команд будут сброшены. Все игроки останутся в лобби.',
+      action: 'Перераспределить', safe: 'Оставить команды'
+    } : null);
+    el('reset-teams').onclick = () => updateLobby('reset-teams', {}, {
+      title: 'Открыть набор игроков?', message: 'Распределение, названия и аватары команд будут сброшены. Все участники и их готовность сохранятся; можно будет подключить новых игроков.',
+      action: 'Открыть набор', safe: 'Оставить команды'
+    });
+    function removeButton(profile) {
+      return '<button class="lobby-remove" type="button" data-remove-player="' + profile.id + '" aria-label="Удалить игрока ' + escapeText(profile.name) + '">Удалить</button>';
+    }
+    rosterColumn.addEventListener('click', event => {
+      const button = event.target.closest('button[data-remove-player]');
+      if (!button || button.disabled || lobbyBlocked()) return;
+      const player = connectionView.players.find(profile => profile.id === Number(button.dataset.removePlayer));
+      if (!player) return;
+      const assigned = connectionView.teams?.length;
+      updateLobby('remove-player', { playerId: player.id }, {
+        title: 'Удалить игрока «' + player.name + '»?', message: 'Игрок потеряет подключение и освободит место в лобби. Остальные игроки и их готовность сохранятся.' +
+          (assigned ? ' Распределение, названия и аватары всех команд будут сброшены; набор откроется.' : ''),
+        action: 'Удалить игрока', safe: 'Оставить игрока'
+      });
+    });
+    function syncLobby(view, resetInputs = false) {
       if (!view) return;
-      const assigned = Boolean(view.teams?.length);
+      const { count, ready, minimum, assigned, configured, reason } = lobbyRequirements(view);
+      const blocked = lobbyBlocked();
+      canStart = !reason;
       modeSelect.value = view.teamMode ? 'teams' : 'individual';
-      const offline = !room.isConnected();
-      modeSelect.disabled = teamCountInput.disabled = offline || updatingTeams || starting || view.started;
-      teamCountInput.value = String(view.teamCount ?? 2);
+      modeSelect.disabled = teamCountInput.disabled = blocked;
+      if (resetInputs || document.activeElement !== teamCountInput) teamCountInput.value = String(view.teamCount ?? 2);
       teamCountInput.max = String(view.settings.maxPlayers);
       el('team-options').hidden = !view.teamMode;
       el('team-roster').hidden = !assigned;
       el('lobby-players').hidden = assigned;
-      el('assign-teams').disabled = offline || updatingTeams || starting || view.players.length < Math.max(view.teamCount, view.settings.minPlayers) || view.players.some(player => !player.ready);
+      el('assign-teams').disabled = blocked || count < minimum || ready !== count;
       el('assign-teams').textContent = assigned ? 'Перераспределить' : 'Распределить команды';
       el('reset-teams').hidden = !assigned;
-      el('reset-teams').disabled = offline || updatingTeams || starting;
+      el('reset-teams').disabled = blocked;
       el('team-setup-status').textContent = assigned
-        ? 'Капитаны оформили команды: ' + view.teams.filter(team => team.configured).length + ' из ' + view.teams.length + '. Подключение новых игроков закрыто.'
-        : 'Дождитесь готовности игроков и распределите их случайным образом.';
+        ? 'Капитаны оформили команды: ' + configured + ' из ' + assigned + '. Подключение новых игроков закрыто.'
+        : count < minimum || ready < count ? reason : 'Все готовы. Распределите игроков случайным образом.';
       const markup = (view.teams || []).map(team => '<section class="team-roster-card">' + avatarMarkup(team) +
         '<strong>' + escapeText(team.name) + '</strong><span>' + (team.configured ? 'Готова' : 'Ожидает капитана') + '</span>' +
-        '<ul>' + team.members.map(id => '<li>' + escapeText(view.players[id].name) + (id === team.captainId ? ' (капитан)' : '') + '</li>').join('') + '</ul></section>').join('');
-      if (el('team-roster').innerHTML !== markup) el('team-roster').innerHTML = markup;
+        '<ul>' + team.members.map(id => view.players.find(profile => profile.id === id)).filter(Boolean).map(profile =>
+          '<li><span>' + escapeText(profile.name) + (profile.id === team.captainId ? ' (капитан)' : '') + '</span>' + removeButton(profile) + '</li>').join('') + '</ul></section>').join('');
+      if (lastTeamMarkup !== markup) { el('team-roster').innerHTML = markup; lastTeamMarkup = markup; }
+      const lobbyMarkup = assigned ? '' : view.players.map(profile => '<li class="readiness-card ' + (profile.ready ? 'is-ready' : '') + '">' +
+        avatarMarkup(profile) + '<span class="readiness-name" title="' + escapeText(profile.name) + '">' + escapeText(profile.name) + '</span>' +
+        '<span class="readiness-state">' + (profile.ready ? '✓ готов' : '○ ждём') + '</span>' + removeButton(profile) + '</li>').join('');
+      if (lastLobbyMarkup !== lobbyMarkup) { el('lobby-players').innerHTML = lobbyMarkup; lastLobbyMarkup = lobbyMarkup; }
+      for (const button of rosterColumn.querySelectorAll('[data-remove-player]')) button.disabled = blocked || !Number.isSafeInteger(view.lobbyVersion);
+      const statusText = (view.launchSetup?.testMode ? 'Тестовый режим · можно без игроков · ' : '') +
+        'Готовы ' + ready + ' из ' + count + ' · мест ' + count + ' из ' + view.settings.maxPlayers;
+      if (el('lobby-status').textContent !== statusText) el('lobby-status').textContent = statusText;
+      const phase = count < minimum ? 0 : ready < count ? 1 : view.teamMode && reason ? 2 : 3;
+      [...steps.children].forEach((step, index) => {
+        const skipped = index === 2 && !view.teamMode;
+        step.dataset.state = skipped ? 'skipped' : index < phase ? 'done' : index === phase ? 'current' : 'waiting';
+        if (!skipped && index === phase) step.setAttribute('aria-current', 'step');
+        else step.removeAttribute('aria-current');
+      });
+      start.disabled = blocked || !canStart;
+      const startText = !room.isConnected() ? 'Нет связи с сервером.' : starting ? 'Запускаем игру…' :
+        updatingTeams || room.isMutating() ? 'Сохраняем изменения…' : reason || 'Все готовы к старту.';
+      if (startReason.textContent !== startText) startReason.textContent = startText;
+      updateJoinMode(el('lobby-join'), view);
     }
-    let starting = false;
-    let lobbySetupOffered = false;
-    let canStart = false;
-    let connectionView;
     const joinToggle = el('join-toggle');
     joinToggle.onclick = () => {
       if (!connectionView) return;
@@ -1916,28 +2014,35 @@
       renderJoin(el('rejoin-card'), connectionView);
     };
     start.onclick = async () => {
-      if (!connectionView || !room.isConnected() || !canStart || starting || updatingTeams) return;
+      if (lobbyBlocked() || !canStart || actionConfirmation.isOpen()) return;
+      const base = connectionView;
       starting = true;
-      syncTeamControls(connectionView);
+      syncLobby(connectionView);
       stage?.newGame?.();
       start.disabled = true;
       if (stage && !connectionView?.launchSetup?.startFinal) await showIntro(0, 'opening');
       if (hostInitialized) return;
-      if (await room.command('start')) return;
+      if (base.roomId === connectionView.roomId && base.lobbyVersion === connectionView.lobbyVersion &&
+          room.isConnected() && !lobbyRequirements(connectionView).reason) {
+        if (await room.command('start', { expectedLobbyVersion: base.lobbyVersion })) return;
+      } else el('room-note').textContent = 'Лобби изменилось во время заставки. Проверьте готовность и повторите старт.';
       starting = false;
-      syncTeamControls(connectionView);
-      start.disabled = !canStart || !room.isConnected();
+      syncLobby(connectionView, true);
       if (intro) finishIntro();
       publish();
     };
-    room.onMutationChange(refreshBoardControls);
+    room.onMutationChange(() => {
+      refreshBoardControls();
+      if (connectionView && !connectionView.started) syncLobby(connectionView);
+    });
     room.onConnectionChange(() => {
       refreshBoardControls();
       if (el('configure-settings')) el('configure-settings').disabled = !connectionView || !room.isConnected() || connectionView.started;
       if (el('configure-game')) el('configure-game').disabled = !canEditQuestionSetup();
+      if (connectionView) captainManager.update(connectionView);
       if (!connectionView || !connectionView.started) {
-        syncTeamControls(connectionView);
-        start.disabled = !connectionView || !room.isConnected() || starting || updatingTeams || !canStart;
+        syncLobby(connectionView);
+        if (!connectionView) start.disabled = true;
       }
     });
     room.subscribe(view => {
@@ -1963,16 +2068,7 @@
           lobbySetupOffered = true;
           openQuestionSetup();
         }
-        syncTeamControls(view);
-        const ready = view.players.filter(player => player.ready).length;
-        el('lobby-status').textContent = (view.launchSetup?.testMode ? 'Тестовый режим · можно без игроков · ' : '') + 'Готовы ' + ready + ' из ' + view.players.length + ' · игроков от ' + settings.minPlayers + ' до ' + settings.maxPlayers;
-        const lobbyMarkup = view.players.map(profile => '<li class="readiness-card ' + (profile.ready ? 'is-ready' : '') + '">' +
-          avatarMarkup(profile) + '<span class="readiness-name" title="' + escapeText(profile.name) + '">' + escapeText(profile.name) + '</span>' +
-          '<span class="readiness-state">' + (profile.ready ? '✓ готов' : '○ ждём') + '</span></li>').join('');
-        if (el('lobby-players').innerHTML !== lobbyMarkup) el('lobby-players').innerHTML = lobbyMarkup;
-        canStart = (view.launchSetup?.testMode === true || ready >= settings.minPlayers) && ready === view.players.length;
-        if (teamGame) canStart = canStart && view.teams?.length === view.teamCount && view.teams.every(team => team.configured);
-        start.disabled = !room.isConnected() || starting || updatingTeams || !canStart;
+        syncLobby(view);
         return;
       }
       if (hostInitialized) {

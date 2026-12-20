@@ -116,6 +116,7 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
         if (!quiet) {
           const message = response.uncertain ? 'Нет подтверждения. Проверьте состояние после восстановления связи.' :
             response.status === 403 ? 'Откройте ссылку ведущего из терминала.' :
+            result?.code === 'lobby-changed' ? 'Лобби изменилось. Проверьте состав и повторите действие.' :
             'Действие уже недоступно. Проверьте состояние игры.';
           if (mutation) lastFailure = message;
           setNote(message);

@@ -7,6 +7,7 @@
   let connected = false;
   let view;
   let identity;
+  let removedNotice = false;
   let busy = false;
   let pendingMessage = '';
   let unconfirmed;
@@ -76,7 +77,9 @@
   actions.append(responderForm);
   let teamKey;
   const ownTeam = () => view?.teams?.find(team => team.members.includes(identity?.id));
-  const competitorId = () => view?.teamMode ? ownTeam()?.id : identity?.id;
+  const playerById = id => view?.players.find(player => player.id === id);
+  const ownPlayer = () => identity && view && identity.roomId === view.roomId ? playerById(identity.id) : undefined;
+  const competitorId = () => view?.teamMode ? ownTeam()?.id : view?.players.findIndex(player => player.id === identity?.id);
   let selectedAvatar = 'gnome';
   const avatarOptions = el('avatar-options');
   for (const [id, name] of avatars) {
@@ -106,11 +109,30 @@
 
   function rememberIdentity(result) {
     identity = result;
+    removedNotice = false;
     try { localStorage.setItem(storageKey, JSON.stringify(identity)); } catch {}
     try { sessionStorage.setItem(storageKey, JSON.stringify(identity)); } catch {}
   }
 
+  function forgetRemovedIdentity() {
+    const removed = identity;
+    if (!removed) return;
+    for (const name of ['localStorage', 'sessionStorage']) {
+      try {
+        const storage = window[name];
+        const saved = JSON.parse(storage.getItem(storageKey));
+        if (saved?.roomId === removed.roomId && saved.id === removed.id) storage.removeItem(storageKey);
+      } catch {}
+    }
+    identity = undefined;
+    receipt = undefined;
+    pendingJoin = undefined;
+    removedNotice = true;
+    try { sessionStorage.removeItem(receiptKey); } catch {}
+  }
+
   function rememberReceipt(id, field, value) {
+    if (!identity) return;
     const owner = { roomId: identity.roomId, playerId: identity.id, questionId: id };
     const previous = currentReceipt(id);
     receipt = { ...previous, ...owner, [field]: value };
@@ -119,31 +141,33 @@
   }
 
   function currentReceipt(id) {
-    return receipt?.roomId === identity.roomId && receipt.playerId === identity.id &&
+    return identity && receipt?.roomId === identity.roomId && receipt.playerId === identity.id &&
       receipt.questionId === id ? receipt : {};
   }
 
   function render() {
     if (!view) return;
-    const player = identity?.roomId === view.roomId && view.players[identity.id];
+    const player = ownPlayer();
+    if (identity?.roomId === view.roomId && !player) forgetRemovedIdentity();
     const team = player && ownTeam();
     const captain = !view.teamMode || team?.captainId === player?.id;
-    const contestant = team?.id ?? player?.id;
+    const contestant = team?.id ?? (player ? view.players.indexOf(player) : undefined);
     const full = view.players.length >= view.settings.maxPlayers;
+    const closedRegistration = view.started || Boolean(view.teams?.length);
     if (pendingJoin && (pendingJoin.wire.roomId !== view.roomId || Date.now() >= pendingJoin.expires || player)) pendingJoin = undefined;
     join.hidden = Boolean(player);
     join.querySelector('button').disabled = !connected || busy;
-    join.querySelector('button').textContent = pendingJoin ? 'Подтвердить подключение' : view.started ? 'Вернуться в игру' : 'Присоединиться';
+    join.querySelector('button').textContent = pendingJoin ? 'Подтвердить подключение' : closedRegistration ? 'Вернуться в игру' : 'Присоединиться';
     el('nickname').disabled = Boolean(pendingJoin);
     el('controls').hidden = !player;
     const connection = !connected ? 'Связь потеряна. Переподключаемся…' :
-      busy ? pendingMessage : pendingJoin ? 'Подключение не подтверждено. Повторите с тем же запросом.' : !player && view.started ? 'Игра уже началась. Укажите имя, которое вводили при входе.' :
+      busy ? pendingMessage : pendingJoin ? 'Подключение не подтверждено. Повторите с тем же запросом.' : !player && removedNotice ? 'Ведущий удалил вас из лобби. Если набор открыт, можно подключиться заново.' : !player && view.started ? 'Игра уже началась. Укажите имя, которое вводили при входе.' :
         !player && full ? 'Все места заняты. Чтобы вернуться, укажите своё имя.' : player ? 'На связи' : '';
     if (el('connection').textContent !== connection) el('connection').textContent = connection;
     el('connection').dataset.state = !connected ? 'offline' : busy ? 'pending' : 'online';
     if (!player) {
       if (connected && !busy && !pendingJoin && view.teamMode && (view.started || view.teams?.length)) {
-        el('connection').textContent = 'Команды сформированы. Для возврата откройте игру в том же браузере.';
+        el('connection').textContent = removedNotice ? 'Ведущий удалил вас из лобби. Новые подключения закрыты.' : 'Команды сформированы. Для возврата откройте игру в том же браузере.';
         join.querySelector('button').disabled = true;
       }
       const nickname = el('nickname').value.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -156,15 +180,15 @@
     el('identity').textContent = player.name;
     teamInfo.hidden = !team;
     if (team) {
-      const roster = team.members.map(id => view.players[id].name + (id === team.captainId ? ' (капитан)' : '')).join(', ');
+      const roster = team.members.map(id => playerById(id)?.name + (id === team.captainId ? ' (капитан)' : '')).join(', ');
       teamInfo.textContent = team.name + (captain ? ' · Вы капитан' : '') + ': ' + roster;
-      const key = [view.roomId, team.id, team.captainId, ...team.members].join(':');
+      const key = [view.roomId, view.assignmentVersion, team.id, team.captainId, ...team.members].join(':');
       if (key !== teamKey) {
         teamKey = key;
         el('team-name').value = team.name;
         el('team-avatar').value = team.avatarId;
         previewTeamAvatar();
-        el('team-responder').replaceChildren(...team.members.map(id => new Option(view.players[id].name, String(id))));
+        el('team-responder').replaceChildren(...team.members.map(id => new Option(playerById(id)?.name ?? 'Игрок', String(id))));
       }
     } else teamKey = undefined;
     teamForm.hidden = !team || !captain || view.started;
@@ -279,7 +303,7 @@
           if (question.answerDeadline > now) status = 'Ваша команда отвечает';
           responderForm.hidden = !captain || question.answerDeadline <= now;
         } else if (question.responderId !== player.id) {
-          status = 'За команду отвечает ' + view.players[question.responderId].name;
+          status = 'За команду отвечает ' + (playerById(question.responderId)?.name ?? 'участник');
         }
       }
     }
@@ -380,6 +404,7 @@
         el('error').textContent = code === 'already-answering' ? 'Уже отвечает ' + (name || 'другой участник') :
           code === 'already-tried' ? 'Вы уже отвечали на этот вопрос.' :
           code === 'already-submitted' ? '' :
+          code === 'participant-removed' ? 'Ведущий удалил этот профиль. Подключитесь заново, если набор открыт.' :
           code === 'not-authorized' ? 'Нет доступа. Вернитесь в игру.' :
           failure || 'Действие больше недоступно. Проверьте состояние игры.';
       }
@@ -403,11 +428,11 @@
     rememberIdentity(result);
     render();
   };
-  el('ready').onclick = () => send('ready', { ready: !view.players[identity.id].ready });
+  el('ready').onclick = () => { const player = ownPlayer(); if (player) send('ready', { ready: !player.ready }); };
   el('buzz').onclick = () => send('buzz', { id: view.question?.id }, 'Заявка не принята. Попробуйте снова, если кнопка доступна.');
   teamForm.onsubmit = event => {
     event.preventDefault();
-    send('team-profile', { name: el('team-name').value, avatarId: el('team-avatar').value }, 'Не удалось сохранить команду. Проверьте название и полномочия капитана.');
+    send('team-profile', { name: el('team-name').value, avatarId: el('team-avatar').value, assignmentVersion: view?.assignmentVersion }, 'Не удалось сохранить команду. Проверьте название и полномочия капитана.');
   };
   responderForm.onsubmit = event => {
     event.preventDefault();

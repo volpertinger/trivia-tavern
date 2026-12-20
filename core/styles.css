@@ -999,3 +999,20 @@ body:has(#players:not([hidden])) .question-actions:has(.question-navigation) {
 #action-confirmation button { min-height: 44px; white-space: normal; }
 #action-confirmation .action-danger { color: var(--red); border-color: var(--red); }
 #action-confirmation .action-danger:hover { background: var(--raised); }
+
+/* UX-07: steps and the current start blocker stay outside the scrolling roster. */
+.lobby-progress { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem .7rem; min-width: 0; }
+#lobby-steps { display: flex; flex-wrap: wrap; align-items: center; list-style: none; gap: .3rem; margin: 0; padding: 0; }
+#lobby-steps li { border: 1px solid var(--line); border-radius: .4rem; padding: .2rem .5rem; color: var(--muted); font-size: .8rem; }
+#lobby-steps li[data-state="current"] { border-color: var(--gold); color: var(--gold); font-weight: 700; background: var(--raised); }
+#lobby-steps li[data-state="done"] { color: var(--mint); }
+#lobby-steps li[data-state="done"]::before { content: '✓ '; }
+#lobby-steps li[data-state="skipped"] { display: none; }
+.lobby-start-group { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; min-width: 0; }
+#lobby-start-reason { color: var(--gold); font-size: .85rem; overflow-wrap: anywhere; }
+#lobby-players .readiness-card:has(.lobby-remove) { grid-template-columns: 1.7rem minmax(0, 1fr) auto; }
+#lobby-players .lobby-remove { grid-column: 3; grid-row: 1 / 3; }
+#lobby .lobby-remove { min-height: 30px; padding: .15rem .35rem; font-size: .75rem; color: var(--red); }
+.team-roster-card li { display: flex; gap: .35rem; align-items: center; justify-content: space-between; margin: .2rem 0; }
+.team-roster-card li span { min-width: 0; overflow-wrap: anywhere; }
+.team-roster-card .lobby-remove { flex: none; }
