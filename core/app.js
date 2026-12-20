@@ -1296,7 +1296,7 @@
     openQuestionDialog(heading(escapeText(label)) +
       '<p>Игроки вводят ставки на своих устройствах. ' +
       (isFinal ? 'Можно поставить 0 и ответить.' : 'Ставка 0 пропускает аукцион.') + '</p>' +
-      '<p id="bid-progress" class="readiness-progress" role="status"></p><ul id="bid-readiness" class="readiness-grid"></ul>',
+      '<p id="bid-progress" class="readiness-progress" role="status"></p><p id="bid-warning" hidden></p><ul id="bid-readiness" class="readiness-grid"></ul>',
       '<div class="row"><button id="open-bid-question" class="primary" disabled>Открыть вопрос</button>' +
       '<button id="close" data-abandon-question>Назад</button></div>', isFinal ? 'final' : 'auction');
     present(label, 'Сделайте ставку на своём устройстве', null, 'Ожидаем ставки', null, id);
@@ -1331,6 +1331,11 @@
       const count = eligible.filter(index => submitted[index]).length;
       const progress = 'Ставки: ' + count + ' из ' + eligible.length;
       if (el('bid-progress').textContent !== progress) el('bid-progress').textContent = progress;
+      const warning = el('bid-warning');
+      warning.hidden = count === eligible.length;
+      const remainingMessage = isFinal ? 'Финал откроется после получения всех ставок.' :
+        'Неотправленные ставки при открытии вопроса считаются пасом.';
+      if (warning.textContent !== remainingMessage) warning.textContent = remainingMessage;
       const markup = readinessMarkup(eligible, submitted, 'ставка готова', 'ожидаем ставку');
       if (readiness.innerHTML !== markup) readiness.innerHTML = markup;
       latestSubmitted = submitted;
@@ -1341,6 +1346,13 @@
     stopWatchingQuestion = () => { unsubscribe(); unwatchMutations(); };
     button.onclick = async () => {
       if (button.disabled) return;
+      const missing = eligible.filter(index => !latestSubmitted[index]).length;
+      if (!isFinal && missing && !await actionConfirmation.ask({
+        title: 'Закрыть сбор ставок?',
+        message: 'Не получено ставок: ' + missing + '. Участники, которые не отправят ставку до закрытия сбора, пропустят аукцион.',
+        action: 'Открыть вопрос', safe: 'Продолжить сбор'
+      })) return;
+      if (scene !== biddingScene || button.disabled || !room.isConnected()) return;
       pending = true;
       button.disabled = true;
       if (!await room.command('auction-close', { id }) && scene === biddingScene) {
