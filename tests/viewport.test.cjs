@@ -22,6 +22,12 @@ const inject = '<script>window.EventSource = class { constructor() { window.even
 const cases = [
   ['host', '/games/polnoch/index.html?room&launcher', 1024, 576],
   ['host', '/games/polnoch/index.html?room&launcher', 1280, 650],
+  ['scores-2', '/games/polnoch/index.html?room&launcher', 1024, 576],
+  ['scores-5', '/games/polnoch/index.html?room&launcher', 1280, 720],
+  ['scores-10', '/games/polnoch/index.html?room&launcher', 1024, 576],
+  ['scores-10', '/games/polnoch/index.html?room&launcher', 1280, 720],
+  ['scores-10', '/games/polnoch/index.html?room&launcher', 1920, 1080],
+  ['scores-32', '/games/polnoch/index.html?room&launcher', 1280, 720],
   ['private-host', '/core/host-phone.html', 320, 568],
   ['offline', '/games/demo/index.html', 1024, 576],
   ['ranking-10', '/games/demo/index.html', 360, 640],
@@ -71,9 +77,17 @@ async function checkViewport(mode, url, width, height) {
       const { x, y, width, height } = get(selector).getBoundingClientRect();
       return [x, y, width, height].join(',');
     };
-    const players = Array.from({ length: mode === 'host' && width === 1280 ? 12 : 10 }, (_, id) => ({
+    const scoreMode = mode.startsWith('scores-');
+    const scoreCount = scoreMode ? Number(mode.split('-')[1]) : null;
+    const isRoom = mode === 'host' || scoreMode;
+    const players = Array.from({ length: scoreCount === 32 ? 32 : mode === 'host' && width === 1280 ? 12 : 10 }, (_, id) => ({
       id, name: 'Длинное имя игрока номер ' + id, avatarId: 'gnome', color: '#225588', ready: true,
     }));
+    const teams = scoreCount && scoreCount <= 5 ? Array.from({ length: scoreCount }, (_, id) => {
+      const members = players.filter(player => player.id % scoreCount === id).map(player => player.id);
+      return { id, name: 'Золотые драконы таверны ' + id, members, captainId: members[0], avatarId: 'dragon', color: '#225588', configured: true };
+    }) : [];
+    const competitors = teams.length ? teams : players;
     const lengthy = 'Очень длинный текст, который переносится на отдельные строки. '.repeat(24);
     const scene = { label: 'Финальный вопрос', question: lengthy, questionId: 'q' };
     const display = {
@@ -82,10 +96,11 @@ async function checkViewport(mode, url, width, height) {
       board: Array.from({ length: 5 }, () => ({
         title: 'Тема', cover: { src: '/games/polnoch/media/topics/world.webp' }, prices: [100, 200, 300, 400, 500],
       })),
-      scores: players.map(({ name }, id) => [name, id * 300]),
+      scores: competitors.map(({ name }, id) => [name, id * 300]),
     };
     const initial = {
       roomId: mode + width, now: Date.now(), started: true, players, display, joinAddresses: [],
+      ...(teams.length ? { teamMode: true, teamCount: teams.length, teams } : {}),
       settings: { minPlayers: 2, maxPlayers: 32, questionSeconds: 20, answerSeconds: 10, finalSeconds: 30 },
     };
     let simulatedBoard;
@@ -96,8 +111,8 @@ async function checkViewport(mode, url, width, height) {
     };
     win.addEventListener('error', event => check(false, event.message));
 
-    if (mode === 'host' || mode === 'offline') {
-      if (mode === 'host') {
+    if (isRoom || mode === 'offline') {
+      if (isRoom) {
         // This fixture uses synthetic SSE frames, not a running game server.
         // Match the host-only recovery contract; keep all layout assertions.
         const fetchResource = win.fetch.bind(win);
@@ -107,7 +122,8 @@ async function checkViewport(mode, url, width, height) {
           let result = {};
           if (command.action === 'init-board') {
             simulatedBoard = { version: 0, setup: command.setup, game: {
-              scores: players.map(() => 0), played: [], final: false, history: [], roundIndex: 0, testMode: false
+              scores: competitors.map((_, index) => scoreMode && index > 1 ? -100 * index : 0), played: [], final: false, history: [], roundIndex: 0, testMode: false,
+              ...(scoreMode ? { chooser: 0, introShownRound: 0 } : {})
             } };
             result = { board: simulatedBoard };
           } else if (command.action === 'recover') {
@@ -119,13 +135,15 @@ async function checkViewport(mode, url, width, height) {
           }
           return { ok: true, json: async () => JSON.parse(JSON.stringify(result)) };
         };
-        emit({ started: false, joinAddresses: [{name: "Wi-Fi", url: "http://192.168.1.10:3000/"}] });
-        check(doc.querySelectorAll('#lobby-players .readiness-card').length === players.length, 'lobby omits participants');
-        check(doc.querySelectorAll('#lobby-players .is-ready .profile-avatar').length === players.length, 'lobby misses ready avatars');
-        visible('#start-game');
-        visible('#join-qr', '#lobby .host-lobby-content');
-        visible('#lobby-players .readiness-card:last-child', '#lobby .host-lobby-content');
-        noPageScroll();
+        if (!scoreMode) {
+          emit({ started: false, joinAddresses: [{name: "Wi-Fi", url: "http://192.168.1.10:3000/"}] });
+          check(doc.querySelectorAll('#lobby-players .readiness-card').length === players.length, 'lobby omits participants');
+          check(doc.querySelectorAll('#lobby-players .is-ready .profile-avatar').length === players.length, 'lobby misses ready avatars');
+          visible('#start-game');
+          visible('#join-qr', '#lobby .host-lobby-content');
+          visible('#lobby-players .readiness-card:last-child', '#lobby .host-lobby-content');
+          noPageScroll();
+        }
         emit({});
         await new Promise((resolve, reject) => {
           if (!get('#host-game').hidden) return resolve();
@@ -139,7 +157,28 @@ async function checkViewport(mode, url, width, height) {
         check(get('#scores .score-rank').textContent === '1', 'equal scores have different ranks');
       }
       noPageScroll();
+      if (scoreMode) {
+        const rail = get('#scores');
+        check(rail.getAttribute('aria-label') === (teams.length ? 'Счёт команд' : 'Счёт игроков'), 'scoreboard mode is ambiguous');
+        check(rail.querySelectorAll('input').length === 0, 'network names still use edit fields');
+        check(rail.querySelectorAll('.score-name').length === scoreCount, 'scoreboard omits competitors');
+        check(get('.score-chooser').textContent === 'Выбирает тему', 'chooser is color-only');
+        for (const [index, node] of [...rail.querySelectorAll('.score-name')].entries()) {
+          check(node.textContent === competitors[index].name && node.scrollHeight <= node.clientHeight + 1 &&
+            node.scrollWidth <= node.clientWidth + 1, 'a name is clipped: ' + JSON.stringify([node.textContent, competitors[index].name,
+              node.scrollHeight, node.clientHeight, node.scrollWidth, node.clientWidth]));
+        }
+        check(get('#scores .player:nth-of-type(2) .score-rank').textContent === '1', 'ties do not share a rank');
+        if (scoreCount > 2) check(get('#scores .player:nth-of-type(3) output').textContent === '-200', 'negative score is incorrect');
+        check(rail.scrollWidth <= rail.clientWidth + 1, 'horizontal score scroll');
+        if (scoreCount <= 5) check(rail.getBoundingClientRect().height < get('#game').getBoundingClientRect().height * .8, 'empty score panel fills the stage');
+        if (scoreCount === 32) {
+          check(rail.scrollHeight > rail.clientHeight, 'large score rail is not scrollable');
+          rail.scrollTop = rail.scrollHeight;
+        }
+      }
       visible('#scores .player:last-child', '#scores');
+      if (scoreCount === 32) get('#scores').scrollTop = 0;
       visible('#game .tile:last-child');
       visible('#reset');
       const tileBefore = position('#game .tile');
@@ -171,10 +210,10 @@ async function checkViewport(mode, url, width, height) {
       visible('#leave-question');
       check(get('#dialog').getBoundingClientRect().right <= get('#scores').getBoundingClientRect().left + 1, 'shared question covers the scoreboard');
       check(!get('.host-answer') && get('#revealed-clue').hidden, 'answer is exposed before judging');
-      if (mode === 'host') {
+      if (isRoom) {
         const now = Date.now();
         emit({ now, question: { id: openedQuestion, active: 0, remaining: 18_000, answerDeadline: now + 8_500,
-          eligible: players.map(player => player.id), tried: [], closed: false, deadline: null, winner: null } });
+          eligible: competitors.map(player => player.id), tried: [], closed: false, deadline: null, winner: null } });
         visible('.question-status #clock');
         visible('#correct');
         check(get('#dialog [role="timer"]').textContent === '0:09', 'clock still shows the question timer');
@@ -406,7 +445,7 @@ test('game screens fit their viewports and dynamic text keeps controls in place'
   t.after(() => new Promise(resolve => server.close(resolve)));
   const { stdout } = await run(browser, [
     '--headless', '--no-sandbox', '--disable-gpu', '--disable-background-networking',
-    '--user-data-dir=' + profile, '--virtual-time-budget=35000', '--dump-dom', 'http://127.0.0.1:' + server.address().port,
+    '--user-data-dir=' + profile, '--virtual-time-budget=60000', '--dump-dom', 'http://127.0.0.1:' + server.address().port,
   ], { timeout: 30_000, maxBuffer: 2_000_000 });
   assert.equal(stdout.match(/<output id="result">([\s\S]*?)<\/output>/)?.[1], 'passed');
 });

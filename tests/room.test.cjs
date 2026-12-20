@@ -1148,6 +1148,104 @@ test('real browser team game: member buzzes, timer starts immediately and team e
   assert.deepEqual(await scores(host), [200, 0]);
 });
 
+test('team phone retains a primary slot, synchronized paused and answer timers, nomination and late-answer statuses', browserRequired, async t => {
+  const room = await launch(t, 'demo');
+  await room.post('host', { action: 'settings', settings: { ...(await room.snapshot()).settings, questionSeconds: 3, answerSeconds: 1 } });
+  await room.post('host', { action: 'team-mode', enabled: true, count: 2 });
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(room.host);
+  const pages = [];
+  for (let id = 0; id < 3; id++) {
+    const page = await newPage(room.player, true);
+    await joinFromPhone(page, 'Player ' + id, 'owl');
+    pages.push(page);
+  }
+  await host.click('#assign-teams');
+  await host.wait('document.querySelectorAll(".team-roster-card").length === 2', 'two teams');
+  const [team, other] = (await room.snapshot()).teams;
+  const captain = pages[team.captainId];
+  const nomineeId = team.members.find(id => id !== team.captainId);
+  const nominee = pages[nomineeId];
+  const opposition = pages[other.captainId];
+  for (const [page, name] of [[captain, 'Silver Owls'], [opposition, 'Golden Dragons']]) {
+    await page.fill('#team-name', name);
+    await page.click('#team-profile-form button');
+    await page.contains('#team-info', name);
+  }
+  await host.click('#start-game');
+  await host.wait(host.ready('#game .tile'), 'board started');
+  const rect = page => page.evaluate('JSON.stringify(document.querySelector("#buzz").getBoundingClientRect().toJSON())');
+  await nominee.contains('#buzz', 'Ждём вопрос');
+  const slot = await rect(nominee);
+  await host.click('#game .tile');
+  await nominee.contains('#status', 'Можно ответить');
+  await nominee.contains('#player-clock', 'Вопрос: 0:');
+  await opposition.contains('#player-clock', 'Вопрос: 0:');
+  assert.equal(await rect(nominee), slot);
+  await nominee.evaluate('(() => { const fetchRequest = window.fetch.bind(window); window.fetch = (url, options) => url === "/api/buzz" ? new Promise(resolve => { window.releaseBuzz = () => resolve(fetchRequest(url, options)); }) : fetchRequest(url, options); })()');
+  await nominee.click('#buzz');
+  await nominee.contains('#buzz', 'Отправляем заявку…');
+  assert.equal(await nominee.evaluate(nominee.ready('#buzz')), false);
+  assert.equal(await rect(nominee), slot);
+  await nominee.evaluate('window.releaseBuzz()');
+  await nominee.contains('#status', 'Ваша команда отвечает');
+  await opposition.contains('#status', 'Отвечает другая команда: Silver Owls');
+  await opposition.contains('#player-clock', 'пауза');
+  await nominee.contains('#player-clock', 'Ответ: 0:');
+  assert.equal(await rect(nominee), slot);
+  const before = (await room.snapshot()).question;
+  assert.equal(before.answerSeconds, 6);
+  await captain.wait(captain.ready('#team-responder'), 'secondary nomination is available');
+  await captain.evaluate('document.querySelector("#team-responder").value=' + JSON.stringify(String(nomineeId)));
+  await captain.click('#team-responder-form button');
+  await nominee.contains('#status', 'Вы отвечаете за команду');
+  await captain.contains('#status', 'За команду отвечает Player ' + nomineeId);
+  assert.equal((await room.snapshot()).question.answerDeadline, before.answerDeadline);
+  await nominee.contains('#status', 'Время ответа вышло. Ждём решения ведущего.');
+  await captain.contains('#status', 'Время ответа вышло. Ждём решения ведущего.');
+  await opposition.contains('#status', 'Время ответа вышло. Ждём решения ведущего.');
+  await opposition.contains('#player-clock', 'Ответ: 0:00');
+  assert.equal(await rect(nominee), slot);
+  await host.click('#incorrect');
+  await nominee.contains('#status', 'Ваша команда уже отвечала');
+  await nominee.contains('#buzz', 'Попытка использована');
+  await opposition.contains('#status', 'Время вышло. Ещё можно ответить.');
+  await opposition.contains('#player-clock', 'Вопрос: 0:00');
+  await opposition.click('#buzz');
+  await host.contains('#who-answers', 'Golden Dragons');
+  await host.click('#correct');
+  await nominee.contains('#status', 'Вопрос завершён');
+  await nominee.wait('document.querySelector("#player-clock").hidden', 'closed question has no active timer');
+  assert.equal(await rect(nominee), slot);
+  await host.contains('.question-score-summary', '+100');
+  assert.deepEqual(await scores(host), [0, 0]);
+  await host.click('#commit');
+  await host.contains('#scores .score-chooser', 'Выбирает тему');
+  await host.contains('#scores .choosing .score-name', 'Golden Dragons');
+  await host.contains('#scores .choosing .score-delta', '+100');
+  assert.equal(await host.evaluate('document.querySelector("#scores").getAttribute("aria-label")'), 'Счёт команд');
+  assert.equal(await host.evaluate('document.querySelectorAll("#scores input").length'), 0);
+  const scoreRect = await host.evaluate('JSON.stringify(document.querySelector("#scores .choosing output").getBoundingClientRect().toJSON())');
+  await host.wait('!document.querySelector("#scores .score-delta")', 'score highlight expires');
+  assert.equal(await host.evaluate('JSON.stringify(document.querySelector("#scores .choosing output").getBoundingClientRect().toJSON())'), scoreRect);
+  assert.deepEqual(await scores(host), [0, 100]);
+  await host.click('#final');
+  await opposition.click('#bid-form button');
+  await captain.click('#bid-form button');
+  await opposition.contains('#status', 'Ставка принята');
+  await host.click('#open-bid-question');
+  await opposition.contains('#player-clock', 'Финал: 0:');
+  await opposition.click('#final-pass');
+  await opposition.contains('#status', 'Пас принят');
+  await opposition.contains('#player-clock', 'Финал: 0:');
+  await captain.click('#final-pass');
+  await host.click('#reveal');
+  await opposition.contains('#status', 'Ведущий проверяет ответы');
+  await opposition.wait('document.querySelector("#player-clock").hidden', 'final reveal removes the timer');
+  await host.click('#commit');
+  await host.contains('.stage-results', 'Golden Dragons');
+});
+
 test('real browser host can replace a captain from the active final without clearing its phase or receipts', browserRequired, async t => {
   const room = await launch(t, 'demo');
   const newPage = await openTestBrowser(t);
@@ -1262,7 +1360,7 @@ test('real browser room completes a regular question and a written final with pl
   await notes.wait('document.body.textContent.includes("В Евразии.")', 'private phone answer');
   await anna.click('#buzz');
   await host.contains('#who-answers', 'Anna');
-  assert.equal(await host.evaluate('document.querySelector("#scores .player.answering input").value'), 'Anna');
+  assert.equal(await host.evaluate('document.querySelector("#scores .player.answering .score-name").textContent'), 'Anna');
   assert.equal(await boris.evaluate(boris.ready('#buzz')), false);
   assert.equal((await room.snapshot()).display.scene.answer, undefined);
   await host.contains('#clock', '0:00');
@@ -1273,7 +1371,7 @@ test('real browser room completes a regular question and a written final with pl
   await host.contains('#who-answers', 'Boris');
   await host.click('#correct');
   await host.wait(host.ready('#commit'), 'correct answer accepted');
-  await host.contains('.stage-award', '+100');
+  await host.contains('.question-score-summary', '+100');
   await host.contains('#revealed-clue', 'В Евразии.');
   await boris.contains('#revealed-answer', 'Евразии');
   assert.deepEqual(await scores(host), [0, 0]);
@@ -1349,7 +1447,7 @@ test('host refresh and fresh browser restore question, attempt, reveal, stakes, 
   await boris.wait(boris.ready('#buzz'), 'next attempt');
   const missed = (await room.snapshot()).question;
   await host.reload();
-  await host.wait('document.querySelector("#scores .player.missed input")?.value === "Anna"', 'restored missed participant');
+  await host.wait('document.querySelector("#scores .player.missed .score-name")?.textContent === "Anna"', 'restored missed participant');
   assert.deepEqual((await room.snapshot()).question, missed);
   await boris.click('#buzz');
   await host.contains('#who-answers', 'Boris');
@@ -1538,8 +1636,12 @@ test('real browser auction commits mixed results and preserves played cards acro
   await host.click('#incorrect');
   await host.contains('#who-answers', 'Anna');
   await host.click('#correct');
+  await host.contains('.question-score-summary', '+100');
+  await host.contains('.question-score-summary', '−150');
+  assert.deepEqual(await scores(host), [100, 200]);
   await host.click('#commit');
   assert.deepEqual(await scores(host), [200, 50]);
+  await host.contains('#scores .score-delta.negative', '−150');
   assert.equal(await host.evaluate('document.querySelector("[data-card=\\"4\\"]").disabled'), true);
 
   await host.click('[data-card="2"]');

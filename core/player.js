@@ -9,6 +9,7 @@
   let identity;
   let removedNotice = false;
   let busy = false;
+  let pendingAction;
   let pendingMessage = '';
   let unconfirmed;
   let pendingJoin;
@@ -52,6 +53,11 @@
   const avatarChoices = new Map();
   const details = document.querySelector('.controller-details');
   const actions = document.querySelector('.controller-actions');
+  // Keep live phase and deadlines above optional, scrollable question content.
+  const phasePanel = document.createElement('div');
+  phasePanel.className = 'player-phase';
+  details.before(phasePanel);
+  phasePanel.append(el('status'), el('player-clock'));
   const teamInfo = document.createElement('p');
   teamInfo.id = 'team-info';
   teamInfo.hidden = true;
@@ -74,7 +80,7 @@
   responderForm.hidden = true;
   responderForm.innerHTML = '<label for="team-responder">Кто отвечает? (необязательно)</label><select id="team-responder" required></select>' +
     '<button class="primary">Назначить отвечающего</button>';
-  actions.append(responderForm);
+  details.insertBefore(responderForm, el('player-prompt'));
   let teamKey;
   const ownTeam = () => view?.teams?.find(team => team.members.includes(identity?.id));
   const playerById = id => view?.players.find(player => player.id === id);
@@ -143,6 +149,21 @@
   function currentReceipt(id) {
     return identity && receipt?.roomId === identity.roomId && receipt.playerId === identity.id &&
       receipt.questionId === id ? receipt : {};
+  }
+
+  const secondsLeft = (deadline, now) => Number.isFinite(deadline) ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
+  const formatClock = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  function clocksFor(question, now) {
+    if (!question || question.closed || question.auction?.bidding) return '';
+    if (question.active != null) {
+      const answerLeft = secondsLeft(question.answerDeadline, now);
+      const answer = answerLeft === null ? '' : 'Ответ: ' + formatClock(answerLeft);
+      const paused = !question.auction && Number.isFinite(question.remaining)
+        ? 'Вопрос: ' + formatClock(Math.max(0, Math.ceil(question.remaining / 1000))) + ' · пауза' : '';
+      return [answer, paused].filter(Boolean).join('  |  ');
+    }
+    const left = secondsLeft(question.deadline, now);
+    return left === null ? '' : (question.final ? 'Финал: ' : 'Вопрос: ') + formatClock(left) + (left === 0 ? ' · сигнал' : '');
   }
 
   function render() {
@@ -252,8 +273,10 @@
     const finalAccepted = final && (Boolean(final.submitted[contestant]) || confirmation.passed !== undefined);
     finalForm.hidden = !finalOpen || finalAccepted || !captain;
     for (const field of finalForm.elements) field.disabled = !finalOpen || finalAccepted || !captain || !connected || busy;
-    el('buzz').hidden = !question || Boolean(auction) || question.closed || Boolean(answer) ||
-      Boolean(team && question.active !== null);
+    const buzz = el('buzz');
+    // A bid/answer form replaces the primary slot only while it is actionable.
+    // All other phases keep a disabled, explicitly labelled slot in place.
+    buzz.hidden = !bidForm.hidden || !finalForm.hidden;
     if (bidding && eligible) {
       const submitted = bidAccepted;
       const maxStake = auction.maxStakes[contestant] ?? 0;
@@ -267,46 +290,62 @@
     const now = Date.now() + offset;
     const canBuzz = question && !auction && !bidding && !question.closed && question.active === null &&
       question.eligible.includes(contestant) && !question.tried.includes(contestant);
-    el('buzz').disabled = !canBuzz || !connected || busy;
+    buzz.disabled = !canBuzz || !connected || busy;
     let status = 'Ждём вопрос';
-    let clockText = '';
+    let slot = 'Ждём вопрос';
+    let phase = 'waiting';
+    const clockText = clocksFor(question, now);
     if (bidding && eligible) {
       status = bidAccepted
         ? 'Ставка принята' + (confirmation.bid === undefined ? '' : ' · ' + confirmation.bid)
         : 'Сделайте ставку';
+      slot = bidAccepted ? 'Ставка принята' : 'Ожидаем ставки';
+      if (bidAccepted) phase = 'accepted';
     } else if (final) {
-      if (question.closed) status = 'Ведущий проверяет ответы';
-      else if (finalAccepted) status = confirmation.passed ? 'Пас принят' : 'Ответ принят';
+      if (question.closed) status = slot = 'Ведущий проверяет ответы';
+      else if (finalAccepted) { status = slot = confirmation.passed ? 'Пас принят' : 'Ответ принят'; phase = 'accepted'; }
       else if (finalOpen) {
-        const seconds = Math.max(0, Math.ceil((question.deadline - now) / 1000));
+        const seconds = secondsLeft(question.deadline, now);
         status = seconds ? 'Введите ответ или выберите «Пас»' : 'Время вышло. Отправьте ответ или нажмите «Пас».';
-        if (seconds) clockText = 'До сигнала: ' + seconds + ' с';
+        slot = 'Ожидаем ответ';
       }
     } else if (question) {
-      if (question.active === contestant) {
-        const remaining = Math.ceil((question.answerDeadline - now) / 1000);
-        status = remaining > 0 ? 'Вы отвечаете' : 'Время ответа вышло. Ждём решения ведущего.';
-        if (remaining > 0) clockText = 'Осталось: ' + remaining + ' с';
-      } else if (question.tried.includes(contestant)) status = 'Вы уже ответили на этот вопрос';
-      else if (auction && question.eligible.includes(contestant)) status = 'Ожидайте своей очереди';
-      else if (question.active !== null) status = 'Отвечает ' + (view.teamMode ? view.teams : view.players)[question.active].name;
-      else if (canBuzz) status = question.deadline > now ? 'Можно ответить' : 'Время вышло. Ещё можно ответить.';
-      else if (question.closed) status = 'Вопрос завершён';
-      else status = 'Эта карточка адресована другому игроку';
+      if (question.closed) status = slot = 'Вопрос завершён';
+      else if (question.active === contestant) {
+        const expired = secondsLeft(question.answerDeadline, now) === 0;
+        phase = expired ? 'expired' : 'answering';
+        slot = expired ? 'Ждём оценки' : auction ? 'Ваша очередь' : team ? 'Заявка команды принята' : 'Заявка принята';
+        status = expired ? 'Время ответа вышло. Ждём решения ведущего.' : team ? 'Ваша команда отвечает' : 'Вы отвечаете';
+        if (team && !expired) {
+          if (question.responderId == null) responderForm.hidden = !captain;
+          else if (question.responderId === player.id) status = 'Вы отвечаете за команду';
+          else status = 'За команду отвечает ' + (playerById(question.responderId)?.name ?? 'участник');
+        }
+      } else if (question.tried.includes(contestant)) {
+        status = team ? 'Ваша команда уже отвечала на этот вопрос' : 'Вы уже ответили на этот вопрос';
+        slot = 'Попытка использована';
+        phase = 'tried';
+      } else if (question.active != null) {
+        const other = (view.teamMode ? view.teams : view.players)[question.active]?.name ?? 'другой участник';
+        const expired = secondsLeft(question.answerDeadline, now) === 0;
+        slot = expired ? 'Ждём оценки' : team ? 'Отвечает другая команда' : 'Отвечает другой игрок';
+        status = expired ? 'Время ответа вышло. Ждём решения ведущего.' :
+          (team ? 'Отвечает другая команда: ' : 'Отвечает ') + other;
+      } else if (auction && eligible) status = slot = 'Ожидайте своей очереди';
+      else if (canBuzz) {
+        phase = question.deadline > now ? 'available' : 'expired';
+        status = phase === 'available' ? 'Можно ответить' : 'Время вышло. Ещё можно ответить.';
+        slot = 'Хочу ответить';
+      } else status = slot = 'Вопрос другому участнику';
     }
     if (team && question && !question.closed) {
       if (bidding && eligible && !captain && !bidAccepted) status = 'Капитан выбирает ставку команды';
       else if (finalOpen && !captain && !finalAccepted) status = 'Капитан отправляет ответ команды';
-      else if (!final && question.tried.includes(contestant)) status = 'Ваша команда уже отвечала на этот вопрос';
-      else if (!final && question.active === contestant) {
-        if (question.responderId == null) {
-          if (question.answerDeadline > now) status = 'Ваша команда отвечает';
-          responderForm.hidden = !captain || question.answerDeadline <= now;
-        } else if (question.responderId !== player.id) {
-          status = 'За команду отвечает ' + (playerById(question.responderId)?.name ?? 'участник');
-        }
-      }
     }
+    if (pendingAction === 'buzz' && busy) { slot = 'Отправляем заявку…'; phase = 'pending'; }
+    if (!connected) slot = 'Нет связи';
+    if (buzz.textContent !== slot) buzz.textContent = slot;
+    buzz.dataset.state = phase;
     for (const field of responderForm.elements) field.disabled = responderForm.hidden || !connected || busy;
     if (gameInfo.textContent !== heading) gameInfo.textContent = heading;
     const prompt = el('player-prompt');
@@ -328,15 +367,14 @@
     if (clock.textContent !== clockText) clock.textContent = clockText;
     if (display?.finished && display.result) status = display.result;
     else if (!question && scene?.question) status = scene.notice || 'Смотрите на общий экран';
-    const answeringId = connected && question?.active === contestant && !question.closed ? question.id : null;
+    const answeringId = connected && question && question.active === contestant && !question.closed ? question.id : null;
     if (answeringId && answeringId !== lastAnsweringId) {
       try { navigator.vibrate?.(100); } catch {}
     }
     lastAnsweringId = answeringId;
     const statusElement = el('status');
     if (statusElement.textContent !== status) statusElement.textContent = status;
-    statusElement.dataset.state = question?.active === contestant ? 'answering' :
-      canBuzz ? 'available' : status.endsWith('принят') || status.startsWith('Ставка принята') ? 'accepted' : 'waiting';
+    statusElement.dataset.state = phase;
   }
 
   function acceptView(next) {
@@ -380,6 +418,7 @@
     if (busy || !connected) return;
     const messages = { buzz: 'Отправляем заявку…', bid: 'Отправляем ставку…', 'final-answer': 'Отправляем ответ…' };
     pendingMessage = messages[action] || 'Отправляем действие…';
+    pendingAction = action;
     busy = true;
     render();
     el('error').textContent = '';
@@ -410,6 +449,7 @@
       }
     } finally {
       busy = false;
+      pendingAction = undefined;
       pendingMessage = '';
       render();
     }
