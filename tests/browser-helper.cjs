@@ -96,7 +96,11 @@ async function openTestBrowser(t) {
     }
     const contains = (value, text) => wait('Boolean(' + selector(value) + '?.textContent.includes(' + JSON.stringify(text) + '))', value + ' ' + text);
     await page.call('Page.navigate', { url });
-    return { evaluate, wait, click, fill, contains, ready, async reload() {
+    return { evaluate, wait, click, fill, contains, ready, async pressEscape() {
+      for (const type of ['keyDown', 'keyUp']) await page.call('Input.dispatchKeyEvent', {
+        type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27,
+      });
+    }, async reload() {
       await evaluate('window.testReloadMarker = true');
       await page.call('Page.reload');
       await wait('!window.testReloadMarker && document.readyState === "complete"', 'reloaded page');
