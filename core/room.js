@@ -6,6 +6,7 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
     const listeners = new Set();
     const reconnectListeners = new Set();
     const mutationListeners = new Set();
+    const connectionListeners = new Set();
     const note = document.getElementById('room-note');
     const reads = new Set(['recover', 'final-review']);
     const resultActions = new Set(['final-review', 'recover', 'settle', 'init-board', 'board-update', 'clear']);
@@ -34,6 +35,12 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
     }
     new MutationObserver(renderStatus).observe(note, { childList: true, characterData: true, subtree: true });
     function setNote(message) { note.textContent = message; renderStatus(); }
+    function setConnected(next) {
+      if (connected === next) return;
+      connected = next;
+      for (const listener of connectionListeners) listener();
+      renderStatus();
+    }
 
     function acceptView(view, notify = true) {
       if (!network.isCurrent(view, current)) return;
@@ -46,22 +53,24 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
       events = stream;
       stream.onmessage = event => {
         if (stream !== events) return;
-        connected = true;
+        setConnected(true);
         acceptView(JSON.parse(event.data));
         const wasDisconnected = disconnected;
         disconnected = false;
         if (wasDisconnected) {
           setNote('Связь восстановлена.');
           for (const listener of reconnectListeners) listener();
-        } else renderStatus();
+        } else if (note.textContent === 'Подключаемся к серверу…') setNote('');
+        else renderStatus();
       };
       stream.onerror = () => {
         if (stream !== events) return;
-        connected = false;
+        setConnected(false);
         disconnected = true;
         setNote('Восстанавливаем связь с сервером…');
       };
     }
+    setNote('Подключаемся к серверу…');
     openEvents();
 
     async function command(action, payload = {}, quiet = false) {
@@ -99,7 +108,7 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
         if (response.uncertain && connected) {
           // The server may already have applied the request. Reconnect to a
           // fresh snapshot rather than create another logical command.
-          connected = false;
+          setConnected(false);
           disconnected = true;
           events.close();
           openEvents();
@@ -136,6 +145,8 @@ if (new URLSearchParams(location.search).has('room') && /^https?:$/.test(locatio
     return {
       command, publish, setVersion(next) { version = next; },
       attachStatus(element) { modalStatus = element; renderStatus(); },
+      isConnected() { return connected; },
+      onConnectionChange(listener) { connectionListeners.add(listener); listener(); return () => connectionListeners.delete(listener); },
       isMutating() { return mutations.size > 0; },
       onMutationChange(listener) { mutationListeners.add(listener); listener(); return () => mutationListeners.delete(listener); },
       onReconnect(listener) { reconnectListeners.add(listener); },
