@@ -319,10 +319,12 @@ async function checkViewport(mode, url, width, height) {
       visible('#dialog #close');
       noPageScroll();
     } else {
-      emit({});
+      // The entry screen represents an open lobby, not a running room.
+      emit({ started: false });
       noPageScroll();
       visible('#join button');
       visible('#avatar-options > :last-child', '.avatar-picker');
+      check(get('.avatar-picker legend').textContent.includes('Факел'), 'selected avatar name is missing');
       win.localStorage.setItem('polnoch-player', JSON.stringify({ roomId: initial.roomId, id: 0 }));
       await new Promise(resolve => {
         frame.onload = resolve;
@@ -383,6 +385,11 @@ async function checkViewport(mode, url, width, height) {
       check(get('#bid').value === '1500', 'maximum stake is incorrect');
       get('[data-bid-percent="0"]').click();
       check(get('#bid-limit').textContent === '0–1500', 'stake limit is missing beside the input');
+      check(get('#bid-preview').textContent.includes('Пас'), 'zero auction stake is unexplained');
+      emit({ question: { ...question, auction: { ...auction, deductOnMiss: false } } });
+      get('[data-bid-percent="25"]').click();
+      check(get('#bid-preview').textContent.includes('При ошибке 0'), 'non-deducting scoring is described incorrectly');
+      emit({ question: { ...question, auction } });
       get('#bid').value = '100';
       const stake = await submit('#bid-form button', 'bid', { question: { ...question, auction: { ...auction, submitted: [true] } } });
       check(stake.stake === 100 && get('#status').textContent === 'Ставка принята · 100' && get('#bid-form').hidden,
