@@ -4,10 +4,12 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Globalization;
+using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Web.Script.Serialization;
 
@@ -59,10 +61,16 @@ internal sealed class Launcher : Form
     private readonly Button hostButton = new Button();
     private readonly Button serverButton = new Button();
     private readonly Button studioButton = new Button();
+    private readonly Button refreshNetworks = new Button();
+    private readonly Button copyPlayerAddress = new Button();
+    private readonly Button copyHostAddress = new Button();
+    private readonly Button diagnoseNetwork = new Button();
+    private readonly Label networkNote = new Label();
     private readonly CheckBox testMode = new CheckBox { Text = "Тестовый режим (можно без игроков)", AutoSize = true };
     private readonly CheckBox startFinal = new CheckBox { Text = "Сразу открыть финал", AutoSize = true, Enabled = false };
     private readonly ComboBox scenario = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 245 };
-    private readonly FlowLayoutPanel setup = new FlowLayoutPanel { Dock = DockStyle.Fill };
+    private readonly FlowLayoutPanel setup = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true,
+        AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.TopDown, WrapContents = false };
     private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
     private readonly List<string> scenarioIds = new List<string>();
     private readonly List<int> scenarioRounds = new List<int>();
@@ -79,33 +87,24 @@ internal sealed class Launcher : Form
     {
         confirmStop = stopConfirmation ?? ConfirmServerStop;
         Text = "Trivia Tavern";
-        ClientSize = new Size(640, 630);
+        ClientSize = new Size(680, 700);
+        MinimumSize = new Size(360, 280);
         StartPosition = FormStartPosition.CenterScreen;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
         AutoScaleMode = AutoScaleMode.Font;
         Font = new Font("Segoe UI", 10);
         BackColor = Color.FromArgb(23, 39, 33);
         ForeColor = Color.FromArgb(255, 245, 221);
 
-        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22),
-            ColumnCount = 1, RowCount = 11 };
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 115));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 163));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var panel = new TableLayoutPanel { Dock = DockStyle.Top, Padding = new Padding(16),
+            ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var heading = new Label { AutoSize = true, Text = "Trivia Tavern",
             Font = new Font("Segoe UI", 25, FontStyle.Bold), ForeColor = Color.FromArgb(255, 200, 117) };
-        status.Dock = DockStyle.Fill;
+        status.Dock = DockStyle.Top;
+        status.AutoSize = true;
         status.TextAlign = ContentAlignment.MiddleLeft;
-        status.AutoEllipsis = true;
         adapter.Dock = DockStyle.Fill;
         adapter.DropDownStyle = ComboBoxStyle.DropDownList;
         LoadNetworks();
@@ -113,15 +112,28 @@ internal sealed class Launcher : Form
         address.ReadOnly = true;
         phoneHostAddress.Dock = DockStyle.Top;
         phoneHostAddress.ReadOnly = true;
-        hostQr.Dock = DockStyle.Fill;
+        hostQr.Dock = DockStyle.Top;
+        hostQr.Height = 163;
         hostQr.SizeMode = PictureBoxSizeMode.CenterImage;
         LoadScenarios();
         Activated += delegate { if (server == null) LoadScenarios(); };
 
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        var buttons = ActionRow();
         ConfigureButton(serverButton, "Запустить игру", 145);
         ConfigureButton(hostButton, "Общий экран", 175);
         ConfigureButton(studioButton, "Банк вопросов", 160);
+        ConfigureButton(refreshNetworks, "Обновить сети", 175);
+        ConfigureButton(copyPlayerAddress, "Копировать адрес игроков", 235);
+        ConfigureButton(copyHostAddress, "Копировать приватный адрес", 255);
+        ConfigureButton(diagnoseNetwork, "Проверить доступ", 175);
+        refreshNetworks.Click += delegate { LoadNetworks(); };
+        copyPlayerAddress.Click += delegate { CopyAddress(address); };
+        copyHostAddress.Click += delegate { CopyAddress(phoneHostAddress); };
+        diagnoseNetwork.Click += async delegate { await CheckNetwork(); };
+        copyPlayerAddress.Enabled = copyHostAddress.Enabled = diagnoseNetwork.Enabled = false;
+        networkNote.AutoSize = true;
+        networkNote.Dock = DockStyle.Top;
+        networkNote.Text = "Выберите Wi-Fi или Ethernet, к которому подключены телефоны. Не используйте VPN-адаптер.";
         studioButton.Click += delegate
         {
             if (studio == null) StartStudio();
@@ -135,24 +147,48 @@ internal sealed class Launcher : Form
             else if (confirmStop(false)) StopServer("Игра остановлена.");
         };
         buttons.Controls.Add(serverButton);
-        buttons.Controls.Add(hostButton);
         buttons.Controls.Add(studioButton);
+        var accessButtons = ActionRow();
+        accessButtons.Controls.Add(hostButton);
+        accessButtons.Controls.Add(copyPlayerAddress);
+        accessButtons.Controls.Add(diagnoseNetwork);
+        var privateButtons = ActionRow();
+        privateButtons.Controls.Add(copyHostAddress);
 
-        panel.Controls.Add(heading);
-        panel.Controls.Add(status);
-        panel.Controls.Add(new Label { AutoSize = true, Text = "Сеть для подключения игроков" });
-        panel.Controls.Add(adapter);
-        panel.Controls.Add(setup);
-        panel.Controls.Add(new Label { AutoSize = true, Text = "Адрес для телефонов" });
-        panel.Controls.Add(address);
-        panel.Controls.Add(new Label { AutoSize = true, Text = "Ведущий с телефона · сканируйте QR" });
-        panel.Controls.Add(phoneHostAddress);
-        panel.Controls.Add(hostQr);
-        panel.Controls.Add(buttons);
-        Controls.Add(panel);
+        AddRow(panel, heading);
+        AddRow(panel, status);
+        AddRow(panel, SectionLabel("1. Набор вопросов"));
+        AddRow(panel, setup);
+        AddRow(panel, SectionLabel("Сеть для подключения игроков"));
+        AddRow(panel, adapter);
+        AddRow(panel, refreshNetworks);
+        AddRow(panel, SectionLabel("2. Запуск"));
+        AddRow(panel, buttons);
+        AddRow(panel, SectionLabel("3. Общий экран и подключение игроков"));
+        AddRow(panel, address);
+        AddRow(panel, accessButtons);
+        AddRow(panel, networkNote);
+        AddRow(panel, SectionLabel("4. Приватный пульт ведущего — не показывайте игрокам"));
+        AddRow(panel, phoneHostAddress);
+        AddRow(panel, privateButtons);
+        AddRow(panel, hostQr);
+        scroll.Controls.Add(panel);
+        Controls.Add(scroll);
+        scroll.SizeChanged += delegate
+        {
+            int width = Math.Max(160, scroll.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - panel.Padding.Horizontal - 12);
+            foreach (Control control in panel.Controls)
+                if (control is Label) control.MaximumSize = new Size(width, 0);
+        };
         startup.Tick += delegate { StopServer("Сервер долго запускается. Проверьте порт и запустите игру ещё раз."); };
         Shown += delegate
         {
+            // At high DPI the preferred logical size can exceed the work area.
+            // Keep the window on-screen; all remaining rows can be scrolled.
+            Rectangle work = Screen.FromControl(this).WorkingArea;
+            Size = new Size(Math.Min(Width, work.Width), Math.Min(Height, work.Height));
+            Location = new Point(Math.Max(work.Left, Math.Min(Left, work.Right - Width)),
+                Math.Max(work.Top, Math.Min(Top, work.Bottom - Height)));
             if (openStudio) StartStudio();
             if (scenario.SelectedIndex < 0 || scenarioRounds[scenario.SelectedIndex] > 0)
                 status.Text = "Выберите сеть и нажмите «Запустить игру».";
@@ -165,6 +201,67 @@ internal sealed class Launcher : Form
                 args.Cancel = true;
         };
         FormClosed += delegate { StopStudio(null); studioStartup.Dispose(); StopServer(null); startup.Dispose(); };
+    }
+
+    private static FlowLayoutPanel ActionRow()
+    {
+        return new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
+    }
+
+    private static Label SectionLabel(string text)
+    {
+        return new Label { AutoSize = true, Text = text, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
+    }
+
+    private static void AddRow(TableLayoutPanel panel, Control control)
+    {
+        int row = panel.RowCount++;
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        panel.Controls.Add(control, 0, row);
+    }
+
+    private void CopyAddress(TextBox field)
+    {
+        if (String.IsNullOrEmpty(field.Text)) return;
+        try
+        {
+            Clipboard.SetText(field.Text);
+            status.Text = field == phoneHostAddress ? "Приватный адрес скопирован. Не отправляйте его игрокам." : "Адрес игроков скопирован.";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            status.Text = "Буфер обмена занят. Выделите адрес и скопируйте его вручную.";
+        }
+    }
+
+    private async Task CheckNetwork()
+    {
+        Uri url;
+        if (server == null || !Uri.TryCreate(address.Text, UriKind.Absolute, out url)) return;
+        Process running = server;
+        diagnoseNetwork.Enabled = false;
+        networkNote.Text = "Проверяем игровой адрес с этого компьютера…";
+        bool accessible = await Task.Run(() => ProbeAddress(url));
+        if (server != running || IsDisposed) return;
+        diagnoseNetwork.Enabled = true;
+        networkNote.Text = (accessible ? "Адрес отвечает с этого ПК. " : "Адрес не отвечает с этого ПК. Проверьте выбранную сеть и брандмауэр Windows. ") +
+            "Для проверки с телефона откройте адрес игроков: та же Wi-Fi сеть, отключён VPN, нет изоляции Wi-Fi клиентов. Проверка с ПК не гарантирует доступ с телефона.";
+    }
+
+    internal static bool ProbeAddress(Uri url)
+    {
+        try
+        {
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.Proxy = null;
+            request.Timeout = 3000;
+            request.ReadWriteTimeout = 3000;
+            using (var response = (HttpWebResponse)request.GetResponse())
+                return response.StatusCode == HttpStatusCode.OK;
+        }
+        catch (WebException) { return false; }
+        catch (InvalidOperationException) { return false; }
     }
 
     private bool ConfirmServerStop(bool closingWindow)
@@ -280,6 +377,7 @@ internal sealed class Launcher : Form
 
     private void LoadNetworks()
     {
+        var prior = adapter.SelectedItem as NetworkChoice;
         var choices = new List<NetworkChoice>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
@@ -304,10 +402,14 @@ internal sealed class Launcher : Form
             int byPriority = InterfacePriority(left.Name, left.Ip).CompareTo(InterfacePriority(right.Name, right.Ip));
             return byPriority != 0 ? byPriority : String.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase);
         });
+        adapter.Items.Clear();
         foreach (var choice in choices) adapter.Items.Add(choice);
         if (adapter.Items.Count == 0)
             adapter.Items.Add(new NetworkChoice("Только этот компьютер", "127.0.0.1"));
         adapter.SelectedIndex = 0;
+        if (prior != null)
+            for (int index = 0; index < adapter.Items.Count; index++)
+                if (((NetworkChoice)adapter.Items[index]).Ip == prior.Ip) { adapter.SelectedIndex = index; break; }
     }
 
     private static int InterfacePriority(string name, string ip)
@@ -356,6 +458,7 @@ internal sealed class Launcher : Form
         status.Text = "Запускаем сервер через сеть " + choice.Name + "…";
         serverButton.Text = "Остановить игру";
         adapter.Enabled = false;
+        refreshNetworks.Enabled = false;
         string serverError = null;
         var info = new ProcessStartInfo(node, "server.js") { WorkingDirectory = folder,
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
@@ -525,6 +628,9 @@ internal sealed class Launcher : Form
         status.Text = "Сервер готов. Откройте общий экран игры.";
         phoneHostAddress.SelectionStart = 0;
         hostButton.Enabled = true;
+        copyPlayerAddress.Enabled = copyHostAddress.Enabled = diagnoseNetwork.Enabled = true;
+        networkNote.Text = join.IsLoopback ? "Выбран только этот компьютер. Телефоны не смогут подключиться: остановите игру и выберите общую сеть." :
+            "Телефоны должны быть в той же локальной сети. Если не подключаются, нажмите «Проверить доступ».";
     }
 
     private void OpenUrl(Uri url)
@@ -563,7 +669,10 @@ internal sealed class Launcher : Form
         if (message == null) return;
         address.Clear();
         hostButton.Enabled = false;
+        copyPlayerAddress.Enabled = copyHostAddress.Enabled = diagnoseNetwork.Enabled = false;
         adapter.Enabled = true;
+        refreshNetworks.Enabled = true;
+        networkNote.Text = "Выберите Wi-Fi или Ethernet, к которому подключены телефоны. Не используйте VPN-адаптер.";
         setup.Enabled = true;
         serverButton.Text = "Запустить игру";
         status.Text = message;
