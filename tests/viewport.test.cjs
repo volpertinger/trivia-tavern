@@ -182,6 +182,7 @@ async function checkViewport(mode, url, width, height) {
       if (scoreCount === 32) get('#scores').scrollTop = 0;
       visible('#game .tile:last-child');
       visible('#reset');
+      if (width >= 950) check(get('#title').getBoundingClientRect().width >= 144, 'toolbar crowds out game title');
       if (mode === 'offline') {
         get('#host-help').click();
         visible('.host-help-dialog');
