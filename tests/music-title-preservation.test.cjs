@@ -10,6 +10,6 @@ test('current track is shown in the top-right music label on the shared desktop 
   const stage = readFileSync(path.join(__dirname, '../core/stage.js'), 'utf8');
   assert.match(stage, /musicTitle: currentMusicTitle/);
   assert.match(stage, /if \(latest\) publish\(latest\)/);
-  assert.match(readFileSync(path.join(__dirname, '../core/styles.css'), 'utf8'), /\.music-now-playing\s*\{[^}]*position: fixed;[^}]*top:[^}]*right:/s);
+  assert.match(require('./style-source.cjs').styleSource(path.join(__dirname, '../core/styles.css')), /\.music-now-playing\s*\{[^}]*position: fixed;[^}]*top:[^}]*right:/s);
 });
 
