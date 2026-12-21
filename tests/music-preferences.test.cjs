@@ -6,3 +6,16 @@ test('host mute writes versioned settings and remains muted after page reload',a
  const key='trivia-tavern:music-playlist',values=new Map([[key,JSON.stringify({version:2,enabled:['quiz','answer-timeout'],muted:false})]]);let app=boot(values);app.window.quizStage.play('quiz');await flush();assert.equal(app.media.length,1);app.buttons.sound.onclick();assert.equal(JSON.parse(values.get(key)).muted,true);app=boot(values);app.window.quizStage.play('quiz');app.window.quizStage.cue('answer-timeout','a');await flush();assert.equal(app.media.length,0);app.buttons.sound.onclick();await flush();assert.equal(JSON.parse(values.get(key)).muted,false);assert.equal(app.media.length,1);
 });
 test('a previously empty playlist stays empty on host startup',async()=>{const values=new Map([['trivia-tavern:music-playlist','[]']]),app=boot(values);app.window.quizStage.play('opening');app.window.quizStage.cue('answer-timeout','b');await flush();assert.equal(app.media.length,0);assert.equal(JSON.parse(values.get('trivia-tavern:music-playlist')).enabled.length,0);});
+
+test('muting during a background track resumes the same audio item',async()=>{
+ const values=new Map([['trivia-tavern:music-playlist',JSON.stringify(['quiz'])]]),app=boot(values);
+ app.window.quizStage.play('quiz');await flush();
+ assert.equal(app.media.length,1);
+ const original=app.media[0];original.currentTime=17;
+ app.buttons.sound.onclick();await flush();
+ assert.equal(app.window.quizMusic.enabled,false);
+ app.buttons.sound.onclick();await flush();
+ assert.equal(app.window.quizMusic.enabled,true);
+ assert.equal(app.media.length,1);
+ assert.equal(original.currentTime,17);
+});
