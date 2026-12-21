@@ -54,6 +54,7 @@ window.quizStage = (() => {
   const nextTrack = el('next-track');
   const trackName = el('track-name');
   let currentMusicTitle = '';
+  let questionMusic;
 
   const appearanceKey = 'trivia-tavern:appearance';
   const musicKey = 'trivia-tavern:music-playlist';
@@ -132,24 +133,12 @@ window.quizStage = (() => {
         '<label>Размытие <output for="background-blur"></output><input id="background-blur" name="backgroundBlur" type="range" min="0" max="20"></label>' +
         '<label><input name="showTopicCovers" type="checkbox"> Обложки на игровом поле</label>' +
         '<label><input name="showAnswerImages" type="checkbox"> Иллюстрации раскрытых ответов</label>' +
-        (catalog.length ? '<fieldset class="appearance-music"><legend>Музыка в игре</legend>' +
-          '<label>Громкость <output for="music-volume"></output><input id="music-volume" name="musicVolume" type="range" min="0" max="100"></label><p>Включённые композиции будут звучать по очереди.</p><div class="music-track-list">' +
-          ['background','cue'].map(kind => '<fieldset><legend>' + (kind === 'background' ? 'Фоновые композиции' : 'Служебные звуки') + '</legend>' + catalog.filter(track => (track.kind || 'background') === kind).map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') + '</fieldset>').join('') +
-          '</div></fieldset>' : '') +
         '<div class="row"><button type="button" data-reset>Сбросить</button><button class="primary">Готово</button></div></form>';
       document.body.append(panel);
       const form = panel.querySelector('form');
       const preview = panel.querySelector('.appearance-preview');
       const dimValue = form.querySelector('output[for="background-dim"]');
       const blurValue = form.querySelector('output[for="background-blur"]');
-      const volumeInput = form.elements.musicVolume;
-      const volumeValue = form.querySelector('output[for="music-volume"]');
-      const updateVolume = () => {
-        if (!volumeInput) return;
-        volumeValue.value = volume + '%';
-        applyMusicVolume();
-        try { localStorage.setItem(volumeKey, JSON.stringify(volume)); } catch {}
-      };
       const updatePreview = () => {
         const shade = 'rgba(0,0,0,' + appearance.backgroundDim + ')';
         preview.style.backgroundImage = 'linear-gradient(' + shade + ',' + shade + '), url("' + backgroundUrl(appearance.background) + '")';
@@ -158,80 +147,149 @@ window.quizStage = (() => {
         blurValue.value = appearance.backgroundBlur + ' px';
       };
       const fill = () => {
-        if (volumeInput) {
-          volumeInput.value = volume;
-          volumeValue.value = volume + '%';
-        }
         form.elements.background.value = appearance.background;
         form.elements.backgroundDim.value = appearance.backgroundDim * 100;
         form.elements.backgroundBlur.value = appearance.backgroundBlur;
         form.elements.showTopicCovers.checked = appearance.showTopicCovers;
         form.elements.showAnswerImages.checked = appearance.showAnswerImages;
-        form.querySelectorAll('input[name="musicTrack"]').forEach(input => { input.checked = enabledTracks.includes(input.value); });
       };
       const update = () => {
         applyAppearance(appearance);
         updatePreview();
         try {
           localStorage.setItem(appearanceKey, JSON.stringify({ ...appearance, _explicitBackground: explicitBackground }));
-          saveMusic();
         } catch {}
-        music?.setPlaylist(enabledTracks);
-        if (activeRound && !muted && !music?.playing && enabledTracks.length) play(activeRound);
         if (latest) publish(latest);
         window.dispatchEvent(new Event('trivia-appearance-change'));
       };
       fill();
       updatePreview();
       form.elements.background.onchange = () => { explicitBackground = true; update(); };
-      form.oninput = event => {
-        if (event.target === volumeInput) {
-          volume = volumeInput.valueAsNumber;
-          updateVolume();
-          return;
-        }
+      form.oninput = () => {
         appearance = normalize({ background: form.elements.background.value, backgroundDim: Number(form.elements.backgroundDim.value) / 100, backgroundBlur: Number(form.elements.backgroundBlur.value), showTopicCovers: form.elements.showTopicCovers.checked, showAnswerImages: form.elements.showAnswerImages.checked });
-        enabledTracks = Array.from(form.querySelectorAll('input[name="musicTrack"]:checked'), input => input.value);
         update();
       };
       panel.querySelector('[data-reset]').onclick = () => {
         appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
         explicitBackground = false;
-        enabledTracks = catalog.map(track => track.id);
-        muted = false;
-        volume = 100;
         fill();
-        updateVolume();
         update();
       };
       panel.onclose = () => panel.remove();
       panel.showModal();
     };
     if (music) {
+      const musicSettings = document.createElement('button');
+      musicSettings.textContent = 'Звук';
+      musicSettings.setAttribute('aria-haspopup', 'dialog');
+      musicSettings.onclick = openMusicSettings;
+      sound.before(musicSettings);
       sound.hidden = false;
       music.onChange = title => {
         currentMusicTitle = title || '';
         if (latest) publish(latest);
-        sound.textContent = title || music.enabled ? 'Музыка: вкл.' : 'Музыка: выкл.';
-        sound.setAttribute('aria-pressed', Boolean(title || music.enabled));
         if (nextTrack) nextTrack.disabled = !title;
         if (trackName) {
           trackName.textContent = title;
           trackName.hidden = !title;
         }
+        syncMusicControls();
       };
-      sound.onclick = () => {
-        muted = music.playing || music.enabled === true;
-        saveMusic();
-        if (muted) music.stop();
-        else play(phase || activeRound || 'quiz');
-      };
+      sound.onclick = toggleMusic;
       if (nextTrack) nextTrack.onclick = () => { if (!nextTrack.disabled) music.skip(); };
+      syncMusicControls();
     }
+  }
+
+  function syncMusicControls() {
+    const playing = Boolean(currentMusicTitle || music?.enabled);
+    for (const button of [sound, questionMusic?.querySelector('#question-sound')]) {
+      if (!button) continue;
+      button.textContent = playing ? 'Музыка: вкл.' : 'Музыка: выкл.';
+      button.setAttribute('aria-pressed', playing);
+      button.disabled = !enabledTracks.length;
+    }
+    if (questionMusic) {
+      questionMusic.querySelector('#question-next-track').disabled = !currentMusicTitle;
+      questionMusic.querySelector('#question-volume').value = volume;
+    }
+  }
+  function toggleMusic() {
+    if (!enabledTracks.length) return;
+    muted = Boolean(music.playing || music.enabled || currentMusicTitle);
+    saveMusic();
+    if (muted) (music.pause || music.stop).call(music);
+    else play(activeRound || 'quiz');
+    syncMusicControls();
+  }
+  function changeVolume(value) {
+    volume = Math.max(0, Math.min(100, value));
+    applyMusicVolume();
+    try { localStorage.setItem(volumeKey, JSON.stringify(volume)); } catch {}
+    syncMusicControls();
+  }
+  function openMusicSettings() {
+    const panel = document.createElement('dialog');
+    panel.className = 'appearance-dialog';
+    panel.setAttribute('aria-labelledby', 'music-settings-title');
+    panel.innerHTML = '<h2 id="music-settings-title">Звук</h2><form method="dialog">' +
+      '<label>Громкость <output for="music-volume"></output><input id="music-volume" name="musicVolume" type="range" min="0" max="100"></label>' +
+      '<div class="music-track-list">' +
+      ['background','cue'].map(kind => '<fieldset><legend>' + (kind === 'background' ? 'Фоновые композиции' : 'Служебные звуки') + '</legend>' +
+        catalog.filter(track => (track.kind || 'background') === kind).map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') + '</fieldset>').join('') +
+      '</div><div class="row"><button type="button" data-reset>Сбросить</button><button class="primary">Готово</button></div></form>';
+    document.body.append(panel);
+    const form = panel.querySelector('form');
+    const volumeInput = form.elements.musicVolume;
+    const volumeValue = form.querySelector('output');
+    const fill = () => {
+      volumeInput.value = volume;
+      volumeValue.value = volume + '%';
+      form.querySelectorAll('input[name="musicTrack"]').forEach(input => { input.checked = enabledTracks.includes(input.value); });
+    };
+    const applyPlaylist = () => {
+      saveMusic();
+      music.setPlaylist(enabledTracks);
+      syncMusicControls();
+    };
+    form.oninput = event => {
+      if (event.target === volumeInput) {
+        changeVolume(volumeInput.valueAsNumber);
+        volumeValue.value = volume + '%';
+      } else {
+        enabledTracks = Array.from(form.querySelectorAll('input[name="musicTrack"]:checked'), input => input.value);
+        applyPlaylist();
+      }
+    };
+    panel.querySelector('[data-reset]').onclick = () => {
+      enabledTracks = catalog.map(track => track.id);
+      changeVolume(100);
+      applyPlaylist();
+      fill();
+    };
+    fill();
+    panel.onclose = () => panel.remove();
+    panel.showModal();
+  }
+  function mountQuestionControls(container) {
+    questionMusic = null;
+    if (!container || !music) return;
+    questionMusic = document.createElement('div');
+    questionMusic.className = 'question-music';
+    questionMusic.setAttribute('role', 'group');
+    questionMusic.setAttribute('aria-label', 'Управление звуком');
+    questionMusic.innerHTML = '<button id="question-sound" type="button"></button>' +
+      '<button id="question-next-track" type="button">Следующий трек</button>' +
+      '<label>Громкость <input id="question-volume" type="range" min="0" max="100"></label>';
+    container.append(questionMusic);
+    questionMusic.querySelector('#question-sound').onclick = toggleMusic;
+    questionMusic.querySelector('#question-next-track').onclick = () => music.skip();
+    questionMusic.querySelector('#question-volume').oninput = event => changeVolume(event.target.valueAsNumber);
+    syncMusicControls();
   }
 
   function cue(id,key) { if (!muted) music?.cue?.(id,key); }
   function cancelEvents() { music?.cancelEvents?.(); }
   function newGame() { music?.newGame?.(); activeRound = undefined; phase = undefined; }
-  return { connect, play, cue, cancelEvents, newGame, publish, renderIntro, setAnswering, get showAnswerImages() { return appearance.showAnswerImages; } };
+  return { connect, play, cue, cancelEvents, newGame, publish, renderIntro, setAnswering, mountQuestionControls, get showAnswerImages() { return appearance.showAnswerImages; } };
 })();
