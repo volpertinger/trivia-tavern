@@ -108,6 +108,9 @@ function createRoutes(workspace, getOrigin, { ui = path.join(__dirname, 'ui') } 
         return reply(res, 303, '', { Location: prefix + '/', 'Set-Cookie': cookieName + '=' + session + '; Path=/studio; HttpOnly; SameSite=Strict' });
       }
       if (!authorized(req)) return json(res, 401, { error: 'unauthorized', message: 'Откройте Банк вопросов из приложения.' });
+      if (req.method === 'GET' && url.pathname === prefix + '/tokens.css') {
+        return reply(res, 200, await fs.readFile(path.join(__dirname, '..', 'core', 'tokens.css')), { 'Content-Type': 'text/css; charset=utf-8' });
+      }
       if (req.method === 'GET' && staticFiles.has(url.pathname)) {
         const [file, type] = staticFiles.get(url.pathname);
         return reply(res, 200, await fs.readFile(path.join(ui, file)), { 'Content-Type': type });
