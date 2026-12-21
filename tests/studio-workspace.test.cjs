@@ -279,11 +279,12 @@ test('real Chromium opens Studio offline, searches, filters, views answers and a
   assert.equal(await evaluate('document.querySelector("#card-detail img[src=x]")!==null'),false);
   await evaluate('document.querySelector("#card-detail details summary").click()');
   await wait('document.querySelector("#card-detail img")?.naturalWidth > 0','authenticated image');
-  for(const [width,height] of [[1280,720],[1024,768]]) {
+  for(const [width,height] of [[1280,720],[1024,576]]) {
     await connection.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'no horizontal overflow '+width);
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".topic-navigation")).display'),'grid');
     assert.ok(await evaluate('document.querySelector("#card-detail").getBoundingClientRect().width > document.querySelector(".topic-navigation").getBoundingClientRect().width'));
+    assert.ok(await evaluate('document.querySelector("#card-detail > .answer").getBoundingClientRect().top < document.querySelector(".topic-context").getBoundingClientRect().top'));
   }
   assert.equal(await evaluate('document.querySelector("#topic-filters").open'),false);
   await evaluate('document.querySelector("#topic-filters summary").click()');
