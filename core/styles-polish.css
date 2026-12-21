@@ -1,4 +1,9 @@
 /* UX-17/18/20/21: accessible controls, question audio, results and help. */
+@media (min-width: 950px) {
+  .wrap:has(#host-game) > header { grid-template-columns: minmax(9rem,1fr) minmax(0,4fr); }
+  .wrap:has(#host-game) > header .row { grid-auto-columns: minmax(0,1fr); }
+}
+.wrap:has(#host-game) > header button { min-height: var(--tt-touch); overflow-wrap: anywhere; }
 .question-music {
   display: flex; flex-wrap: wrap; gap: var(--tt-space); align-items: center;
   padding-top: .25rem; border-top: 1px solid var(--line); min-width: 0;
