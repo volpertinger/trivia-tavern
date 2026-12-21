@@ -1,0 +1,44 @@
+/* UX-10: the primary slot and phase panel stay put when optional content
+   changes. Only the prompt/secondary nomination panel scrolls. */
+.controller-main #controls { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.player-phase {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--raised);
+  padding: .35rem .5rem;
+}
+.player-phase #status {
+  font-size: clamp(1rem, 3.8vmin, 1.3rem);
+  line-height: 1.18;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.player-phase #status:is([data-state="answering"], [data-state="available"], [data-state="expired"]) { color: var(--gold); }
+.player-phase #status[data-state="accepted"] { color: var(--mint); }
+.player-phase #status[data-state="pending"] { color: var(--gold); }
+.player-phase .player-clock {
+  margin-top: .3rem;
+  font-size: clamp(.88rem, 3.2vmin, 1.12rem);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.controller-main #buzz:disabled { background: var(--card); color: var(--muted); border-style: solid; }
+.controller-main #buzz:disabled[data-state="answering"] { color: var(--gold); border-color: var(--gold); }
+.controller-main #buzz:disabled[data-state="accepted"] { color: var(--mint); border-color: var(--mint); }
+.controller-details #team-responder-form { margin: .4rem 0; padding: .35rem; border: 1px solid var(--line); border-radius: .4rem; }
+.controller-details #team-responder-form label { font-weight: 650; }
+.controller-details #team-responder-form :is(select,button) { width: 100%; min-height: 44px; }
+
+/* UX-12/13: explain stakes and distinguish joining from returning. */
+#bid-preview { grid-column: 1 / -1; font-size: .85rem; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+#bid[aria-invalid="true"] { border-color: var(--red); }
+#nickname-hint { display: block; color: var(--muted); font-size: .8rem; line-height: 1.2; font-weight: normal; }
+#nickname[aria-invalid="true"] { border-color: var(--red); }
+.controller-main #join[data-mode="return"] { grid-template-rows: auto auto auto; align-content: start; }
+.controller-main #join[data-mode="closed"] { display: block; overflow: auto; }
+.controller-main #join[hidden] { display: none; }
+.join-help { overflow-wrap: anywhere; }
+.avatar-choice:has(input:checked)::after { content: "✓"; position: absolute; inset: .05rem .15rem auto auto; color: var(--gold); background: var(--bg); border-radius: 50%; font-size: .8rem; width: 1.1rem; height: 1.1rem; text-align: center; }

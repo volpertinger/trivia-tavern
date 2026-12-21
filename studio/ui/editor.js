@@ -176,8 +176,8 @@ function editorForm(kind,entry,wrapper,{create=false,value=100,recovered=null}={
   const actions=node('div',null,'actions editor-actions'),msg=node('p','Не изменено','muted');msg.id='editor-status';msg.setAttribute('role','status');
   const save=button('Сохранить',()=>saveEdit());save.id='editor-save';
   const cancel=button('Отмена',async()=>{if(await discardEdit())renderTopicLists();});cancel.id='editor-cancel';
-  actions.append(save,cancel);f.append(actions,msg);
-  const preview=node('section',null,'entity');preview.id='editor-preview';
+  actions.append(save,cancel,msg);root.prepend(actions);
+  const preview=node('section',null,'entity game-preview-body');preview.id='editor-preview';
   let revealed= false, showImages=true;
   const updatePreview=()=>{
     if(kind!=='question')return;
@@ -189,7 +189,8 @@ function editorForm(kind,entry,wrapper,{create=false,value=100,recovered=null}={
     const clue=button('До ответа',()=>{revealed=false;updatePreview();});clue.id='preview-clue';
     const answer=button('Раскрыть ответ',()=>{revealed=true;updatePreview();});answer.id='preview-answer';
     const flag=node('input');flag.type='checkbox';flag.checked=true;flag.addEventListener('change',()=>{showImages=flag.checked;updatePreview();});
-    buttons.append(clue,answer,append(node('label','Показывать фото ответа'),flag));root.append(buttons,preview);updatePreview();
+    buttons.append(clue,answer,append(node('label','Показывать фото ответа','checkbox-row'),flag));root.append(append(node('section',null,'editor-game-preview'),buttons,preview));
+    actions.insertBefore(button('Превью',()=>{buttons.scrollIntoView({block:'start'});clue.focus({preventScroll:true});}),msg);updatePreview();
   }
   const edit={id:recovered?.id??newRequestId(),baseRevision:recovered?.body.baseRevision??state.revision.id,build,message:msg,save,topicId,dirty:create,saving:false};
   activeEdit=edit;

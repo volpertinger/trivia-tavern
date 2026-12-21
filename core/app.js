@@ -447,8 +447,9 @@
   }
 
   // Only currently visible, enabled actions can be invoked with a shortcut.
-  const questionShortcuts = { KeyY: 'correct', KeyN: 'incorrect', KeyC: 'commit', KeyR: 'reveal' };
+  const questionShortcuts = { KeyY: 'correct', KeyN: 'incorrect', KeyC: 'commit', KeyR: 'reveal', KeyM: 'question-sound' };
   const boardShortcuts = { KeyM: 'sound', KeyF: 'fullscreen' };
+  const otherModalOpen = () => Array.from(document.querySelectorAll('dialog[open]')).some(panel => panel !== dialog);
 
   function describeShortcuts(shortcuts) {
     for (const [code, id] of Object.entries(shortcuts)) {
@@ -461,7 +462,7 @@
   }
 
   document.addEventListener('keydown', event => {
-    if (actionConfirmation.isOpen() || captainManager?.isOpen() || event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey ||
+    if (otherModalOpen() || event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey ||
       event.altKey || event.metaKey || event.shiftKey ||
       event.target.closest?.('input, textarea, select, [contenteditable]')) return;
     const shortcuts = dialog.open ? questionShortcuts : boardShortcuts;
@@ -482,6 +483,7 @@
     hostAnswer = null;
     dialog.oncancel = null;
     body.innerHTML = content;
+    stage?.mountQuestionControls?.(body.querySelector('.question-actions'));
     if (room) {
       const connection = document.createElement('p');
       connection.id = 'question-network';
@@ -621,7 +623,7 @@
     if (actionConfirmation.isOpen()) {
       event.preventDefault();
       if (!event.repeat) actionConfirmation.cancel();
-    } else if (dialog.open && currentQuestionActions()) {
+    } else if (!otherModalOpen() && dialog.open && currentQuestionActions()) {
       event.preventDefault();
       if (!event.repeat) requestQuestionCancellation();
     }
@@ -769,7 +771,7 @@
     showScoreDeltas(response.deltas);
     close();
     render();
-    if (final) showResults();
+    if (final) showResults(true);
   }
 
   async function restoreRoom(initial = false) {
@@ -1613,7 +1615,7 @@
         return;
       }
       commit(entries.map((_, index) => delta(index)), null, true);
-      showResults();
+      showResults(true);
     };
     renderJudgments();
     if (room) room.attachStatus(el('question-network'));
@@ -1626,11 +1628,11 @@
     return (leaders.length === 1 ? 'Победа — ' : 'Ничья — ') + leaders.join(', ');
   }
 
-  function showResults() {
+  function showResults(celebrate = false) {
     const scores = game().scores;
     const ranking = playerIndices().sort((a, b) => scores[b] - scores[a]);
     let place = 0;
-    open('<section class="stage-results">' + heading('Итоги игры') + '<p class="result-winners">' +
+    open('<section class="stage-results"' + (ranking.length >= 2 && ranking.length <= 3 ? ' data-compact-podium' : '') + '>' + heading('Итоги игры') + '<p class="result-winners">' +
       escapeText(resultText(scores)) + '</p><ol aria-label="Итоговый рейтинг" tabindex="0">' +
       ranking.map((index, rank) => {
         if (!rank || scores[ranking[rank - 1]] !== scores[index]) place = rank + 1;
@@ -1638,7 +1640,7 @@
           avatarMarkup(profiles[index]) + '<span>' + player(index) + '</span></span><strong>' + scores[index] + '</strong></li>';
       }).join('') + '</ol></section><button id="close">Закрыть</button>');
     present('Итоги', resultText(scores));
-    stage?.cue?.('game-end', 'results');
+    if (celebrate === true) stage?.cue?.('game-end', 'results');
     el('close').onclick = close;
   }
 
@@ -2145,6 +2147,27 @@
     });
   }
   describeShortcuts(boardShortcuts);
+  const helpButton = document.createElement('button');
+  helpButton.id = 'host-help';
+  helpButton.textContent = 'Справка';
+  helpButton.setAttribute('aria-haspopup', 'dialog');
+  el('sound').before(helpButton);
+  helpButton.onclick = () => {
+    const help = document.createElement('dialog');
+    help.className = 'host-help-dialog';
+    help.setAttribute('aria-labelledby', 'host-help-title');
+    help.innerHTML = '<h2 id="host-help-title">Справка ведущего</h2>' +
+      '<dl><dt>Подключение</dt><dd>Покажите QR-код. Дождитесь игроков в списке и начните игру. В командном режиме капитаны подтвердят состав.</dd>' +
+      '<dt>Вопрос</dt><dd>Выберите карточку. После сигнала игрока отметьте верный (Y) или неверный (N) ответ. Раскройте ответ (R) и подтвердите результат (C), когда действие доступно.</dd>' +
+      '<dt>Финал</dt><dd>Дождитесь ставок и ответов, раскройте решение, оцените ответы и подтвердите итоги.</dd>' +
+      '<dt>Если связь пропала</dt><dd>Не начисляйте баллы повторно. Дождитесь восстановления подключения; текущий вопрос в сетевой игре восстановится.</dd>' +
+      '<dt>Управление</dt><dd>M — звук, F — полный экран на поле, Esc — выход или подтверждение отмены. В полях ввода горячие клавиши не действуют.</dd>' +
+      '<dt>Пробный запуск</dt><dd>В настройках игры включите тестовый режим, чтобы проверить вопросы и финал без игроков.</dd></dl>' +
+      '<form method="dialog"><button class="primary" autofocus>Закрыть</button></form>';
+    document.body.append(help);
+    help.onclose = () => help.remove();
+    help.showModal();
+  };
   if (bankMode) activateRounds(rounds);
   window.addEventListener('trivia-appearance-change', render);
   render();

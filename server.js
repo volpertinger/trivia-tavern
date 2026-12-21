@@ -91,7 +91,7 @@ if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(packId)) {
 
 const pack = '/games/' + packId + '/';
 const packFiles = ['index.html', 'content.js', 'theme.css', 'player.html'];
-const publicFiles = new Set(['/core/styles.css', '/core/stage.js', '/core/player.js', '/core/network.js', '/core/qrcode.js',
+const publicFiles = new Set(['/core/styles.css', '/core/tokens.css', '/core/styles-base.css', '/core/styles-viewport.css', '/core/styles-stage.css', '/core/styles-board.css', '/core/styles-player.css', '/core/styles-polish.css', '/core/stage.js', '/core/player.js', '/core/network.js', '/core/qrcode.js',
   '/core/assets/music/funky-intro.mp3', '/core/assets/music/quiz-master.mp3', '/core/assets/music/gameshow-brazz.mp3',
   pack + 'theme.css', pack + 'player.html']);
 const hostFiles = new Set(['/core/app.js', '/core/music-catalog.js', '/core/music-events.js', '/core/music.js', '/core/room.js', '/core/turns.js', '/core/question-bank.js', pack + 'index.html', pack + 'content.js', pack + 'questions.js', pack + 'question-sets.js']);

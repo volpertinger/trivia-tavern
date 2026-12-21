@@ -270,20 +270,37 @@ test('real Chromium opens Studio offline, searches, filters, views answers and a
   const wait=(expression,label)=>eventually(()=>evaluate(expression),label);
   await connection.call('Page.navigate',{url:studio.loginUrl});
   await wait('document.querySelector(".stats")?.textContent.includes("25")','overview');
+  assert.equal(await evaluate('document.querySelectorAll("#revision-steps .revision-label").length'),4);
+  assert.ok(await evaluate('Boolean(document.querySelector(".readiness-summary"))'));
+  assert.ok(await evaluate('Boolean(document.querySelector(".issue-list"))'));
   await evaluate('document.querySelector("[data-view=topics]").click()');
   await wait('document.querySelector("#card-detail")?.textContent.includes("Ответ 0")','question and answer');
   assert.equal(await evaluate('Boolean(window.studioXss)'),false);
   assert.equal(await evaluate('document.querySelector("#card-detail img[src=x]")!==null'),false);
   await evaluate('document.querySelector("#card-detail details summary").click()');
   await wait('document.querySelector("#card-detail img")?.naturalWidth > 0','authenticated image');
-  for(const [width,height] of [[1280,720],[1024,768]]) {
+  for(const [width,height] of [[1280,720],[1024,576]]) {
     await connection.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'no horizontal overflow '+width);
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".topic-navigation")).display'),'grid');
+    assert.ok(await evaluate('document.querySelector("#card-detail").getBoundingClientRect().width > document.querySelector(".topic-navigation").getBoundingClientRect().width'));
+    assert.ok(await evaluate('document.querySelector("#card-detail > .answer").getBoundingClientRect().top < document.querySelector(".topic-context").getBoundingClientRect().top'));
   }
+  assert.equal(await evaluate('document.querySelector("#topic-filters").open'),false);
+  await evaluate('document.querySelector("#topic-filters summary").click()');
+  await wait('document.querySelector("#topic-filters").open','filter disclosure');
+  await evaluate('[...document.querySelectorAll("#card-detail button")].find(b=>b.textContent==="Превью как в игре").click()');
+  await wait('!document.querySelector(".game-preview").hidden','game preview');
+  assert.equal(await evaluate('document.querySelector(".game-preview-body").textContent.includes("Ответ 0")'),false);
+  await evaluate('[...document.querySelectorAll(".game-preview button")].find(b=>b.textContent==="Раскрыть ответ").click()');
+  await wait('document.querySelector(".game-preview-body").textContent.includes("Ответ 0")','preview reveal');
   await evaluate('document.querySelector("#search").value="Проверка";document.querySelector("#search").dispatchEvent(new Event("input"))');
   await wait('document.querySelector("#match-count").textContent.includes("1 карточек")','search');
   await evaluate('document.querySelector("#price").value="500";document.querySelector("#price").dispatchEvent(new Event("change"))');
   await wait('document.querySelector("#topics-list").textContent.includes("Ничего не найдено")','price filter');
+  assert.ok(await evaluate('document.querySelector("#filter-count").textContent.startsWith("1")'));
+  await evaluate('document.querySelector("#reset-filters").click()');
+  await wait('document.querySelector("#match-count").textContent.includes("25 карточек")','reset filters');
   await evaluate('document.querySelector("[data-view=archive]").click()');
   await wait('document.querySelector("main").textContent.includes("Сколько?")','archive');
   await evaluate('document.querySelector("[data-view=sets]").click()');

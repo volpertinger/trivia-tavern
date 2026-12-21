@@ -31,6 +31,8 @@ window.quizMusic = (() => {
   function dispose(item) { if (!item) return; item.ramp = (item.ramp || 0) + 1; item.audio.onended = item.audio.onerror = null; item.audio.pause(); }
   function cancelCue() { cueGeneration++; dispose(cue); cue = undefined; transitioning = false; updateVolume(); }
   function stop() { generation++; active = false; session = false; cancelCue(); dispose(background); background = undefined; report(''); }
+  // User pause preserves the current background item and its playback position.
+  function pause() { generation++; active = false; session = false; cancelCue(); background?.audio.pause(); report(''); }
   function make(id) { const audio = new window.Audio(musicUrl(byId.get(id).file)); audio.preload = 'metadata'; audio.loop = !!byId.get(id).loop; return {id,audio}; }
   async function startBackground(failed = new Set()) {
     if (typeof window.Audio !== 'function') { active = false; session = false; report(''); return false; }
@@ -131,6 +133,6 @@ window.quizMusic = (() => {
   function setAnswering(value) { answering = !!value; updateVolume(); }
   function cancelEvents() { const wasTransition = transitioning; cancelCue(); if (wasTransition && active && !endedGame) resumeBackground(); else report(background && active && !endedGame ? byId.get(background.id).title : ''); }
   function newGame() { stop(); index = 0; endedGame = false; seen.clear(); }
-  return {catalog,play,stop,skip,setPlaylist,setVolume,setAnswering,cue:playCue,cancelEvents,newGame,
+  return {catalog,play,pause,stop,skip,setPlaylist,setVolume,setAnswering,cue:playCue,cancelEvents,newGame,
     set onChange(value) {listener=value;},get enabled() {return session;},get playing() {return active || !!cue;} };
 })();

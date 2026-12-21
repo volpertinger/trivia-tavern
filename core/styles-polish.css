@@ -1,0 +1,32 @@
+/* UX-17/18/20/21: accessible controls, question audio, results and help. */
+@media (min-width: 950px) {
+  .wrap:has(#host-game) > header { grid-template-columns: minmax(9rem,1fr) minmax(0,4fr); }
+  .wrap:has(#host-game) > header .row { grid-auto-columns: minmax(0,1fr); }
+}
+.wrap:has(#host-game) > header button { min-height: var(--tt-touch); overflow-wrap: anywhere; }
+.question-music {
+  display: flex; flex-wrap: wrap; gap: var(--tt-space); align-items: center;
+  padding-top: .25rem; border-top: 1px solid var(--line); min-width: 0;
+}
+.question-music button { min-height: var(--tt-touch); flex: 0 1 auto; }
+.question-music label { display: flex; align-items: center; gap: .4rem; flex: 1; min-width: min(12rem,100%); }
+.question-music input { flex: 1; min-width: 3rem; max-width: 10rem; min-height: var(--tt-touch); accent-color: var(--gold); }
+.question-actions:has(.question-navigation) > .question-music { grid-row: 4; grid-column: 1; }
+.question-actions:has(.question-navigation):has(.question-music) { grid-template-rows: var(--question-status-row) 3.4rem 2.9rem auto; }
+body:not(.room-game) .question-actions:has(.question-navigation):has(.question-music) { grid-template-rows: var(--question-status-row) 7rem 2.9rem auto; }
+.host-help-dialog { width: min(42rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; }
+.host-help-dialog dt { color: var(--gold); font-weight: 700; }
+.host-help-dialog dd { margin: .2rem 0 .9rem; }
+.host-help-dialog button, .appearance-dialog button { min-height: var(--tt-touch); }
+.stage-results[data-compact-podium] ol { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(11rem,100%),1fr)); align-content: center; align-items: stretch; gap: .65rem; }
+.stage-results[data-compact-podium] li { display: grid; grid-template-columns: 1fr; justify-items: center; gap: .4rem; padding: .85rem; text-align: center; }
+.stage-results[data-compact-podium] .result-name { min-width: 0; max-width: 100%; }
+.stage-results[data-compact-podium] li strong { font-size: clamp(1.4rem,4vmin,2.5rem); }
+@media (max-height: 420px), (max-width: 480px) {
+  #dialog:has(.question-music) { overflow: auto; }
+  .dialog-body:has(.question-music) { height: auto; min-height: 100%; grid-template-rows: minmax(8rem,1fr) auto; }
+  .dialog-body:has(.question-music):has(.question-network) { grid-template-rows: 1.75rem minmax(8rem,1fr) auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

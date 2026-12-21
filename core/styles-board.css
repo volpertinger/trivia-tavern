@@ -1,0 +1,165 @@
+/* UX-09 / UX-11: one shared scene; reserve a separate, content-sized score rail.
+   Use the same geometry for the modal and the underlying board. */
+body:has(#host-game) {
+  --host-shell: 1800px;
+  --host-padding: clamp(.6rem, 2vmin, 1.3rem);
+  --score-rail: clamp(16.8rem, 24vw, 25rem);
+  --host-gap: .9rem;
+}
+.wrap:has(#host-game) { max-width: var(--host-shell); padding: var(--host-padding); }
+@media (min-width: 950px) and (max-width: 1150px) {
+  .wrap:has(#host-game) > header { grid-template-columns: minmax(9rem, 1fr) minmax(0, 4fr); }
+  .wrap:has(#host-game) > header .row { grid-auto-columns: minmax(0, 1fr); }
+}
+@media (min-width: 761px) {
+  #host-game { grid-template-columns: minmax(0, 1fr) var(--score-rail); column-gap: var(--host-gap); }
+  #dialog:has(.question-actions) {
+    width: calc(min(100vw, var(--host-shell)) - var(--score-rail) - 2 * var(--host-padding) - var(--host-gap));
+    margin-inline-start: max(var(--host-padding), calc((100vw - var(--host-shell)) / 2 + var(--host-padding)));
+    max-height: calc(100dvh - 1.5rem);
+    padding: clamp(.65rem, 1.8vmin, 1.4rem);
+  }
+  body:has(#dialog[open] .question-actions) .wrap > header { display: none; }
+}
+#host-game > .scores {
+  align-self: start;
+  max-height: 100%;
+  grid-auto-rows: max-content;
+  gap: .1rem;
+  align-content: start;
+  padding: .25rem .35rem;
+  scrollbar-gutter: stable;
+  overflow-x: hidden;
+}
+.scores-heading {
+  grid-column: 1 / -1;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--dialog);
+  padding: .16rem .35rem;
+  font: 750 clamp(.84rem, 2.2vmin, 1.3rem)/1.15 system-ui,sans-serif;
+  color: var(--gold);
+}
+#host-game .player {
+  display: grid;
+  grid-template-columns: 1.15rem clamp(1.25rem, 3vmin, 2.1rem) minmax(0, 1fr) auto;
+  gap: .25rem;
+  align-items: center;
+  padding: .08rem .2rem;
+  border-top: 1px solid var(--line);
+}
+#host-game .player:not(:has(.score-avatar)) { grid-template-columns: 1.15rem minmax(0, 1fr) auto; }
+#host-game .player .score-avatar { width: 100%; }
+.score-identity { min-width: 0; display: grid; align-content: center; gap: .08rem; }
+.score-name {
+  color: inherit;
+  font-size: clamp(.79rem, 2.15vmin, 1.38rem);
+  font-weight: 730;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+#host-game .player input { padding: .15rem 0; }
+.score-chooser {
+  color: var(--gold);
+  font-size: clamp(.66rem, 1.65vmin, .87rem);
+  font-weight: 750;
+  line-height: 1.1;
+}
+.score-value {
+  width: clamp(3.4rem, 6.7vmin, 4.85rem);
+  min-width: 0;
+  display: grid;
+  justify-items: end;
+  grid-template-rows: auto auto;
+  font-variant-numeric: tabular-nums;
+}
+#host-game .player output { font-size: clamp(1.06rem, 2.85vmin, 1.8rem); line-height: 1.04; }
+.score-change { display: block; height: 1em; line-height: 1; font-size: clamp(.68rem, 1.7vmin, 1.05rem); }
+.score-delta {
+  position: static;
+  display: inline-block;
+  padding: 0;
+  background: none;
+  color: var(--mint);
+  font-size: inherit;
+  line-height: 1;
+  font-weight: 800;
+}
+.score-delta.negative { color: var(--red); }
+#scores .player.answering :is(.score-chooser,.score-delta) { color: var(--bg); }
+#scores .player.score-changed { border-inline-end: 2px solid var(--gold); }
+/* Reserve the same border when it clears; the name and number do not move. */
+#host-game .player { border-inline-end: 2px solid transparent; }
+#host-game #turn { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+#host-game .board { grid-template-rows: minmax(0, 2.2fr) repeat(var(--rows), minmax(0, 1fr)); }
+#host-game .category {
+  justify-content: center;
+  font-size: clamp(.75rem, 2.35vmin, 1.55rem);
+  padding: .15rem .25rem;
+  line-height: 1.12;
+}
+#host-game .category-name { -webkit-line-clamp: 3; text-wrap: balance; }
+#host-game .category .topic-cover { flex: 0 1 42%; max-height: 42%; object-fit: contain; }
+.question-content #dialog-title {
+  color: var(--gold);
+  font-size: clamp(1.2rem, 3.1vmin, 2.15rem);
+  overflow-wrap: anywhere;
+}
+.question-content .question {
+  font-size: clamp(1.45rem, 4.1vmin, 3.2rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.question-content .question.medium { font-size: clamp(1.35rem, 3.35vmin, 2.6rem); }
+.question-content .question.long { font-size: clamp(1.25rem, 2.95vmin, 2.35rem); }
+.question-content .clue.with-photo { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(.6rem, 2vmin, 1.6rem); }
+.question-content .clue-photo { aspect-ratio: auto; max-height: 46dvh; object-fit: contain; background: var(--bg); }
+.question-content .clue-image-first .question { font-size: clamp(1.12rem, 2.7vmin, 1.9rem); }
+.question-content .clue-image-first .clue-photo { height: min(48dvh, 37rem); max-height: none; }
+.question-content .host-answer h3 { color: var(--muted); font-size: clamp(.95rem, 2.2vmin, 1.3rem); }
+.question-content .host-answer .answer { font-size: clamp(1.4rem, 3.7vmin, 2.7rem); line-height: 1.25; }
+.question-actions:has(.question-navigation) {
+  --question-status-row: clamp(3.1rem, 6.4vmin, 4.5rem);
+  grid-template-rows: var(--question-status-row) 3.4rem 2.9rem;
+}
+body:not(.room-game) .question-actions:has(.question-navigation) {
+  grid-template-rows: var(--question-status-row) 7rem 2.9rem;
+}
+.question-status { min-height: 0; background: var(--raised); border: 1px solid var(--line); border-radius: .5rem; padding: .25rem .5rem; }
+.question-status:has(#clock[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.question-status #who-answers { font-size: clamp(1rem, 2.85vmin, 1.75rem); max-height: 100%; min-height: 0; }
+.question-status #clock { font-size: clamp(1.55rem, 5vmin, 2.9rem); }
+.question-actions .attempts #judgment { gap: .45rem; align-items: stretch; }
+.question-actions #judgment button {
+  font-size: clamp(1.1rem, 2.8vmin, 1.45rem);
+  min-height: 44px;
+  max-height: 3.4rem;
+  width: min(45%, 12rem);
+  font-weight: 800;
+}
+.question-actions #incorrect:not(:disabled) { color: var(--red); border-color: var(--red); }
+.question-score-summary {
+  background: var(--card);
+  padding: .45rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.question-score-summary h3 { margin: 0; }
+.question-score-summary ul { display: grid; gap: .14rem; list-style: none; margin: .3rem 0; padding: 0; }
+.question-score-summary li { display: flex; justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; font-size: clamp(.95rem, 2.8vmin, 1.5rem); }
+.question-score-summary li strong { flex: none; font-variant-numeric: tabular-nums; }
+.question-score-summary .positive { color: var(--mint); }
+.question-score-summary .negative { color: var(--red); }
+.question-score-summary p { font-size: .82rem; }
+@media (min-width: 761px) {
+  .stage-results .result-name > span { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+}
+@media (max-width: 760px) {
+  #host-game > .scores { align-self: stretch; max-height: 26dvh; scrollbar-gutter: auto; }
+  #host-game .player { grid-template-columns: 1rem minmax(0, 1fr) auto; }
+  #host-game .player .score-avatar { display: none; }
+  #host-game .player output { font-size: .9rem; }
+  .question-content .clue.with-photo { grid-template-columns: 1fr; }
+}
+

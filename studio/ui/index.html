@@ -33,19 +33,24 @@
   <template id="topic-template">
     <section class="panel">
       <div class="section-head"><h2>Темы и вопросы</h2><span id="match-count"></span></div>
-      <div class="filters">
-        <label class="wide">Поиск по теме, ID, вопросу или ответу<input id="search" type="search" placeholder="Например, кино"></label>
+      <div class="search-row">
+        <label>Поиск по теме, ID, вопросу или ответу<input id="search" type="search" placeholder="Например, кино"></label>
+        <button id="reset-filters" type="button">Сбросить фильтры</button>
+      </div>
+      <details id="topic-filters"><summary>Фильтры <span id="filter-count"></span></summary><div class="filters">
         <label>Цена<select id="price"><option value="">Все</option><option>100</option><option>200</option><option>300</option><option>400</option><option>500</option></select></label>
         <label>Сложность<select id="difficulty"><option value="">Все</option><option value="easy">Лёгкая</option><option value="medium">Средняя</option><option value="hard">Сложная</option></select></label>
         <label>Модификатор<select id="special"><option value="">Все</option><option value="none">Нет</option><option value="cat">Кот в мешке</option><option value="auction">Аукцион</option></select></label>
         <label>Изображение<select id="image"><option value="">Все</option><option value="explicit">Задано</option><option value="fallback">Legacy fallback</option><option value="none">Явно нет</option><option value="pending">Требуется медиа</option></select></label>
         <label>Статус<select id="status"><option value="">Все</option><option value="playable">Готовые</option><option value="incomplete">Не готовы</option><option value="pending-media">Ожидают медиа</option></select></label>
         <label>Набор<select id="set"><option value="">Все</option></select></label>
-      </div>
+      </div></details>
       <div class="topic-grid">
-        <div class="column"><h3>Темы</h3><div id="topic-tools" class="actions"></div><div id="topics-list" class="list"></div></div>
-        <div class="column"><h3>Карточки</h3><div id="card-tools" class="actions"></div><div id="cards-list" class="list"></div></div>
-        <article class="column details" id="card-detail"><p class="muted">Выберите вопрос.</p></article>
+        <div class="topic-navigation" aria-label="Список тем и карточек">
+          <div class="column topic-column"><h3>Темы</h3><div id="topic-tools" class="actions"></div><div id="topics-list" class="list"></div></div>
+          <div class="column card-column"><h3>Карточки</h3><div id="card-tools" class="actions"></div><div id="cards-list" class="list"></div></div>
+        </div>
+        <article class="column details" id="card-detail" tabindex="0" aria-label="Выбранная карточка"><p class="muted">Выберите вопрос.</p></article>
       </div>
     </section>
   </template>
