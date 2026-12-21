@@ -49,6 +49,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:12p
 .game-preview,.editor-game-preview {border:1px solid var(--border);border-radius:var(--tt-radius);padding:10px;margin:8px 0;background:var(--bg)}
 .game-preview-body {background:var(--panel);padding:12px;border-radius:var(--tt-radius);font-size:1.1rem}
 .game-preview-body .answer {color:var(--tt-mint)}
+.topic-context {border-top:1px solid var(--border);margin-top:14px;padding-top:8px}
+@media(max-height:700px) {
+  #card-detail > .media-preview {max-height:160px}
+}
 .game-preview-body .media-preview {max-height:230px}
 .readiness-summary {padding:12px 16px;border:1px solid var(--border);border-left:4px solid var(--tt-mint);border-radius:var(--tt-radius);background:var(--card);margin-bottom:12px}
 .readiness-summary.error {border-left-color:var(--danger)}
