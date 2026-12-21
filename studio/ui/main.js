@@ -4,6 +4,7 @@ const $ = selector => document.querySelector(selector);
 const main = $('#main');
 const notice = $('#notice');
 let state, view = 'overview', selectedTopic = null, selectedCard = null;
+let filtersOpen = false, checkedRevision = null;
 const filters = { search: '', price: '', difficulty: '', special: '', image: '', status: '', set: '' };
 const labels = { easy: 'Лёгкая', medium: 'Средняя', hard: 'Сложная', cat: 'Кот в мешке', auction: 'Аукцион',
   playable: 'Готова', incomplete: 'Не готова к игре', 'pending-media': 'Нужны медиа', draft: 'Черновик' };
@@ -27,6 +28,78 @@ function field(parent, name, value) {
   dl.append(node('dt', name), node('dd', value === undefined || value === null || value === '' ? '—' :
     Array.isArray(value) ? value.join('\n') : typeof value === 'object' ? JSON.stringify(value, null, 2) : value));
   parent.append(dl);
+}
+function revisionLabel(parent, name, id, suffix = '') {
+  const row = node('div', null, 'revision-label');
+  row.append(node('span', name, 'muted'));
+  if (!id) row.append(node('strong', suffix || '—'));
+  else {
+    const code = node('code', id.slice(0, 8) + (id.length > 8 ? '…' : ''));
+    code.title = id;
+    const copy = button('Копировать ID', async () => {
+      try { await navigator.clipboard.writeText(id); status('ID ревизии скопирован.'); }
+      catch { status('Скопируйте полный ID из раскрытых сведений.'); details.open = true; }
+    });
+    const details = node('details'); details.append(node('summary', 'Полный ID'), node('code', id));
+    row.append(append(node('div', null, 'actions'), code, copy), suffix ? node('p', suffix) : '', details);
+  }
+  parent.append(row);
+}
+function releaseSteps(parent) {
+  const id = state.revision.id;
+  const steps = node('div', null, 'revision-steps');
+  revisionLabel(steps, 'Сохранено', id, date(state.revision.createdAt));
+  revisionLabel(steps, 'Проверено', checkedRevision?.id === id ? id : null,
+    checkedRevision?.id === id ? (checkedRevision.ready ? 'Готово к публикации' : 'Есть блокирующие ошибки') : 'Текущая ревизия ещё не проверена для публикации');
+  revisionLabel(steps, 'Применено к следующей игре', state.active?.id,
+    !state.active ? 'Поставляемый банк' : state.active.compatible === false ? 'Требуется повторная проверка' : state.active.id === id ? 'Текущая ревизия' : 'Другая ревизия');
+  revisionLabel(steps, 'Экспортировано', state.lastExport?.revision,
+    !state.lastExport ? 'Ещё не экспортировано' : state.lastExport.revision === id ? 'Текущая ревизия' : 'Другая ревизия');
+  steps.id = 'revision-steps'; parent.append(steps);
+}
+function renderIssueGroups(parent, list) {
+  const indexed = entries(), groups = new Map();
+  const allSets = sets();
+  for (const issue of list) {
+    const entry = indexed.find(e => e.topic.id === issue.entityId || e.cards.some(w => w.card.id === issue.entityId));
+    const direct = allSets.find(x => x.set.id === issue.entityId);
+    const names = entry ? [...new Set(uses(entry.topic.id).filter(u => u.location === 'set').map(u =>
+      allSets.find(x => x.pack === u.pack && x.set.id === u.entityId)?.set.name ?? u.entityId))] : [];
+    const groupName = direct?.set.name ?? (names.length ? names.join(', ') : 'Другие / без набора');
+    const key = [issue.severity, groupName, issue.code].join('\u0000');
+    if (!groups.has(key)) groups.set(key, { groupName, severity:issue.severity, code:issue.code, items:[] });
+    groups.get(key).items.push({ issue, entry, direct });
+  }
+  const root = node('div', null, 'issue-list');
+  for (const group of [...groups.values()].sort((a,b) => Number(b.severity==='error')-Number(a.severity==='error') ||
+      a.groupName.localeCompare(b.groupName,'ru') || a.code.localeCompare(b.code))) {
+    const detail = node('details', null, 'issue-group');
+    detail.open = group.severity === 'error';
+    detail.append(node('summary', (group.severity==='error'?'Ошибка':'Предупреждение')+' · '+group.groupName+' · '+group.code+' ('+group.items.length+')'));
+    for (const {issue,entry,direct} of group.items) {
+      const item = node('div', null, 'issue '+issue.severity);
+      item.append(node('div',[issue.entityId,issue.field,issue.message].filter(Boolean).join(' · ')));
+      if (direct) item.append(button('Открыть набор',()=>{selectedSet=direct.pack+':'+direct.set.id;go('sets');}));
+      if (entry) item.append(button('Перейти к полю',async()=>{
+        const card=entry.cards.find(w=>w.card.id===issue.entityId);
+        if(await showQuestion(entry.topic.id,card?.card.id) && view==='topics' && selectedTopic===entry.topic.id) {
+          editorForm(card?'question':'topic',entry,card);
+          const fieldName=String(issue.field??'').split('.')[0];
+          document.getElementById('edit-'+fieldName)?.focus();
+        }
+      }));
+      detail.append(item);
+    }
+    root.append(detail);
+  }
+  if (!list.length) root.append(node('p','Замечаний нет.'));
+  parent.append(root);
+}
+function readinessSummary(parent, errors, warnings, label) {
+  const summary = node('section', null, 'readiness-summary '+(errors?'error':'ready'));
+  summary.append(node('h3',errors?'Блокируют '+errors+' ошибок':label),
+    node('p',warnings+' предупреждений · подробности ниже'));
+  parent.append(summary);
 }
 function detailJson(parent, title, value) {
   const details = node('details');
@@ -98,42 +171,28 @@ function mediaFor(parent, entityId, fieldName, image, location) {
   parent.append(img);
 }
 async function showQuestion(topicId, cardId = null) {
-  if(!(await guardEditor()))return;
+  if(!(await guardEditor()))return false;
   Object.keys(filters).forEach(key => filters[key] = '');
   selectedTopic = topicId; selectedCard = cardId;
-  go('topics');
+  await go('topics');
+  return true;
 }
 function overview() {
   const root = panel('Обзор');
   const stats = node('div', null, 'stats');
   const s = state.statistics;
+  readinessSummary(root,state.issues.filter(i=>i.severity==='error').length,state.issues.filter(i=>i.severity==='warning').length,
+    'Нет блокирующих ошибок банка');
   for (const [name, number] of [['Активные темы', s.activeTopics], ['Карточки', s.activeQuestions], ['Наборы', s.sets],
     ['Готовые наборы', s.playableSets], ['Черновики', s.drafts], ['Связанные темы', s.linkedTopics], ['Архивные вопросы', s.archiveQuestions],
-    ['Медиафайлы', Object.keys(state.media).length], ['Ошибки', state.issues.filter(i => i.severity === 'error').length],
-    ['Предупреждения', state.issues.filter(i => i.severity === 'warning').length]]) {
+    ['Медиафайлы', Object.keys(state.media).length]]) {
     stats.append(append(node('div', null, 'stat'), node('strong', number), node('span', name)));
   }
   root.append(stats);
-  field(root, 'Рабочая ревизия', state.revision.id);
-  field(root, 'Последнее сохранение', date(state.revision.createdAt));
-  field(root, 'Поставляемая версия', state.baseline.id);
-  field(root, 'Применение к игре', state.active ? state.active.id + (state.active.compatible ? ' · для следующей игры' : ' · требуется повторная проверка') : 'Поставляемый банк');
-  field(root, 'Последний экспорт', state.lastExport ? state.lastExport.revision + ' · ' + state.lastExport.mode : 'Ещё не экспортировано');
+  releaseSteps(root);
+  revisionLabel(root,'Поставляемая версия',state.baseline.id);
   root.append(node('h3', 'Отчёт проверки'));
-  const issues = node('div', null, 'issue-list');
-  const indexedEntries = entries();
-  const ordered = state.issues.slice().sort((a,b) => Number(b.severity === 'error') - Number(a.severity === 'error'));
-  for (const issue of ordered) {
-    const item = node('div', null, 'issue ' + issue.severity);
-    item.append(node('strong', (issue.severity === 'error' ? 'Ошибка' : 'Предупреждение') + ' · ' + issue.code),
-      node('div', [issue.entityId, issue.field, issue.message].filter(Boolean).join(' · ')));
-    const entry = indexedEntries.find(entry => entry.topic.id === issue.entityId || entry.cards.some(w => w.card.id === issue.entityId));
-    if (issue.entityType==='set')item.append(button('Набор',()=>{const hit=sets().find(x=>x.set.id===issue.entityId);if(hit){selectedSet=hit.pack+':'+hit.set.id;go('sets');}}));
-    if (entry) item.append(button('Перейти', () => showQuestion(entry.topic.id, entry.cards.find(w => w.card.id === issue.entityId)?.card.id)));
-    issues.append(item);
-  }
-  if (!ordered.length) issues.append(node('p', 'Замечаний нет.'));
-  root.append(issues);
+  renderIssueGroups(root,state.issues);
 }
 function cardMatches(entry, wrapper) {
   const q = wrapper.card;
@@ -148,6 +207,14 @@ function cardMatches(entry, wrapper) {
 }
 function topicView() {
   main.replaceChildren($('#topic-template').content.cloneNode(true));
+  const filterPanel = $('#topic-filters');
+  filterPanel.open = filtersOpen;
+  filterPanel.addEventListener('toggle',()=>{filtersOpen=filterPanel.open;});
+  $('#reset-filters').onclick=async()=>{
+    if(!(await guardEditor()))return;
+    Object.keys(filters).forEach(key=>{filters[key]='';$('#'+key).value='';});
+    renderTopicLists();
+  };
   const setSelect = $('#set');
   for (const { pack, set } of sets()) {
     const option = node('option', set.name); option.value = pack + ':' + set.id; setSelect.append(option);
@@ -167,6 +234,7 @@ function renderTopicLists(focusId) {
   const matched=all.map(entry=>({...entry,matching:entry.cards.filter(wrapper=>cardMatches(entry,wrapper))}))
     .filter(entry=>entry.matching.length||(!cardFilter&&topicMatches(entry)));
   $('#match-count').textContent=matched.length+' тем · '+matched.reduce((sum,entry)=>sum+entry.matching.length,0)+' карточек';
+  $('#filter-count').textContent=Object.entries(filters).filter(([key,value])=>key!=='search'&&value).length+' активно';
   const topics=$('#topics-list'), cards=$('#cards-list'), detail=$('#card-detail');
   topics.replaceChildren();cards.replaceChildren();detail.replaceChildren();topicTools.replaceChildren();cardTools.replaceChildren();
   function action(parent,id,title,handler,disabled=false,reason=''){
@@ -218,10 +286,17 @@ function renderTopicLists(focusId) {
   field(detail,'Связанные черновики',entry.copies.map(copy=>copy.draft.name));
   if(wrapper){
     const q=wrapper.card;detail.append(node('h3',q.value+' · '+(labels[q.difficulty]??'')));
-    field(detail,'ID',q.id);field(detail,'Вопрос',q.question||'(только изображение)');field(detail,'Формат',q.presentation==='image'?'Фото-вопрос':'Текст');
+    field(detail,'Вопрос',q.question||'(только изображение)');field(detail,'Формат',q.presentation==='image'?'Фото-вопрос':'Текст');
     if(q.image)mediaFor(detail,q.id,'image.src',q.image,location);else field(detail,'Изображение вопроса',q.image===null?'Явно отключено':'Legacy fallback — определяется игрой');
     const answer=node('div',null,'answer');answer.append(node('h4','Ответ · только ведущий'),node('p',q.answer));detail.append(answer);
     if(q.answerImage)mediaFor(detail,q.id,'answerImage.src',q.answerImage,location);
+    const preview=node('section',null,'game-preview');
+    const previewToggle=button('Превью как в игре',()=>{preview.hidden=!preview.hidden;previewToggle.setAttribute('aria-expanded',String(!preview.hidden));});
+    previewToggle.setAttribute('aria-expanded','false');preview.hidden=true;
+    const previewBody=node('div',null,'game-preview-body');
+    preview.append(append(node('div',null,'actions'),button('До ответа',()=>drawEditorPreview(previewBody,q,false,true)),button('Раскрыть ответ',()=>drawEditorPreview(previewBody,q,true,true))),previewBody);
+    drawEditorPreview(previewBody,q,false,true);detail.append(previewToggle,preview);
+    field(detail,'ID',q.id);
     field(detail,'Модификатор',q.special?labels[q.special.type]+(q.special.topic?' · '+q.special.topic:''):'Нет');
     field(detail,'Источник',wrapper.source??q.source);
     const meta=metaFor('question',q.id);field(detail,'Редакторский источник',meta.source);field(detail,'Теги',meta.tags);field(detail,'Примечания',meta.notes);
@@ -328,7 +403,8 @@ async function revisionsView() {
     if (view !== 'revisions') return;
     for (const revision of revisions) {
       const item = node('div', null, 'entity revision');
-      item.append(node('h3', date(revision.createdAt)), node('code', revision.id));
+      item.append(node('h3', date(revision.createdAt)));
+      revisionLabel(item,'ID',revision.id);
       if (revision.id === state.revision.id) item.append(node('p', 'Текущая рабочая ревизия', 'badge'));
       else item.append(node('div'), button('Восстановить', async () => {
         if (!window.confirm('Создать новую рабочую ревизию из ' + revision.id + '? Игра не изменится.')) return;
