@@ -30,6 +30,7 @@ const cases = [
   ['scores-32', '/games/polnoch/index.html?room&launcher', 1280, 720],
   ['private-host', '/core/host-phone.html', 320, 568],
   ['offline', '/games/demo/index.html', 1024, 576],
+  ['ranking-2', '/games/demo/index.html', 1280, 720],
   ['ranking-10', '/games/demo/index.html', 360, 640],
   ['ranking-32', '/games/demo/index.html', 1024, 576],
   ['final-32', '/games/demo/index.html', 1024, 576],
@@ -181,6 +182,15 @@ async function checkViewport(mode, url, width, height) {
       if (scoreCount === 32) get('#scores').scrollTop = 0;
       visible('#game .tile:last-child');
       visible('#reset');
+      if (mode === 'offline') {
+        get('#host-help').click();
+        visible('.host-help-dialog');
+        check(get('.host-help-dialog').textContent.includes('Пробный запуск'), 'help omits test mode');
+        const blocked = new win.KeyboardEvent('keydown', {code:'KeyM', bubbles:true, cancelable:true});
+        doc.dispatchEvent(blocked);
+        check(!blocked.defaultPrevented, 'underlying shortcut bypasses help dialog');
+        get('.host-help-dialog').close();
+      }
       const tileBefore = position('#game .tile');
       get('#game .category-name').textContent = lengthy;
       check(position('#game .tile') === tileBefore, 'long category moved a tile');
@@ -208,6 +218,18 @@ async function checkViewport(mode, url, width, height) {
         observer.observe(get('#dialog'), { childList: true, subtree: true });
       });
       visible('#leave-question');
+      visible('#question-sound');
+      visible('#question-next-track');
+      visible('#question-volume');
+      check(get('#question-sound').getBoundingClientRect().height >= 44, 'audio toggle touch target too small');
+      if (mode === 'offline') {
+        const button = get('#question-sound'), original = button.onclick;
+        let toggles = 0; button.onclick = () => toggles++;
+        const key = new win.KeyboardEvent('keydown', {code:'KeyM', bubbles:true, cancelable:true});
+        doc.dispatchEvent(key);
+        check(key.defaultPrevented && toggles === 1, 'M does not act on question sound');
+        button.onclick = original;
+      }
       check(get('#dialog').getBoundingClientRect().right <= get('#scores').getBoundingClientRect().left + 1, 'shared question covers the scoreboard');
       check(!get('.host-answer') && get('#revealed-clue').hidden, 'answer is exposed before judging');
       if (isRoom) {
@@ -305,12 +327,16 @@ async function checkViewport(mode, url, width, height) {
       visible('#commit');
       noPageScroll();
     } else if (mode.startsWith('ranking-')) {
+      let endCues = 0;
+      win.quizStage.cue = id => { if (id === 'game-end') endCues++; };
       get('#final').click();
       visible('.stage-results');
       check(doc.querySelectorAll('.podium-1').length === 2, 'tied winners do not share podium styling');
       const ranking = get('.stage-results ol');
       check(get('.stage-results li:nth-child(2) .result-place').textContent === '1-е' &&
-        get('.stage-results li:nth-child(3) .result-place').textContent === '3-е', 'ranking mishandled equal scores');
+        (mode === 'ranking-2' || get('.stage-results li:nth-child(3) .result-place').textContent === '3-е'), 'ranking mishandled equal scores');
+      check(endCues === 0, 'historical results replay the game-end sound');
+      if (mode === 'ranking-2') check(get('.stage-results').hasAttribute('data-compact-podium'), 'two competitors lack compact podium');
       if (mode === 'ranking-32') {
         check(ranking.scrollHeight > ranking.clientHeight, 'large ranking is not scrollable');
         ranking.scrollTop = ranking.scrollHeight;
