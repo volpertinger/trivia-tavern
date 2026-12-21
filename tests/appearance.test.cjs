@@ -141,7 +141,7 @@ test('desktop packs expose only the shared game entry point', () => {
 });
 
 test('text on photos has opaque surfaces and palette contrast meets 4.5:1', () => {
-  const css = read('core/styles.css');
+  const css = require('./style-source.cjs').styleSource(path.join(root,'core/styles.css'));
   assert.match(css, /dialog\s*\{[^}]*background:\s*var\(--dialog\)/);
   assert.match(css, /\.wrap > header, \.round-title, \.scores, \.footer[^{}]*\{[^}]*background: var\(--dialog\)/);
   assert.match(css, /\.intro-title\s*\{[^}]*background: #[\da-f]{6};/i);
