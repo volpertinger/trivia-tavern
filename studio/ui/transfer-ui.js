@@ -2,11 +2,10 @@
 
 function transferView() {
   const root = panel('Проверка, применение и обмен');
-  field(root, 'Сохранено', state.revision.id);
-  field(root, 'Применено', state.active?.id ?? 'Используется поставляемый банк');
-  field(root, 'Экспортировано', state.lastExport?.revision ?? 'Ещё не экспортировано');
+  releaseSteps(root);
   root.append(node('p', 'Применение действует при следующем запуске игрового сервера. Завершите игру и остановите сервер перед применением.'));
-  const report = node('div'); report.id = 'transfer-report';
+  const report = node('div'); report.id = 'transfer-report'; report.setAttribute('aria-label','Результат операции');
+  const refreshSteps = () => { const old = $('#revision-steps'); if (!old || view !== 'transfer') return; const temporary = node('div'); releaseSteps(temporary); old.replaceWith(temporary.firstElementChild); };
   const errors = error => {
     status(error.status === 409 ? 'Операция не выполнена: остановите игру либо обновите рабочую ревизию и повторите проверку.' : error.message, true);
     if (error.details) detailJson(report, 'Подробности', error.details);
@@ -15,13 +14,13 @@ function transferView() {
     button('Проверить готовность', async () => {
       try {
         const result = await postEditor('/validate', { baseRevision: state.revision.id });
+        if(result.revision.id !== state.revision.id || view !== 'transfer') return;
+        checkedRevision={id:result.revision.id,ready:result.ready};
+        refreshSteps();
         report.replaceChildren(node('p', result.ready ? 'Готово к применению и публикации.' : 'Есть ошибки готовности.'));
-        for (const issue of [...result.issues, ...result.warnings]) {
-          const item = node('div', issue.code + ' · ' + (issue.entityId ?? '') + ' · ' + issue.message, 'issue ' + issue.severity);
-          const entry = entries().find(e => e.topic.id === issue.entityId || e.cards.some(w => w.card.id === issue.entityId));
-          if (entry) item.append(button('Перейти', () => showQuestion(entry.topic.id, issue.entityId)));
-          report.append(item);
-        }
+        readinessSummary(report,result.issues.length,result.warnings.length,result.ready?'Готов к игре и публикации':'Нужны исправления');
+        renderIssueGroups(report,[...result.issues,...result.warnings]);
+        status(result.ready?'Проверка завершена: готово к применению и публикации.':'Проверка обнаружила блокирующие ошибки.',!result.ready);
       } catch (error) { errors(error); }
     }),
     button('Применить к следующей игре', async () => {
@@ -29,16 +28,20 @@ function transferView() {
       try { await postEditor('/apply', { baseRevision: state.revision.id }); await refresh(); status('Ревизия применена. Запустите игровой сервер заново.'); }
       catch (error) { errors(error); }
     })));
-  root.append(node('h3', 'Экспорт'));
+  root.append(report,node('h3', 'Экспорт'));
   const mode = editorControl(root, 'export-mode', 'Режим', 'draft', { choices: [['draft', 'Черновик'], ['publishable', 'Готово к публикации']] });
-  const allLabel = node('label', 'Включить все используемые медиа (самодостаточный пакет)');
+  const allLabel = node('label', 'Включить все используемые медиа (самодостаточный пакет)','checkbox-row');
   const all = node('input'); all.type = 'checkbox'; all.id = 'export-all-media'; allLabel.prepend(all); root.append(allLabel);
   root.append(button('Создать экспорт', async () => {
     try {
-      const result = await postEditor('/export', { baseRevision: state.revision.id, mode: mode.value, selfContained: all.checked });
+      const revision = state.revision.id, exportMode = mode.value;
+      const result = await postEditor('/export', { baseRevision: revision, mode: exportMode, selfContained: all.checked });
+      state.lastExport={id:result.id,revision,mode:exportMode};
+      if (view !== 'transfer' || state.revision.id !== revision) return;
       const link = node('a', 'Скачать пакет JSON'); link.href = result.download; link.download = 'question-studio-' + result.id + '.json';
       report.replaceChildren(node('p', 'Экспорт сохранён: ' + result.id), link);
       detailJson(report, 'Manifest и зависимости от baseline', result.manifest);
+      refreshSteps();
       status('Экспорт создан. Пакет содержит JSON, медиа, manifest и инструкцию проверки.');
     } catch (error) { errors(error); }
   }));
@@ -88,5 +91,5 @@ function transferView() {
     } catch (error) { plan = null; errors(error); }
   };
   root.append(picker, fileList, button('Предпросмотр импорта', preview),
-    button('Согласовать с поставляемой версией', async () => { rebase = true; choices = {}; await preview(); }), importReport, report);
+    button('Согласовать с поставляемой версией', async () => { rebase = true; choices = {}; await preview(); }), importReport);
 }
