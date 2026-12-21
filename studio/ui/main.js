@@ -273,21 +273,23 @@ function renderTopicLists(focusId) {
     group.append(button('+ '+value,async()=>{if(await guardEditor())editorForm('question',entry,null,{create:true,value});}));
     cards.append(group);
   }
-  detail.append(node('h3',entry.topic.name||'Новая тема'),node('p',entry.topic.description,'muted'));
+  detail.append(node('h3',entry.topic.name||'Новая тема'));
+  const topicContext=node('section',null,'topic-context');
+  topicContext.append(node('h4','Сведения о теме'),node('p',entry.topic.description,'muted'));
   const filled=editorPrices.filter(v=>entry.cards.some(w=>w.card.value===v)).length;
-  field(detail,'Заполненность',filled+' из 5 цен · '+(entry.status==='incomplete'?'Не готова; в игру не применено':labels[entry.status]));
+  field(topicContext,'Заполненность',filled+' из 5 цен · '+(entry.status==='incomplete'?'Не готова; в игру не применено':labels[entry.status]));
   const location=pending?'draft':'bank';
   const cover=node('details');cover.append(node('summary','Обложка темы'));
   if(entry.topic.illustration)mediaFor(cover,entry.topic.id,'illustration',{src:entry.topic.illustration,alt:entry.topic.name},location);
-  detail.append(cover,button('Загрузить / заменить обложку',()=>attachPanel(detail,entry.topic.id,'cover')));
-  if(pending)detail.append(button('Готова к игре (рабочий банк)',()=>runEditorCommand({type:'promoteTopic',topicId:entry.topic.id},{confirm:true,follow:false})));
+  topicContext.append(cover,button('Загрузить / заменить обложку',()=>attachPanel(detail,entry.topic.id,'cover')));
+  if(pending)topicContext.append(button('Готова к игре (рабочий банк)',()=>runEditorCommand({type:'promoteTopic',topicId:entry.topic.id},{confirm:true,follow:false})));
 
-  field(detail,'Наборы',uses(entry.topic.id).filter(use=>use.location==='set').map(use=>(sets().find(({pack,set})=>pack===use.pack&&set.id===use.entityId)?.set.name??use.entityId)+' · раунд '+(use.roundIndex+1)));
-  field(detail,'Связанные черновики',entry.copies.map(copy=>copy.draft.name));
+  field(topicContext,'Наборы',uses(entry.topic.id).filter(use=>use.location==='set').map(use=>(sets().find(({pack,set})=>pack===use.pack&&set.id===use.entityId)?.set.name??use.entityId)+' · раунд '+(use.roundIndex+1)));
+  field(topicContext,'Связанные черновики',entry.copies.map(copy=>copy.draft.name));
   if(wrapper){
     const q=wrapper.card;detail.append(node('h3',q.value+' · '+(labels[q.difficulty]??'')));
-    field(detail,'Вопрос',q.question||'(только изображение)');field(detail,'Формат',q.presentation==='image'?'Фото-вопрос':'Текст');
-    if(q.image)mediaFor(detail,q.id,'image.src',q.image,location);else field(detail,'Изображение вопроса',q.image===null?'Явно отключено':'Legacy fallback — определяется игрой');
+    field(detail,'Вопрос',q.question||'(только изображение)');
+    if(q.image)mediaFor(detail,q.id,'image.src',q.image,location);
     const answer=node('div',null,'answer');answer.append(node('h4','Ответ · только ведущий'),node('p',q.answer));detail.append(answer);
     if(q.answerImage)mediaFor(detail,q.id,'answerImage.src',q.answerImage,location);
     const preview=node('section',null,'game-preview');
@@ -296,6 +298,8 @@ function renderTopicLists(focusId) {
     const previewBody=node('div',null,'game-preview-body');
     preview.append(append(node('div',null,'actions'),button('До ответа',()=>drawEditorPreview(previewBody,q,false,true)),button('Раскрыть ответ',()=>drawEditorPreview(previewBody,q,true,true))),previewBody);
     drawEditorPreview(previewBody,q,false,true);detail.append(previewToggle,preview);
+    field(detail,'Формат',q.presentation==='image'?'Фото-вопрос':'Текст');
+    if(!q.image)field(detail,'Изображение вопроса',q.image===null?'Явно отключено':'Legacy fallback — определяется игрой');
     field(detail,'ID',q.id);
     field(detail,'Модификатор',q.special?labels[q.special.type]+(q.special.topic?' · '+q.special.topic:''):'Нет');
     field(detail,'Источник',wrapper.source??q.source);
@@ -304,8 +308,9 @@ function renderTopicLists(focusId) {
     if(wrapper.pendingAnswer)field(detail,'Нужна иллюстрация ответа',wrapper.pendingAnswer);
     detail.append(append(node('div',null,'actions'),button('Загрузить / заменить фото вопроса',()=>attachPanel(detail,q.id,'clue',q.image?.alt??'')),button('Загрузить / заменить фото ответа',()=>attachPanel(detail,q.id,'answer',q.answerImage?.alt??''))));
     pendingActions(detail,entry,wrapper);
+    detail.append(topicContext);
     detailJson(detail,'Исходный JSON карточки',wrapper);
-  }
+  } else detail.append(topicContext);
   const issues=state.issues.filter(i=>i.entityId===entry.topic.id||entry.cards.some(w=>w.card.id===i.entityId));
   for(const issue of issues.filter(i=>i.severity==='error'))detail.append(node('p',issue.field+' · '+issue.message,'issue error'));
   if(issues.some(i=>i.code==='draft.projectionConflict')){
