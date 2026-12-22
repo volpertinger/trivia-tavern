@@ -83,6 +83,7 @@ test('Kimr Santa contains all 75 playable cards and a published three-round set'
   }
   for(const q of topic.questions){
    assert.ok(q.card.answer,q.card.id);
+   assert.ok(q.card.image?.src && q.card.image.alt,q.card.id);
    for(const image of [q.card.image,q.card.answerImage].filter(Boolean)){
     assert.ok(fs.statSync(path.join(shared,image.src)).size>100,q.card.id);
     assert.ok(image.alt,q.card.id);
@@ -93,7 +94,19 @@ test('Kimr Santa contains all 75 playable cards and a published three-round set'
  assert.ok(published);
  assert.equal(published.name,draft.name);
  assert.deepEqual(published.rounds,draft.rounds);
- assert.deepEqual(published.final,{category:draft.final.category,question:draft.final.question,answer:draft.final.answer});
+ assert.deepEqual(published.final,{category:draft.final.category,question:draft.final.question,answer:draft.final.answer,image:draft.final.image});
+ assert.ok(draft.final.image?.src && draft.final.image.alt);
+ assert.ok(fs.statSync(path.join(shared,draft.final.image.src)).size>100);
+ const salary=draft.themes.find(topic=>topic.id==='kimr-salary');
+ for(const {card} of salary.questions){
+  assert.equal(card.image.src,card.answerImage.src,card.id);
+  assert.ok(card.image.alt);
+ }
+ const trace=draft.credits.find(credit=>credit.file==='media/questions/kimr-trace-04.jpg');
+ assert.equal(trace.author,'Rosser1954');
+ assert.equal(trace.license,'CC BY-SA 4.0');
+ assert.equal(trace.source,'https://commons.wikimedia.org/wiki/File:Scots_pine_cone_stripped_by_a_grey_squirrel.jpg');
+ assert.equal(draft.credits.find(credit=>credit.file==='media/questions/kimr-place-04.jpg').author,'A.Savin, Wikipedia');
  assert.ok(draft.credits.length>=7);
  for(const credit of draft.credits){
   assert.ok(credit.author && credit.source && credit.license,credit.file);
