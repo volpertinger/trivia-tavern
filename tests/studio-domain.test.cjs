@@ -73,6 +73,13 @@ test('compiler output is byte-identical to shipped offline scripts, without inpu
 test('canonical JSON round-trip retains all sources, credits, unknown fields and image states', () => {
   const data = baseline();
   data.drafts[0].themes[0].questions[0].editorNote = { text: 'Ёлка 🎄' };
+  // Test the serializable image states explicitly, independent of the published
+  // bank's editorial requirement that every Kimr Santa card has a clue.
+  const cards = data.bank.topics[0].questions;
+  const reference = data.bank.topics.flatMap(t => t.questions).find(q => q.image?.src).image;
+  cards[0].image = null;
+  delete cards[1].image;
+  cards[2].image = structuredClone(reference);
   const copy = parseContent(serializeContent(data));
   assert.deepEqual(copy, data);
   assert.ok(data.bank.topics.flatMap(t => t.questions).some(q => q.image === null));
