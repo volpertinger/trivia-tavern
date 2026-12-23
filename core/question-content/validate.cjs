@@ -5,6 +5,21 @@ const { validateBankIssues } = require('../question-bank.js');
 const { items, record, validId, matchesProjection } = require('./model.cjs');
 const { buildIndexes } = require('./references.cjs');
 
+// Shared publication invariant: drafts do not reserve topic IDs.
+function sharedPlayableTopics(setsByPack) {
+  const owners = new Map();
+  for (const [pack, document] of Object.entries(record(setsByPack) ? setsByPack : {})) {
+    for (const set of items(document?.sets).filter(set => record(set) && set.status !== 'draft')) {
+      for (const topicId of new Set(items(set.rounds).flatMap(round => items(round?.themeIds)))) {
+        if (!validId(topicId)) continue;
+        if (!owners.has(topicId)) owners.set(topicId, []);
+        owners.get(topicId).push({ pack, id: set.id });
+      }
+    }
+  }
+  return [...owners].filter(([, list]) => list.length > 1);
+}
+
 function validateContent(input, { mediaExists } = {}) {
   const data = record(input) ? input : {};
   const { bank, setsByPack = {}, drafts = [], archive } = data;
@@ -65,7 +80,6 @@ function validateContent(input, { mediaExists } = {}) {
     }
   }
   if (!record(setsByPack)) add('sets.schema', 'sets', null, '', 'Expected sets by game pack');
-  const playableTopicOwners = new Map();
   for (const [pack, document] of Object.entries(record(setsByPack) ? setsByPack : {})) {
     checkId(pack, 'pack');
     if (document?.schemaVersion !== 1 || !Array.isArray(document.sets)) {
@@ -88,11 +102,6 @@ function validateContent(input, { mediaExists } = {}) {
       } else {
         if (set.status !== undefined && set.status !== 'playable') add('set.status', 'set', set.id, 'status', 'Unknown set status');
         checkRounds(set, 'set', indexes.topics);
-        for (const topicId of new Set(items(set.rounds).flatMap(round => items(round?.themeIds)))) {
-          if (!validId(topicId)) continue;
-          if (!playableTopicOwners.has(topicId)) playableTopicOwners.set(topicId, []);
-          playableTopicOwners.get(topicId).push({ pack, id: set.id });
-        }
       }
       for (const id of new Set(items(set.rounds).flatMap(round => items(round?.themeIds)))) {
         const topic = indexes.topics.get(id)?.[0]?.topic;
@@ -103,8 +112,7 @@ function validateContent(input, { mediaExists } = {}) {
   }
   // Report every affected set, including the one edited first in file order.
   // Drafts may share themes while being prepared; promotion/apply/export may not.
-  for (const [topicId, owners] of playableTopicOwners) {
-    if (owners.length < 2) continue;
+  for (const [topicId, owners] of sharedPlayableTopics(setsByPack)) {
     for (const owner of owners) add('set.sharedTopic', 'set', owner.id, 'rounds',
       'Topic ' + topicId + ' belongs to multiple playable sets: ' + owners.map(v => v.pack + '/' + v.id).join(', '));
   }
@@ -219,4 +227,4 @@ function validateContent(input, { mediaExists } = {}) {
   return { issues, indexes };
 }
 
-module.exports = { validateContent };
+module.exports = { validateContent, sharedPlayableTopics };

@@ -2493,3 +2493,60 @@ for (const teamMode of [false, true]) {
     assert.equal(await host.evaluate('document.querySelector("[data-card=\\"7\\"]").disabled'),true);
   });
 }
+
+test('real browser completes every tile in two rounds and settles the final with real HTTP actions', {...browserRequired,timeout:180_000}, async t => {
+  const setId='mighty-russian-santa',room=await launch(t,'polnoch',undefined,root,{setId});
+  const pack=compileFunction((await readFile(path.join(root,'games/polnoch/content.js'),'utf8'))+'\nreturn gameContent;')();
+  const bank=JSON.parse(await readFile(path.join(root,'question-bank/bank.json'),'utf8'));
+  const sets=JSON.parse(await readFile(path.join(root,'games/polnoch/questions/sets.json'),'utf8'));
+  const {buildCatalog}=require('../core/room-state.cjs');
+  const catalog=buildCatalog(pack,bank,sets,setId);
+  assert.equal(catalog.cards.length,50);
+  const players=[];
+  for(const name of ['Anna','Boris']){
+    const player=await room.post('join',{name});players.push(player);
+    await room.post('ready',{token:player.token,ready:true});
+  }
+  const newPage=await openTestBrowser(t),host=await newPage(room.host);
+  await host.click('#start-game');
+  await host.wait('Boolean(document.querySelector("#game .tile")?.getClientRects().length && !document.querySelector("#dialog").open)','board');
+  const expected=[0,0];
+  let chooser=null;
+  for (const [id,card] of catalog.cards.entries()) {
+    if(id===25){
+      await host.click('#next-round');
+      await host.wait('!document.querySelector("#dialog").open && Boolean(document.querySelector(\'[data-card="25"]\'))','second round');
+      assert.deepEqual(await scores(host),expected);
+    }
+    await host.click('[data-card="'+id+'"]');
+    if (card.special==='cat' && chooser===null) await host.click('[data-player="0"]');
+    const question=await eventually(async()=> (await room.snapshot()).question,'opened card '+id);
+    if (card.special==='auction') {
+      for (const player of players) await room.post('bid',{token:player.token,id:question.id,stake:0});
+      await host.click('#open-bid-question');
+    } else {
+      const recipient=card.special==='cat' ? (chooser===0 || chooser===null ? 1 : 0) : id%2;
+      assert.ok(question.eligible.includes(recipient));
+      await room.post('buzz',{id:question.id,token:players[recipient].token});
+      await host.click('#correct');
+      expected[recipient]+=(id%5+1)*100;
+      chooser=recipient;
+    }
+    await host.click('#commit');
+    assert.deepEqual(await scores(host),expected);
+    assert.equal(await host.evaluate('document.querySelector(\'[data-card="'+id+'"]\').disabled'),true);
+    if(id===24) assert.equal(await host.evaluate('Boolean(document.querySelector("#final"))'),false);
+  }
+  await host.click('#final');
+  const question=await eventually(async()=> (await room.snapshot()).question,'final stakes');
+  for(const player of players) await room.post('bid',{token:player.token,id:question.id,stake:0});
+  await host.click('#open-bid-question');
+  await eventually(async()=>!(await room.snapshot()).question.bidding,'final answer phase');
+  for(const player of players) await room.post('final-answer',{token:player.token,id:question.id,answer:''});
+  await host.click('#reveal');
+  await host.click('#commit');
+  const recovered=await room.post('host',{action:'recover'});
+  assert.equal(recovered.board.game.final,true);
+  assert.equal(new Set(recovered.board.game.played).size,50);
+  assert.deepEqual(recovered.board.game.scores,expected);
+});

@@ -179,3 +179,13 @@ test('clock arithmetic is exact at the deadline, after expiration and with the t
   assert.equal(remainingTime(deadline,deadline+1),0);
   assert.equal(deadlineAt(now,10+5)-deadlineAt(now,10),5000);
 });
+
+test('publication ownership detects collisions across packs, but not draft references', () => {
+  const { sharedPlayableTopics } = require('../core/question-content/validate.cjs');
+  const one={id:'one',rounds:[{themeIds:['shared']}]};
+  const two={id:'two',status:'draft',rounds:[{themeIds:['shared']}]};
+  const docs={alpha:{sets:[one]},beta:{sets:[two]}};
+  assert.deepEqual(sharedPlayableTopics(docs),[]);
+  two.status='playable';
+  assert.deepEqual(sharedPlayableTopics(docs),[['shared',[{pack:'alpha',id:'one'},{pack:'beta',id:'two'}]]]);
+});
