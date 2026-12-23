@@ -17,7 +17,7 @@ jobs:
   test:
     name: Tests (Node.js ${{ matrix.node }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -52,9 +52,12 @@ jobs:
         shell: bash
         run: |
           mkdir ci-metrics
+          export TRIVIA_BROWSER_COVERAGE_DIR="$RUNNER_TEMP/trivia-browser-coverage"
+          mkdir "$TRIVIA_BROWSER_COVERAGE_DIR"
           node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include-all \
-            --test-coverage-include='server.js' --test-coverage-include='core/**/*.js' \
-            --test-coverage-include='games/**/*.js' --test-coverage-exclude='core/qrcode.js' \
+            --test-coverage-include='server.js' --test-coverage-include='core/**/*.cjs' \
+            --test-coverage-include='studio/**/*.cjs' --test-coverage-include='core/turns.js' \
+            --test-coverage-include='core/question-bank.js' --test-coverage-include='core/network.js' \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./.github/scripts/ci-metrics.cjs --test-reporter-destination=stdout
       - uses: actions/upload-artifact@v6
@@ -123,6 +126,24 @@ jobs:
           disable-animations: true
           script: bash .github/mobile/android.sh
 
+
+  source-smoke:
+    name: Source launch (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Launch source server and exercise HTTP contracts
+        run: node --test --test-name-pattern='lobby offers|settings control|shared photo clues|launcher accepts the published' tests/room.test.cjs
 
   windows:
     name: Windows ${{ matrix.arch }}
@@ -196,7 +217,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [windows, mobile, android]
+    needs: [windows, mobile, android, source-smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

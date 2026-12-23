@@ -18,27 +18,29 @@
   const defaultSet = preparedById.get('polnoch-complete') || availableSets.find(set => window.TriviaQuestionBank.isPlayableSet(set));
   let questionSetup;
   try { questionSetup = JSON.parse(localStorage.getItem(setupKey)); } catch {}
-  // Discard obsolete or mixed saved rounds. Legacy random selections may contain
-  // questions from multiple sets, so a new setup must be chosen.
+  // A saved grid is a snapshot, not a new source of truth. Matching topic IDs
+  // alone cannot detect edited questions, changed prices, media or finals.
   const storedSet = preparedById.get(questionSetup?.setId);
-  const invalidSetup = bankMode && Boolean(questionSetup) && (
-    !window.TriviaQuestionBank.isPlayableSet(storedSet) ||
-    !Array.isArray(questionSetup.rounds) || questionSetup.rounds.length !== storedSet.rounds.length ||
-    questionSetup.preferUnasked === true ||
-    questionSetup.rounds.some((round, index) => !Array.isArray(round.topics) ||
-      round.topics.length !== storedSet.rounds[index].themeIds.length ||
-      round.topics.some((topic, position) => topic.id !== storedSet.rounds[index].themeIds[position]))
-  );
+  const invalidSetup = bankMode && Boolean(questionSetup) && !matchesSavedSetup(questionSetup, storedSet);
+
+  function matchesSavedSetup(saved, set) {
+    if (!window.TriviaQuestionBank.isPlayableSet(set) || saved.preferUnasked === true ||
+        !(saved.backgroundOverride == null || defaultBackgrounds.includes(saved.backgroundOverride))) return false;
+    return JSON.stringify(saved.rounds) === JSON.stringify(buildPreparedRounds(set, saved.backgroundOverride)) &&
+      JSON.stringify(saved.final) === JSON.stringify(finalTuple(set));
+  }
   if (invalidSetup) {
     questionSetup = undefined;
     try { localStorage.removeItem(setupKey); } catch {}
   }
-  let rounds = questionSetup?.rounds ?? [];
+  // Reconstruct from the current canonical data even when progress is compatible.
+  let rounds = bankMode && questionSetup ? buildPreparedRounds(storedSet, questionSetup.backgroundOverride) : [];
   let finalForGame = finalClue;
-  function selectFinal(set) {
+  function finalTuple(set) {
     const image = set.final.image ? { ...set.final.image, src: '../../question-bank/' + set.final.image.src } : undefined;
-    finalForGame = [set.final.category, set.final.question, set.final.answer, ...(image ? [image] : [])];
+    return [set.final.category, set.final.question, set.final.answer, ...(image ? [image] : [])];
   }
+  function selectFinal(set) { finalForGame = finalTuple(set); }
   let board = [];
   let cards = [];
 
@@ -855,23 +857,33 @@
     el('close').onclick = close;
   }
 
-  function openTestPreview(label, question, answer, image, id, final = false) {
-    openQuestionDialog(heading(escapeText(label)) + questionMarkup(question, image) + '<section id="test-answer" hidden></section>',
+  function openTestPreview(label, question, answer, image, id, final = false, presentation, answerImage) {
+    openQuestionDialog(heading(escapeText(label)) + questionMarkup(question, image, true, presentation) + '<section id="test-answer" hidden></section>',
       '<div class="row"><button id="reveal" class="primary">Показать ответ</button><button id="commit">Завершить</button><button id="close" data-abandon-question>Назад</button></div>' + timerMarkup(), final ? 'final' : 'question');
-    present(label, question, image, 'Тестовый просмотр без игроков', answer);
+    present(label, question, image, 'Тестовый просмотр без игроков', answer, undefined, presentation);
     startTimer(final ? settings.finalSeconds : settings.questionSeconds);
-    el('reveal').onclick = () => { stopTimer(); el('test-answer').hidden = false; el('test-answer').innerHTML = answerMarkup(answer, image, false, true); revealAnswer(answer); publish(); };
+    el('reveal').onclick = () => {
+      stopTimer();
+      el('test-answer').hidden = false;
+      el('test-answer').innerHTML = answerMarkup(answer, image, false, true, answerImage);
+      revealAnswer(answer);
+      if (typeof scene !== 'undefined' && scene) scene.answerImage = resolveAnswerImage(image, answerImage);
+      publish();
+    };
     el('commit').onclick = () => commit([], id, final);
   }
 
   function openRoomPreview(card, final, restored = null) {
-    const [label, question, answer, image = media.final] = final ? finalForGame :
-      [card.title + ' · ' + card.price, card.question, card.answer, card.image || media.quiz?.[card.id]];
+    const [label, question, answer, finalImage = media.final] = final ? finalForGame :
+      [card.title + ' · ' + card.price, card.question, card.answer];
+    const image = final ? finalImage : resolveQuestionImage(card);
+    const presentation = final ? undefined : card.presentation;
+    const answerImage = final ? undefined : card.answerImage;
     const id = restored?.view.question.id ?? newQuestionId();
     activeQuestionId = id;
-    openQuestionDialog(heading(escapeText(label)) + questionMarkup(question, image) + '<section id="test-answer" hidden></section>',
+    openQuestionDialog(heading(escapeText(label)) + questionMarkup(question, image, true, presentation) + '<section id="test-answer" hidden></section>',
       '<div class="row"><button id="reveal" class="primary">Показать ответ</button><button id="commit">Завершить</button><button id="close" data-abandon-question>Назад</button></div>', final ? 'final' : 'question');
-    present(label, question, image, 'Тестовый просмотр без игроков', answer, id);
+    present(label, question, image, 'Тестовый просмотр без игроков', answer, id, presentation);
     const previewScene = scene;
     let shared;
     function refreshPreviewActions() {
@@ -904,9 +916,10 @@
       if (shared.closed && el('test-answer').hidden) {
         el('clock').hidden = true;
         el('test-answer').hidden = false;
-        el('test-answer').innerHTML = answerMarkup(answer, image, false, true);
+        el('test-answer').innerHTML = answerMarkup(answer, image, false, true, answerImage);
         el('reveal').disabled = true;
         revealAnswer(answer);
+        scene.answerImage = resolveAnswerImage(image, answerImage);
         publish();
       }
     });
@@ -922,7 +935,8 @@
       stage?.play('quiz');
       const card = cards[id];
       if (room) await openRoomPreview(card, false);
-      else openTestPreview(card.title + ' · ' + card.price, card.question, card.answer, card.image || media.quiz?.[card.id], id);
+      else openTestPreview(card.title + ' · ' + card.price, card.question, card.answer,
+        resolveQuestionImage(card), id, false, card.presentation, card.answerImage);
       return;
     }
     const quiz = state.games.quiz;
@@ -965,7 +979,7 @@
   }
 
   function adjudicate(card, label, eligible, points, miss = 0, sharedQuestionId = null, roomQuestionStarted = false, stakeAmounts = null, restored = null) {
-    const image = card.image === null ? undefined : (card.image || media.quiz?.[card.id]);
+    const image = resolveQuestionImage(card);
     if (!restored) try { questionHistory.markAsked(card.questionId || String(card.id)); } catch {}
     const attempted = new Set();
     let selected = null;
@@ -1079,7 +1093,7 @@
     function correctAnswer() {
       if (selected === null || done) return;
       winner = selected;
-      deltas[winner] = stakeAmounts ? stakeAmounts[winner] : points;
+      deltas[winner] = stakeAmounts ? window.TriviaTurnRules.stakeDelta(stakeAmounts[winner], 'correct', auctionRules.deductOnMiss) : points;
       status('Верно · ' + name(winner) + ' выбирает тему');
       finish();
     }
@@ -1087,7 +1101,7 @@
       if (selected === null || done) return;
       const previous = selected;
       attempted.add(previous);
-      if (stakeAmounts && auctionRules.deductOnMiss) deltas[previous] = -stakeAmounts[previous];
+      if (stakeAmounts) deltas[previous] = window.TriviaTurnRules.stakeDelta(stakeAmounts[previous], 'incorrect', auctionRules.deductOnMiss);
       selected = null;
       stage?.setAnswering?.(false);
       if (attempted.size === eligible.length) {
@@ -1210,9 +1224,11 @@
       attempted.clear();
       for (const index of shared.tried) attempted.add(index);
       deltas.fill(0);
-      if (stakeAmounts && auctionRules.deductOnMiss) for (const index of attempted) deltas[index] = -stakeAmounts[index];
+      if (stakeAmounts) for (const index of attempted)
+        deltas[index] = window.TriviaTurnRules.stakeDelta(stakeAmounts[index], 'incorrect', auctionRules.deductOnMiss);
       winner = Number.isInteger(shared.winner) ? shared.winner : undefined;
-      if (Number.isInteger(winner)) deltas[winner] = stakeAmounts ? stakeAmounts[winner] : points;
+      if (Number.isInteger(winner)) deltas[winner] = stakeAmounts ?
+        window.TriviaTurnRules.stakeDelta(stakeAmounts[winner], 'correct', auctionRules.deductOnMiss) : points;
       if (shared.closed) {
         selected = null;
         if (Number.isInteger(winner)) status('Верно · ' + name(winner) + ' выбирает тему');
@@ -1273,7 +1289,7 @@
 
   function collectStakes(label, rules, onReady, isFinal = false, context = null, restored = null) {
     const eligible = playerIndices();
-    const maxStakes = game().scores.map(score => Math.min(Math.max(score, 0), rules.maxStake ?? Infinity));
+    const maxStakes = game().scores.map(score => window.TriviaTurnRules.stakeLimit(score, rules));
     if (!room) {
       openQuestionDialog(heading(escapeText(label)) + '<p>Ведущий вводит записанные игроками ставки.</p>' +
         '<form id="offline-stakes" class="stake">' + eligible.map(index =>
@@ -1285,8 +1301,7 @@
         event.preventDefault();
         const stakes = eligible.map(index => form.elements.namedItem('stake-' + index).valueAsNumber);
         if (stakes.some((stake, index) => !Number.isInteger(stake) || stake < 0 || stake > maxStakes[index])) return;
-        const order = isFinal ? eligible : eligible.filter(index => stakes[index] > 0)
-          .sort((a, b) => stakes[b] - stakes[a] || a - b);
+        const order = isFinal ? eligible : window.TriviaTurnRules.auctionOrder(eligible, stakes);
         onReady({ eligible: order, auction: { stakes } });
       };
       return;
@@ -1365,6 +1380,10 @@
     if (!restored) startManagedQuestion(id, { eligible, auction: true, final: isFinal, maxStakes, context });
   }
 
+  function resolveQuestionImage(card) {
+    return card.image === null ? undefined : (card.image || media.quiz?.[card.id]);
+  }
+
   function openQuestionDialog(content, actions, kind = 'question') {
     open('<div class="question-content" tabindex="0" role="region" aria-label="Содержимое вопроса">' +
       content + '</div><div class="question-actions" data-cancel-kind="' + kind + '">' + actions + '</div>');
@@ -1389,7 +1408,7 @@
           auctionRules.deductOnMiss ? firstStake : 0, id, true, stakes);
         return;
       }
-      const image = card.image === null ? undefined : (card.image || media.quiz?.[card.id]);
+      const image = resolveQuestionImage(card);
       openQuestionDialog(heading(escapeText(label)) + '<div id="revealed-clue">' +
         answerMarkup(card.answer, image, false, true, card.answerImage) + '</div>' +
         '<p>Никто не сделал положительную ставку.</p>',
@@ -1542,8 +1561,7 @@
     let committing = false;
     let commitError = false;
     const scores = [...game().scores];
-    const delta = index => judgments[index] === 'correct' ? entries[index].stake :
-      judgments[index] === null ? null : finalRules.deductOnMiss ? -entries[index].stake : 0;
+    const delta = index => window.TriviaTurnRules.stakeDelta(entries[index].stake, judgments[index], finalRules.deductOnMiss);
     panel.hidden = false;
     panel.innerHTML = answerMarkup(answer, finalImage, false, true) +
       '<section class="final-judgments" aria-label="Оценка финальных ответов">' +

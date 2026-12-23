@@ -12,7 +12,7 @@ test('packaged lifecycle edits, restarts, exports and starts a pinned game outsi
   t.after(() => fs.rm(temp, { recursive: true, force: true }));
   const repo = path.resolve(__dirname, '..');
   const write = async (name, bytes) => { const file = path.join(root, name); await fs.mkdir(path.dirname(file), { recursive: true }); await fs.writeFile(file, bytes); };
-  for (const name of ['server.js', 'core/question-bank.js', 'core/launcher-qr.cjs', 'core/qrcode.js', 'core/room-state.cjs']) await write(name, await fs.readFile(path.join(repo, name)));
+  for (const name of ['server.js', 'core/question-bank.js', 'core/launcher-qr.cjs', 'core/qrcode.js', 'core/room-state.cjs', 'core/turns.js']) await write(name, await fs.readFile(path.join(repo, name)));
   await fs.cp(path.join(repo, 'core/question-content'), path.join(root, 'core/question-content'), { recursive: true });
   await fs.cp(path.join(repo, 'studio'), path.join(root, 'studio'), { recursive: true });
   const topics = Array.from({ length: 5 }, (_, i) => ({ id: 'topic-' + i, name: 'Topic ' + i, description: '', illustration: 'media/topics/cover.svg',

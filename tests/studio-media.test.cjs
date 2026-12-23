@@ -1,4 +1,5 @@
 'use strict';
+const browserCoverage = require('./browser-coverage.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
@@ -187,7 +188,7 @@ test('Chromium uploads answer art, hides it in preview, edits archive and create
   assert.ok(browser);const f=await diskFixture(t),workspace=await openWorkspace(f),studio=await startStudio({workspace});t.after(()=>studio.close());
   const profile=await fs.mkdtemp(path.join(os.tmpdir(),'trivia-media-browser-')),photo=path.join(profile,'picture.png');await fs.writeFile(photo,png);
   const chrome=spawn(browser,['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-  const exited=once(chrome,'close');let socket;t.after(async()=>{socket?.close();chrome.kill();await exited;await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});});
+  const exited=once(chrome,'close');let socket, coveragePage;t.after(async()=>{try{if(coveragePage)await browserCoverage.flush(coveragePage);}finally{socket?.close();chrome.kill();await exited;await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}});
   let port;await waitUntil(async()=>{try{port=(await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0].trim();return port;}catch(e){if(e.code==='ENOENT')return false;throw e;}},'DevTools');
   const tabs=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();socket=new WebSocket(tabs.find(x=>x.type==='page').webSocketDebuggerUrl);await once(socket,'open');
   let seq=0;const pending=new Map();socket.addEventListener('message',event=>{const msg=JSON.parse(event.data),p=pending.get(msg.id);if(p){pending.delete(msg.id);msg.error?p.reject(new Error(msg.error.message)):p.resolve(msg.result);}});
@@ -198,6 +199,7 @@ test('Chromium uploads answer art, hides it in preview, edits archive and create
   const fill=async(selector,value)=>evaluate('(()=>{const e=document.querySelector('+JSON.stringify(selector)+');e.value='+JSON.stringify(String(value))+';e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));})()');
   const labelClick=async text=>{const expr='Array.from(document.querySelectorAll("main button")).find(b=>b.textContent==='+JSON.stringify(text)+')';await wait('Boolean(!document.querySelector("main[aria-busy=true]")&&'+expr+')',text);await evaluate(expr+'.click()');};
   const committed=()=>wait('!document.querySelector("main[aria-busy=true]")&&document.querySelector("#notice").textContent.includes("Сохранено")','committed');
+  coveragePage={call};await browserCoverage.start(coveragePage);
   await call('Page.navigate',{url:studio.loginUrl});await wait('document.querySelector(".stats")!==null','overview');
   await click('[data-view=topics]');await click('[data-entity="topic-0"]');await click('[data-entity="topic-0-100"]');
   await labelClick('Загрузить / заменить фото ответа');

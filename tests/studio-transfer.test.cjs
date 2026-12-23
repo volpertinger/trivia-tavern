@@ -174,9 +174,10 @@ test('merge detects delete-versus-edit and preserves entity order', () => {
 test('game HTTP server uses applied content, denies bank/API to players and pins current session', async t => {
   const { w, source, directory, write, edit } = await fixture(t);
   await write('server.js', await fs.readFile(path.join(repo, 'server.js')));
-  await write('core/room-state.cjs', await fs.readFile(path.join(repo, 'core/room-state.cjs')));
+  for (const name of ['core/room-state.cjs', 'core/turns.js']) await write(name, await fs.readFile(path.join(repo, name)));
   await fs.cp(path.join(repo, 'studio'), path.join(source, 'studio'), { recursive: true });
-  for (const name of ['index.html', 'player.html', 'theme.css', 'content.js']) await write('games/polnoch/' + name, 'fixture');
+  for (const name of ['index.html', 'player.html', 'theme.css']) await write('games/polnoch/' + name, 'fixture');
+  await write('games/polnoch/content.js', "const gameContent = {id:'polnoch',quiz:[],finalClue:['F','Q','A']};");
   await edit('topic-0-100', { answer: 'Applied HTTP answer' });
   await w.apply((await w.get()).revision.id);
   const catalog = spawnSync(process.execPath, [path.join(source, 'studio/server.cjs'), '--catalog'], { env: { ...process.env, TRIVIA_STUDIO_HOME: directory }, encoding: 'utf8' });
@@ -194,6 +195,17 @@ test('game HTTP server uses applied content, denies bank/API to players and pins
   const login = await fetch(url, { redirect: 'manual' }), cookie = login.headers.get('set-cookie').split(';')[0];
   const js = () => fetch(origin + '/games/polnoch/questions.js', { headers: { cookie } }).then(r => r.text());
   const before = await js(); assert.match(before, /Applied HTTP answer/);
+  // Exercise the managed game using the applied catalog, not only its JS projection.
+  const post = async (route,body,status=200)=>{const response=await fetch(origin+'/api/'+route,{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(response.status,status,route);return response.json();};
+  const players=[];
+  for(const name of ['One','Two']){const player=await post('join',{name});players.push(player);await post('ready',{token:player.token,ready:true});}
+  await post('host',{action:'start'});
+  await post('host',{action:'init-board',setup:{setId:'test-set',background:null,cardCount:25,roundCount:1}});
+  await post('host',{action:'question',id:'applied',version:0,eligible:[0,1],context:{kind:'regular',cardId:0,cardKey:'topic-0-100',label:'Applied',price:100,miss:0,deductOnMiss:true}});
+  await post('buzz',{id:'applied',token:players[0].token});
+  await post('host',{action:'judge',id:'applied',player:0,correct:true});
+  const settled=await post('host',{action:'settle',id:'applied',version:0});
+  assert.deepEqual(settled.board.game.scores,[100,0]);
   await edit('topic-0-100', { answer: 'Unapplied working answer' });
   assert.equal(await js(), before);
   await assert.rejects(w.apply((await w.get()).revision.id), { code: 'conflict' });
@@ -217,6 +229,7 @@ test('new media requires publication credits and corrupt active pointer cannot s
 });
 
 const { existsSync } = require('node:fs');
+const browserCoverage = require('./browser-coverage.cjs');
 const { setTimeout: delay } = require('node:timers/promises');
 const browser = process.env.TRIVIA_BROWSER || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
   'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
@@ -224,8 +237,8 @@ test('Chromium validates, applies, exports and imports through the editor', { sk
   const { w, bank } = await fixture(t), studio = await startStudio({ workspace: w }); t.after(() => studio.close());
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'studio-transfer-chrome-'));
   const chrome = spawn(browser, ['--headless', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore' });
-  const exited = once(chrome, 'close'); let socket;
-  t.after(async () => { socket?.close(); chrome.kill(); await exited; await fs.rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  const exited = once(chrome, 'close'); let socket, coveragePage;
+  t.after(async () => { try { if (coveragePage) await browserCoverage.flush(coveragePage); } finally { socket?.close(); chrome.kill(); await exited; await fs.rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } });
   const wait = async fn => { const end = Date.now() + 20000; while (Date.now() < end) { if (await fn()) return; await delay(60); } assert.fail('UI timed out'); };
   let port;
   await wait(async () => { try { port = (await fs.readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0].trim(); return port; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } });
@@ -236,6 +249,7 @@ test('Chromium validates, applies, exports and imports through the editor', { sk
   const call = (method, params = {}) => new Promise((resolve, reject) => { pending.set(++seq, { resolve, reject }); socket.send(JSON.stringify({ id: seq, method, params })); });
   const ev = async expression => { const r = await call('Runtime.evaluate', { expression, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.text); return r.result.value; };
   const click = async expr => { await wait(() => ev('Boolean(' + expr + ')')); await ev(expr + '.click()'); };
+  coveragePage = { call }; await browserCoverage.start(coveragePage);
   await call('Page.navigate', { url: studio.loginUrl }); await wait(() => ev('document.querySelector(".stats")!==null'));
   await ev('window.confirm=()=>true');
   await click('document.querySelector("[data-view=transfer]")');

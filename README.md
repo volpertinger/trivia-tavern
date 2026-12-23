@@ -4,7 +4,7 @@ Question Studio: применение сохранённой ревизии к �
 
 [![CI/CD в main](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml/badge.svg?branch=main&event=push)](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml?query=branch%3Amain+event%3Apush)
 [![Тесты последнего выпуска](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-tests.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
-[![Покрытие строк JavaScript](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-coverage.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json)
+[![Покрытие строк Node](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-coverage.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json)
 [![Последний выпуск](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-version.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
 
 > **Дисклеймер.** Этот проект сделан через ИИ-агента. Местами код, вопросы и формулировки могут выглядеть как нейрослоп.
@@ -24,7 +24,9 @@ Question Studio: применение сохранённой ревизии к �
 
 ### macOS и Linux
 
-Автоматические релизы выпускаются для Windows x64 и arm64. На macOS и Linux запускайте игру из исходного кода с установленным Node.js (см. ниже).
+Автоматические релизы выпускаются для Windows x64 и arm64. На macOS и Linux запускайте игру из исходного кода с установленным Node.js (см. ниже); CI проверяет запуск исходников на обеих платформах.
+
+[Актуальная архитектура](docs/architecture.md) · [Матрица проверок и покрытия](docs/testing.md).
 
 ### Запуск из исходников
 
@@ -92,7 +94,7 @@ Question Studio: применение сохранённой ревизии к �
 
 После успешного push в `main` все сборки и контрольные суммы SHA-256 публикуются одним релизом с тегом `v0.1.N`, где `N` — номер запуска GitHub Actions. Пропуски могут появляться после pull request, ручных запусков или неуспешных проверок. Результат ручного запуска и pull request можно скачать в разделе **Artifacts** соответствующего запуска. Релиз содержит только Windows x64/arm64: установщики и переносимые ZIP. Установщики публикуются без цифровой подписи. Linux используется в CI для тестов и публикации; сборки Linux/macOS не выпускаются.
 
-Плашка CI/CD показывает состояние последнего push в `main`. Число пройденных тестов, покрытие и версия берутся из последнего опубликованного релиза. Покрытие включает строки JavaScript сервера, браузерного кода и игровых наборов. Заимствованная библиотека QRCode.js исключена. Выполнявшиеся тестами файлы учитываются по фактическому покрытию, остальные входят в расчёт с нулём. Отчёт по каждому файлу доступен в [coverage-summary.json](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json). Метрики каждого успешного прогона доступны в артефакте **CI-metrics**.
+Плашка CI/CD показывает состояние последнего push в `main`. Число пройденных тестов, покрытие и версия берутся из последнего опубликованного релиза. Плашка показывает Node-покрытие серверных и общих модулей, включая `.cjs` Studio. Отдельный отчёт Chromium CDP измеряет выполнение браузерного кода (`browser` в JSON). Производные файлы вопросов, медиа и заимствованная библиотека QRCode.js не считаются покрытием кода. Методика и границы метрик описаны в [карте тестов](docs/testing.md). Отчёт по каждому файлу доступен в [coverage-summary.json](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json). Метрики каждого успешного прогона доступны в артефакте **CI-metrics**.
 
 ## Перед началом «Своей игры»
 

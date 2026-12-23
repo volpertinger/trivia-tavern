@@ -1,4 +1,5 @@
 'use strict';
+const browserCoverage = require('./browser-coverage.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -210,7 +211,7 @@ test('game listener does not expose Studio routes or raw data even with Studio c
   const f = await fixture(t), studio = await startStudio({directory:f.directory,source:f.source});
   t.after(()=>studio.close());
   const cookie = await admit(studio);
-  const child = spawn(process.execPath,['server.js'],{cwd:root,env:{...process.env,PORT:'0',TRIVIA_IP:'127.0.0.1',TRIVIA_LAUNCHER:'1'},stdio:['pipe','pipe','pipe']});
+  const child = spawn(process.execPath,['server.js'],{cwd:root,env:{...process.env,PORT:'0',TRIVIA_IP:'127.0.0.1',TRIVIA_LAUNCHER:'1',TRIVIA_STUDIO_HOME:f.directory},stdio:['pipe','pipe','pipe']});
   const closed = once(child,'close'); closed.catch(()=>{});
   const lines = createInterface({input:child.stdout});
   t.after(async()=>{lines.close();child.stdin.end(); if (child.exitCode===null) child.kill(); await closed;});
@@ -260,11 +261,12 @@ test('real Chromium opens Studio offline, searches, filters, views answers and a
   const chrome=spawn(browser,['--headless','--no-sandbox','--disable-gpu','--disable-background-networking',
     '--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
   const exited=once(chrome,'close'); let connection;
-  t.after(async()=>{connection?.close();chrome.kill();await exited;await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});});
+  t.after(async()=>{try{if(connection)await browserCoverage.flush(connection);}finally{connection?.close();chrome.kill();await exited;await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}});
   const port=await eventually(async()=>{try{return (await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0].trim();}
     catch(error){if(error.code==='ENOENT')return false;throw error;}},'DevTools port');
   const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
   connection=await cdp(tabs.find(tab=>tab.type==='page').webSocketDebuggerUrl);
+  await browserCoverage.start(connection);
   const evaluate=async expression=>{const response=await connection.call('Runtime.evaluate',{expression,returnByValue:true});
     if(response.exceptionDetails)throw new Error(response.exceptionDetails.text);return response.result.value;};
   const wait=(expression,label)=>eventually(()=>evaluate(expression),label);
@@ -305,6 +307,7 @@ test('real Chromium opens Studio offline, searches, filters, views answers and a
   await wait('document.querySelector("main").textContent.includes("Сколько?")','archive');
   await evaluate('document.querySelector("[data-view=sets]").click()');
   await wait('document.querySelector("main").textContent.includes("Черновой · неигровой")','draft set');
+  await browserCoverage.flush(connection);
   await connection.call('Page.reload');
   await wait('document.querySelector(".stats")?.textContent.includes("25")','authenticated reload');
 });

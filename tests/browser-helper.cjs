@@ -1,4 +1,5 @@
 'use strict';
+const browserCoverage = require('./browser-coverage.cjs');
 const assert=require('node:assert/strict'),path=require('node:path'),{existsSync}=require('node:fs'),{mkdtemp,readFile,rm}=require('node:fs/promises'),{tmpdir}=require('node:os'),{spawn}=require('node:child_process'),{once}=require('node:events'),{setTimeout:delay}=require('node:timers/promises');
 const browser=process.env.TRIVIA_BROWSER||['/usr/bin/google-chrome','/usr/bin/chromium','C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync);
 async function eventually(check, label, timeout = 15_000) {
@@ -49,12 +50,13 @@ async function openTestBrowser(t) {
     '--user-data-dir=' + profile, 'about:blank',
   ], { stdio: 'ignore' });
   const exited = once(process, 'close');
-  const connections = [];
+  const connections = [], coveragePages = [];
   t.after(async () => {
-    for (const connection of connections) connection.close();
+    try { for (const page of coveragePages) await browserCoverage.flush(page); }
+    finally { for (const connection of connections) connection.close();
     process.kill();
     await exited;
-    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
   });
   const port = await eventually(async () => {
     try { return (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0].trim(); }
@@ -74,6 +76,8 @@ async function openTestBrowser(t) {
     }, 'browser tab');
     const page = await debuggerConnection(target.webSocketDebuggerUrl);
     connections.push(page);
+    await browserCoverage.start(page);
+    coveragePages.push(page);
     await page.call('Emulation.setDeviceMetricsOverride', {
       width: mobile ? 360 : 1280, height: mobile ? 640 : 720, deviceScaleFactor: 1, mobile,
     });
@@ -102,6 +106,7 @@ async function openTestBrowser(t) {
       });
     }, async reload() {
       await evaluate('window.testReloadMarker = true');
+      await browserCoverage.flush(page);
       await page.call('Page.reload');
       await wait('!window.testReloadMarker && document.readyState === "complete"', 'reloaded page');
     }};

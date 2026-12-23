@@ -98,3 +98,23 @@ test('offline setup saves the same set and background without resetting scores; 
   assert.deepEqual(await scores(host), [0, 0]);
   assert.equal(await host.evaluate(host.ready('[data-card="0"]')), true);
 });
+
+test('offline Cat in a Bag uses the same eligible recipient and 300-point award as the room', required, async t => {
+  const newPage = await openTestBrowser(t), host = await newPage(offlineUrl('polnoch'));
+  await host.wait(host.ready('#question-set'),'set selector');
+  await host.evaluate('document.querySelector("#question-set").value = "kimr-santa"; document.querySelector("#question-set").dispatchEvent(new Event("change"))');
+  await host.click('#apply-setup');
+  await host.click('[data-card="7"]');
+  await host.contains('#dialog','Кто открыл плитку?');
+  await host.click('#close');
+  await host.click('[data-card="7"]');
+  await host.click('[data-player="0"]');
+  assert.equal(await host.evaluate('Boolean(document.querySelector(\'[data-respond="0"]\'))'),false);
+  await host.click('[data-respond="1"]');
+  await host.click('#correct');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host),[0,300]);
+  await host.reload();
+  await host.wait('Boolean(document.querySelector(\'[data-card="7"]\')?.disabled)','played card persisted');
+  assert.deepEqual(await scores(host),[0,300]);
+});

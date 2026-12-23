@@ -63,9 +63,10 @@ test('shared desktop applies the current round background to its own document', 
 });
 
 test('local server serves real media with the correct type', { timeout: 5000 }, async t => {
+  const workspace = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'trivia-appearance-'));
   const child = spawn(process.execPath, ['server.js'], {
     cwd: root,
-    env: { ...process.env, PORT: '0', TRIVIA_LAUNCHER: '1', TRIVIA_IP: '127.0.0.1' }
+    env: { ...process.env, PORT: '0', TRIVIA_LAUNCHER: '1', TRIVIA_IP: '127.0.0.1', TRIVIA_STUDIO_HOME: workspace }
   });
   const stopped = once(child, 'exit');
   t.after(async () => {
@@ -77,6 +78,7 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
       assert.equal(code, 0);
     } finally {
       clearTimeout(timeout);
+      await fs.promises.rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
   let banner = '';

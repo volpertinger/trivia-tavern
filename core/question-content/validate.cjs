@@ -5,6 +5,8 @@ const { validateBankIssues } = require('../question-bank.js');
 const { items, record, validId, matchesProjection } = require('./model.cjs');
 const { buildIndexes } = require('./references.cjs');
 
+const { sharedPlayableTopics } = require('./compiler.cjs');
+
 function validateContent(input, { mediaExists } = {}) {
   const data = record(input) ? input : {};
   const { bank, setsByPack = {}, drafts = [], archive } = data;
@@ -94,6 +96,12 @@ function validateContent(input, { mediaExists } = {}) {
         if (new Set(prices).size < prices.length) add('set.alternatives', 'set', set.id, 'rounds', 'Topic has alternative cards: ' + id, 'warning');
       }
     }
+  }
+  // Report every affected set, including the one edited first in file order.
+  // Drafts may share themes while being prepared; promotion/apply/export may not.
+  for (const [topicId, owners] of sharedPlayableTopics(setsByPack)) {
+    for (const owner of owners) add('set.sharedTopic', 'set', owner.id, 'rounds',
+      'Topic ' + topicId + ' belongs to multiple playable sets: ' + owners.map(v => v.pack + '/' + v.id).join(', '));
   }
   if (!Array.isArray(drafts)) add('drafts.schema', 'draft', null, '', 'Expected a list of drafts');
   const draftIds = new Set();
