@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="122" height="20" role="img">
-  <title>JS lines: 27.04%</title>
-  <rect width="122" height="20" fill="#404650"/>
-  <rect x="68" width="54" height="20" fill="#245caa"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="20" role="img">
+  <title>Node lines: 96.83%</title>
+  <rect width="136" height="20" fill="#404650"/>
+  <rect x="82" width="54" height="20" fill="#245caa"/>
   <g fill="#fff" font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
-    <text x="34" y="14">JS lines</text>
-    <text x="95" y="14">27.04%</text>
+    <text x="41" y="14">Node lines</text>
+    <text x="109" y="14">96.83%</text>
   </g>
 </svg>
