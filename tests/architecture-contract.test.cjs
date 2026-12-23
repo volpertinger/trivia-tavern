@@ -181,7 +181,7 @@ test('clock arithmetic is exact at the deadline, after expiration and with the t
 });
 
 test('publication ownership detects collisions across packs, but not draft references', () => {
-  const { sharedPlayableTopics } = require('../core/question-content/validate.cjs');
+  const { sharedPlayableTopics } = require('../core/question-content/compiler.cjs');
   const one={id:'one',rounds:[{themeIds:['shared']}]};
   const two={id:'two',status:'draft',rounds:[{themeIds:['shared']}]};
   const docs={alpha:{sets:[one]},beta:{sets:[two]}};

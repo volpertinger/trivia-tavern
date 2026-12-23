@@ -5,20 +5,7 @@ const { validateBankIssues } = require('../question-bank.js');
 const { items, record, validId, matchesProjection } = require('./model.cjs');
 const { buildIndexes } = require('./references.cjs');
 
-// Shared publication invariant: drafts do not reserve topic IDs.
-function sharedPlayableTopics(setsByPack) {
-  const owners = new Map();
-  for (const [pack, document] of Object.entries(record(setsByPack) ? setsByPack : {})) {
-    for (const set of items(document?.sets).filter(set => record(set) && set.status !== 'draft')) {
-      for (const topicId of new Set(items(set.rounds).flatMap(round => items(round?.themeIds)))) {
-        if (!validId(topicId)) continue;
-        if (!owners.has(topicId)) owners.set(topicId, []);
-        owners.get(topicId).push({ pack, id: set.id });
-      }
-    }
-  }
-  return [...owners].filter(([, list]) => list.length > 1);
-}
+const { sharedPlayableTopics } = require('./compiler.cjs');
 
 function validateContent(input, { mediaExists } = {}) {
   const data = record(input) ? input : {};
@@ -227,4 +214,4 @@ function validateContent(input, { mediaExists } = {}) {
   return { issues, indexes };
 }
 
-module.exports = { validateContent, sharedPlayableTopics };
+module.exports = { validateContent };

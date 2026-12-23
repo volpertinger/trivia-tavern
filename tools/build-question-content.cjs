@@ -2,8 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { compileQuestionContent } = require('../core/question-content/compiler.cjs');
-const { sharedPlayableTopics } = require('../core/question-content/validate.cjs');
+const { compileQuestionContent, sharedPlayableTopics } = require('../core/question-content/compiler.cjs');
 const root = path.resolve(__dirname, '..');
 const pack = process.argv[2] ?? 'polnoch';
 if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pack)) throw new Error('Invalid game pack ID');
