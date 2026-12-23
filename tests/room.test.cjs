@@ -2523,6 +2523,9 @@ test('real browser completes every tile in two rounds and settles the final with
     const question=await eventually(async()=> (await room.snapshot()).question,'opened card '+id);
     if (card.special==='auction') {
       for (const player of players) await room.post('bid',{token:player.token,id:question.id,stake:0});
+      // Wait for the host's authoritative SSE snapshot, not just the HTTP bid replies.
+      // An early click deliberately prompts to close collection with missing bids.
+      await host.wait('document.querySelector("#bid-progress")?.textContent === "Ставки: 2 из 2"', 'all auction bids confirmed on card '+id);
       await host.click('#open-bid-question');
     } else {
       const recipient=card.special==='cat' ? (chooser===0 || chooser===null ? 1 : 0) : id%2;
