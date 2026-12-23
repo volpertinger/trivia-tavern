@@ -174,7 +174,7 @@ test('merge detects delete-versus-edit and preserves entity order', () => {
 test('game HTTP server uses applied content, denies bank/API to players and pins current session', async t => {
   const { w, source, directory, write, edit } = await fixture(t);
   await write('server.js', await fs.readFile(path.join(repo, 'server.js')));
-  await write('core/room-state.cjs', await fs.readFile(path.join(repo, 'core/room-state.cjs')));
+  for (const name of ['core/room-state.cjs', 'core/turns.js']) await write(name, await fs.readFile(path.join(repo, name)));
   await fs.cp(path.join(repo, 'studio'), path.join(source, 'studio'), { recursive: true });
   for (const name of ['index.html', 'player.html', 'theme.css', 'content.js']) await write('games/polnoch/' + name, 'fixture');
   await edit('topic-0-100', { answer: 'Applied HTTP answer' });
@@ -217,6 +217,7 @@ test('new media requires publication credits and corrupt active pointer cannot s
 });
 
 const { existsSync } = require('node:fs');
+const browserCoverage = require('./browser-coverage.cjs');
 const { setTimeout: delay } = require('node:timers/promises');
 const browser = process.env.TRIVIA_BROWSER || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
   'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
@@ -224,8 +225,8 @@ test('Chromium validates, applies, exports and imports through the editor', { sk
   const { w, bank } = await fixture(t), studio = await startStudio({ workspace: w }); t.after(() => studio.close());
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'studio-transfer-chrome-'));
   const chrome = spawn(browser, ['--headless', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore' });
-  const exited = once(chrome, 'close'); let socket;
-  t.after(async () => { socket?.close(); chrome.kill(); await exited; await fs.rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  const exited = once(chrome, 'close'); let socket, coveragePage;
+  t.after(async () => { try { if (coveragePage) await browserCoverage.flush(coveragePage); } finally { socket?.close(); chrome.kill(); await exited; await fs.rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } });
   const wait = async fn => { const end = Date.now() + 20000; while (Date.now() < end) { if (await fn()) return; await delay(60); } assert.fail('UI timed out'); };
   let port;
   await wait(async () => { try { port = (await fs.readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0].trim(); return port; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } });
@@ -236,6 +237,7 @@ test('Chromium validates, applies, exports and imports through the editor', { sk
   const call = (method, params = {}) => new Promise((resolve, reject) => { pending.set(++seq, { resolve, reject }); socket.send(JSON.stringify({ id: seq, method, params })); });
   const ev = async expression => { const r = await call('Runtime.evaluate', { expression, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.text); return r.result.value; };
   const click = async expr => { await wait(() => ev('Boolean(' + expr + ')')); await ev(expr + '.click()'); };
+  coveragePage = { call }; await browserCoverage.start(coveragePage);
   await call('Page.navigate', { url: studio.loginUrl }); await wait(() => ev('document.querySelector(".stats")!==null'));
   await ev('window.confirm=()=>true');
   await click('document.querySelector("[data-view=transfer]")');

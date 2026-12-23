@@ -5,8 +5,14 @@ const os = require('node:os');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
-const { createBoard, updateBoard, validContext, finalJudgments, markFinal, finalConfirmation, settleBoard } = require('./core/room-state.cjs');
+const { compileFunction } = require('node:vm');
+const { auctionOrder, remainingTime, deadlineAt } = require('./core/turns.js');
+const { createBoard, updateBoard, buildCatalog, catalogMatchesSetup, validContext, finalJudgments, markFinal, finalConfirmation, settleBoard } = require('./core/room-state.cjs');
 let contentSession;
+let gameCatalog;
+// Snapshot the actual browser files and all game-media paths before accepting
+// players. Applied Studio content takes precedence over shipped assets.
+const pinnedContent = new Map();
 
 const settingsFile = path.join(__dirname, 'settings.json');
 const defaultSettings = Object.freeze({
@@ -122,6 +128,54 @@ function isPublicImage(file) {
 }
 
 const aliases = { '/': pack + 'player.html', '/theme.css': pack + 'theme.css' };
+
+const bankMediaRoute = route => /^\/question-bank\/media\/(?:topics|questions|answers)\//.test(route);
+const packMediaRoute = route => route.startsWith(pack + 'assets/') || route.startsWith(pack + 'media/');
+const pinnedRoute = route => bankMediaRoute(route) || packMediaRoute(route) ||
+  ['content.js', 'questions.js', 'question-sets.js'].some(name => route === pack + name);
+
+async function pinDirectory(route) {
+  const entries = await fs.readdir(diskPath(route), { withFileTypes: true }).catch(error => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  for (const entry of entries) {
+    const file = route + entry.name;
+    if (entry.isDirectory()) await pinDirectory(file + '/');
+    else if (entry.isFile() && isPublicImage(file)) pinnedContent.set(file, await fs.readFile(diskPath(file)));
+  }
+}
+
+async function pinPack() {
+  for (const name of ['content.js', 'questions.js', 'question-sets.js']) {
+    const route = pack + name;
+    const data = contentSession?.active?.generated.get(route) ?? await fs.readFile(diskPath(route)).catch(error => {
+      if (error.code === 'ENOENT' && name !== 'content.js') return null;
+      throw error;
+    });
+    if (data) pinnedContent.set(route, data);
+  }
+  await pinDirectory(pack + 'assets/');
+  await pinDirectory(pack + 'media/');
+  // Shared media is a documented public route even for standalone packs.
+  // An active Studio snapshot supplies its own immutable referenced media.
+  if (!contentSession?.active) for (const kind of ['topics', 'questions', 'answers'])
+    await pinDirectory('/question-bank/media/' + kind + '/');
+  for (const [route, bytes] of contentSession?.active?.media ?? [])
+    if (isPublicImage(route)) pinnedContent.set(route, bytes);
+}
+
+function pinnedCatalog(setId) {
+  // The packaged scripts are trusted application resources (not imported
+  // arbitrary JS); Studio generates bank scripts from validated JSON only.
+  const content = compileFunction(pinnedContent.get(pack + 'content.js').toString('utf8') + '\nreturn gameContent;', [])();
+  const window = {};
+  for (const name of ['questions.js', 'question-sets.js']) {
+    const bytes = pinnedContent.get(pack + name);
+    if (bytes) compileFunction(bytes.toString('utf8'), ['window'])(window);
+  }
+  return buildCatalog(content, window.gameQuestionBank, window.gameQuestionSets, setId);
+}
 let started = false;
 let eventVersion = 0;
 // Only short-lived logical mutations are cached, not timer/scene publications
@@ -237,7 +291,7 @@ function beginAttempt(id, now = Date.now()) {
   question.responderId = null;
   // Teams have five extra seconds to discuss and choose their spokesperson.
   // Nomination is optional and does not change the running deadline.
-  question.answerDeadline = now + answerDuration() * 1000;
+  question.answerDeadline = deadlineAt(now, answerDuration());
   question.deadline = null;
 }
 
@@ -366,8 +420,13 @@ function command(action, payload) {
   if (action === 'init-board') {
     if (boardState || question) return false;
     if (launchSetup && payload.setup?.setId !== (launchSetup.setId === 'random' ? 'polnoch-complete' : launchSetup.setId)) return false;
-    boardState = createBoard(competitors().length, payload.setup, launchSetup?.testMode === true);
-    return Boolean(boardState);
+    const candidate = createBoard(competitors().length, payload.setup, launchSetup?.testMode === true);
+    if (!candidate) return false;
+    const catalog = pinnedCatalog(candidate.setup.setId);
+    if (!catalogMatchesSetup(catalog, candidate.setup)) return false;
+    gameCatalog = catalog;
+    boardState = candidate;
+    return true;
   }
   if (action === 'board-update') {
     if (question || !updateBoard(boardState, payload)) return false;
@@ -385,13 +444,12 @@ function command(action, payload) {
   if (action === 'question') {
     const managed = Boolean(boardState);
     const preview = managed && typeof payload.context?.kind === 'string' && payload.context.kind.startsWith('preview');
-    if (managed && (question || !validContext(boardState, payload))) return false;
+    if (managed && (question || !gameCatalog || !validContext(boardState, payload, gameCatalog))) return false;
     if (typeof payload.id !== 'string' || !payload.id.trim() ||
       question && !question.closed ||
       !Array.isArray(payload.eligible) || (!payload.eligible.length && !preview) ||
       payload.eligible.some(id => !Number.isSafeInteger(id) || !competitors()[id]) ||
       new Set(payload.eligible).size !== payload.eligible.length) return false;
-    lastMiss = null;
     const isFinal = payload.final === true;
     const auction = isFinal || payload.auction === true;
     if (isFinal && payload.eligible.length !== competitors().length) return false;
@@ -399,9 +457,10 @@ function command(action, payload) {
     if (auction && (!Array.isArray(maxStakes) || maxStakes.length !== competitors().length ||
       maxStakes.some((value, index) => !Number.isSafeInteger(value) || value < 0 ||
         managed && value > Math.max(0, boardState.game.scores[index])))) return false;
+    lastMiss = null;
     question = {
       id: payload.id, eligible: [...payload.eligible], tried: [], active: null, closed: false,
-      remaining: 0, deadline: auction ? null : Date.now() + (payload.context?.kind === 'preview-final' ? settings.finalSeconds : settings.questionSeconds) * 1000,
+      remaining: 0, deadline: auction ? null : deadlineAt(Date.now(), payload.context?.kind === 'preview-final' ? settings.finalSeconds : settings.questionSeconds),
       answerDeadline: null, responderId: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null,
       final: isFinal ? { answers: new Map(), judgments: new Map() } : null,
       ...(managed ? { context: { kind: payload.context.kind, cardId: payload.context.cardId, cardKey: payload.context.cardKey,
@@ -414,13 +473,10 @@ function command(action, payload) {
     if (question.final) {
       if (!question.eligible.every(id => Object.hasOwn(question.bids, id))) return false;
       question.bidding = false;
-      question.deadline = Date.now() + settings.finalSeconds * 1000;
+      question.deadline = deadlineAt(Date.now(), settings.finalSeconds);
       return true;
     }
-    question.eligible = Object.entries(question.bids)
-      .filter(([playerId, stake]) => question.eligible.includes(Number(playerId)) && stake > 0)
-      .sort(([playerA, stakeA], [playerB, stakeB]) => stakeB - stakeA || Number(playerA) - Number(playerB))
-      .map(([playerId]) => Number(playerId));
+    question.eligible = auctionOrder(question.eligible, question.bids);
     question.bidding = false;
     if (question.eligible.length) {
       beginAttempt(question.eligible[0]);
@@ -474,12 +530,16 @@ function json(res, status, body) {
 
 async function body(req) {
   if (req.headers['content-type'] !== 'application/json') throw new Error('JSON required');
-  let text = '';
+  const chunks = [];
+  let bytes = 0;
   for await (const chunk of req) {
-    text += chunk;
-    if (text.length > 48_000) throw new Error('Request too large');
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    bytes += buffer.length;
+    if (bytes > 48_000) throw new Error('Request too large');
+    chunks.push(buffer);
   }
-  return JSON.parse(text);
+  // Decode once: a TCP chunk may end inside a Cyrillic letter or an emoji.
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, bytes)));
 }
 
 const playerIdentity = ({ token, id, avatarId, color }) => ({ token, id, roomId, avatarId, color });
@@ -549,7 +609,7 @@ function playerAction(action, data) {
     question.closed || question.active !== null || question.id !== data.id ||
     !question.eligible.includes(competitorId) || question.tried.includes(competitorId)) return null;
   const now = Date.now();
-  question.remaining = Math.max(0, question.deadline - now);
+  question.remaining = remainingTime(question.deadline, now);
   beginAttempt(competitorId, now);
   return {};
 }
@@ -665,8 +725,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' || !(asset || publicFiles.has(file) || (hostFiles.has(file) && authorized(req)))) {
       return json(res, 404, {});
     }
-    const pinned = hostFiles.has(file) ? contentSession?.active?.generated.get(file) : asset ? contentSession?.active?.media.get(file) : null;
-    const contents = pinned ?? await fs.readFile(diskPath(file)).catch(error => {
+    const contents = pinnedRoute(file) ? pinnedContent.get(file) : await fs.readFile(diskPath(file)).catch(error => {
       if (error.code !== 'ENOENT') throw error;
       return null;
     });
@@ -685,7 +744,7 @@ const server = http.createServer(async (req, res) => {
       }
       res.writeHead(200,headers); res.end(contents); return;
     }
-    res.writeHead(200, { 'Content-Type': types[path.extname(file)], 'Cache-Control': asset ? 'public, max-age=3600' : 'no-store' });
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)], 'Cache-Control': asset && !pinnedRoute(file) ? 'public, max-age=3600' : 'no-store' });
     res.end(contents);
   } catch {
     if (!res.headersSent) json(res, 400, {});
@@ -716,9 +775,14 @@ async function start() {
     });
     if (!entry?.isFile()) throw new Error('Набор «' + packId + '»: отсутствует файл ' + name);
   }
+  await pinPack();
   if (process.env.TRIVIA_LAUNCHER === '1' && process.env.TRIVIA_SETUP) {
     const choice = JSON.parse(process.env.TRIVIA_SETUP);
-    const sets = contentSession.active?.setsByPack[packId]?.sets ?? JSON.parse(await fs.readFile(diskPath(pack + 'questions/sets.json'), 'utf8')).sets;
+    const setsWindow = {};
+    const pinnedSets = pinnedContent.get(pack + 'question-sets.js');
+    if (!pinnedSets) throw new Error('Проверьте сценарий: отсутствуют данные наборов.');
+    compileFunction(pinnedSets.toString('utf8'), ['window'])(setsWindow);
+    const sets = setsWindow.gameQuestionSets.sets;
     const { isPlayableSet } = require('./core/question-bank.js');
     // Keep compatibility with old launcher payloads, but random is limited to the test bank.
     const selected = sets.find(set => set.id === (choice.setId === 'random' ? 'polnoch-complete' : choice.setId));

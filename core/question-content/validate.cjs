@@ -65,6 +65,7 @@ function validateContent(input, { mediaExists } = {}) {
     }
   }
   if (!record(setsByPack)) add('sets.schema', 'sets', null, '', 'Expected sets by game pack');
+  const playableTopicOwners = new Map();
   for (const [pack, document] of Object.entries(record(setsByPack) ? setsByPack : {})) {
     checkId(pack, 'pack');
     if (document?.schemaVersion !== 1 || !Array.isArray(document.sets)) {
@@ -87,6 +88,11 @@ function validateContent(input, { mediaExists } = {}) {
       } else {
         if (set.status !== undefined && set.status !== 'playable') add('set.status', 'set', set.id, 'status', 'Unknown set status');
         checkRounds(set, 'set', indexes.topics);
+        for (const topicId of new Set(items(set.rounds).flatMap(round => items(round?.themeIds)))) {
+          if (!validId(topicId)) continue;
+          if (!playableTopicOwners.has(topicId)) playableTopicOwners.set(topicId, []);
+          playableTopicOwners.get(topicId).push({ pack, id: set.id });
+        }
       }
       for (const id of new Set(items(set.rounds).flatMap(round => items(round?.themeIds)))) {
         const topic = indexes.topics.get(id)?.[0]?.topic;
@@ -94,6 +100,13 @@ function validateContent(input, { mediaExists } = {}) {
         if (new Set(prices).size < prices.length) add('set.alternatives', 'set', set.id, 'rounds', 'Topic has alternative cards: ' + id, 'warning');
       }
     }
+  }
+  // Report every affected set, including the one edited first in file order.
+  // Drafts may share themes while being prepared; promotion/apply/export may not.
+  for (const [topicId, owners] of playableTopicOwners) {
+    if (owners.length < 2) continue;
+    for (const owner of owners) add('set.sharedTopic', 'set', owner.id, 'rounds',
+      'Topic ' + topicId + ' belongs to multiple playable sets: ' + owners.map(v => v.pack + '/' + v.id).join(', '));
   }
   if (!Array.isArray(drafts)) add('drafts.schema', 'draft', null, '', 'Expected a list of drafts');
   const draftIds = new Set();

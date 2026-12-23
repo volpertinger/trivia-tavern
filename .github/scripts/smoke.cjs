@@ -57,9 +57,10 @@ async function smoke() {
   assert.equal(settings.minPlayers, 2);
   assert.equal(settings.maxPlayers, 12);
 
+  const workspace = await mkdtemp(path.join(tmpdir(), 'trivia-game-package-'));
   const server = spawn(launcher || process.execPath, launcher ? [] : ['server.js'], {
     cwd: root,
-    env: { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' },
+    env: { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1', TRIVIA_STUDIO_HOME: workspace },
     stdio: ['pipe', 'pipe', 'inherit'],
   });
   const lines = createInterface({ input: server.stdout });
@@ -105,7 +106,7 @@ async function smoke() {
   } finally {
     lines.close();
     server.stdin.end();
-    try { await completed; } finally { clearTimeout(timeout); }
+    try { await completed; } finally { clearTimeout(timeout); await rm(workspace,{recursive:true,force:true}); }
   }
   await smokeStudio(root, launcher);
   await require('./studio-package.cjs').verifyStudioPackage(root, launcher);

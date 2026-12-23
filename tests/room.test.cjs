@@ -1,4 +1,5 @@
 'use strict';
+const browserCoverage = require('./browser-coverage.cjs');
 
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -190,7 +191,12 @@ test('host can replace only a current captain with another team member without c
 });
 
 test('server ledger restores an active question and settles only once per revision without leaking final entries', { timeout: 20_000 }, async t => {
-  const room = await launch(t, 'demo');
+  const directory = await settingsFixture(t, '{}');
+  // The actual fixture now has the two cards used by the ledger test.
+  // Do not bypass the pinned catalog or weaken the existing score assertions.
+  await writeFile(path.join(directory, 'games/demo/content.js'),
+    "const gameContent = {quiz: [['Ledger', [['First','A'], ['Second','B']]]], finalClue: ['Final','Q','A']};");
+  const room = await launch(t, 'demo', undefined, directory);
   const host = (action, fields = {}, status = 200) => room.post('host', { action, ...fields }, status);
   const players = [];
   for (const name of ['One', 'Two']) {
@@ -200,9 +206,18 @@ test('server ledger restores an active question and settles only once per revisi
   }
   await host('start');
   const setup = { setId: null, background: null, cardCount: 2, roundCount: 1 };
+  await host('init-board', { setup: { ...setup, cardCount: 3 } }, 409);
   await host('init-board', { setup });
   const context = (kind, cardId, price = 0) => ({ kind, cardId, cardKey: String(cardId ?? 'final'), label: kind, price, miss: 0, deductOnMiss: true });
-  const begin = (id, version, ctx, extra = {}) => host('question', { id, version, context: ctx, eligible: [0, 1], ...extra });
+  const begin = (id, version, ctx, extra = {}, status = 200) => host('question', { id, version, context: ctx, eligible: [0, 1], ...extra }, status);
+  const beforeInvalid = await host('recover');
+  await begin('wrong-key', 0, { ...context('regular', 0, 100), cardKey: 'forged' }, {}, 409);
+  await begin('wrong-price', 0, context('regular', 0, 99_999), {}, 409);
+  await begin('wrong-miss', 0, { ...context('regular', 0, 100), miss: 100 }, {}, 409);
+  const afterInvalid = await host('recover');
+  assert.deepEqual(afterInvalid.board, beforeInvalid.board);
+  assert.equal(afterInvalid.view.question, null);
+  assert.equal(afterInvalid.view.eventVersion, beforeInvalid.view.eventVersion);
   await begin('first', 0, context('regular', 0, 100));
   const open = await host('recover');
   assert.equal(open.context.cardId, 0);
@@ -260,7 +275,8 @@ test('server ledger restores an active question and settles only once per revisi
 });
 
 async function launch(t, pack, interfaces, directory = root, setup) {
-  const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1' };
+  const workspace = await mkdtemp(path.join(tmpdir(), 'trivia-room-studio-'));
+  const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1', TRIVIA_STUDIO_HOME: workspace };
   delete env.TRIVIA_PACK;
   delete env.TRIVIA_SETUP;
   if (setup) env.TRIVIA_SETUP = JSON.stringify(setup);
@@ -271,8 +287,8 @@ async function launch(t, pack, interfaces, directory = root, setup) {
   const server = spawn(process.execPath, args, { cwd: root, env, stdio: ['pipe', 'pipe', 'inherit'] });
   const closed = once(server, 'close');
   t.after(async () => {
-    server.stdin.end();
-    await closed;
+    try { server.stdin.end(); await closed; }
+    finally { await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
   });
 
   const lines = createInterface({ input: server.stdout });
@@ -625,7 +641,7 @@ async function settingsFixture(t, source) {
   const directory = await mkdtemp(path.join(tmpdir(), 'trivia-settings-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await cp(path.join(root, 'server.js'), path.join(directory, 'server.js'));
-  for (const file of ['launcher-qr.cjs', 'qrcode.js', 'room-state.cjs']) {
+  for (const file of ['launcher-qr.cjs', 'qrcode.js', 'room-state.cjs', 'turns.js']) {
     await cp(path.join(root, 'core', file), path.join(directory, 'core', file));
   }
   await cp(path.join(root, 'games', 'demo'), path.join(directory, 'games', 'demo'), { recursive: true });
@@ -921,7 +937,11 @@ test('shared photo clues load through HTTP while bank data stays private', { tim
   const response = await request('/question-bank/media/questions/test-photo.svg');
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /image\/svg\+xml/);
+  assert.equal(response.headers.get('cache-control'),'no-store');
   assert.equal(await response.text(), photo);
+  // Pack bytes stay unchanged even if installation files are overwritten.
+  await writeFile(path.join(images, 'test-photo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><rect fill="red"/></svg>');
+  assert.equal(await (await request('/question-bank/media/questions/test-photo.svg')).text(), photo);
   assert.equal((await request('/question-bank/bank.json')).status, 404);
   assert.equal((await request('/question-bank/media/questions/unknown.svg')).status, 404);
 });
@@ -982,12 +1002,13 @@ async function openTestBrowser(t) {
     '--user-data-dir=' + profile, 'about:blank',
   ], { stdio: 'ignore' });
   const exited = once(process, 'close');
-  const connections = [];
+  const connections = [], coveragePages = [];
   t.after(async () => {
-    for (const connection of connections) connection.close();
+    try { for (const page of coveragePages) await browserCoverage.flush(page); }
+    finally { for (const connection of connections) connection.close();
     process.kill();
     await exited;
-    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
   });
   const port = await eventually(async () => {
     try { return (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0].trim(); }
@@ -1007,6 +1028,8 @@ async function openTestBrowser(t) {
     }, 'browser tab');
     const page = await debuggerConnection(target.webSocketDebuggerUrl);
     connections.push(page);
+    await browserCoverage.start(page);
+    coveragePages.push(page);
     await page.call('Emulation.setDeviceMetricsOverride', {
       width: mobile ? 360 : 1280, height: mobile ? 640 : 720, deviceScaleFactor: 1, mobile,
     });
@@ -1062,6 +1085,7 @@ async function openTestBrowser(t) {
       await evaluate('window.testStream.' + (offline ? 'disconnect()' : 'reconnect()'));
     }, async reload() {
       await evaluate('window.testReloadMarker = true');
+      await browserCoverage.flush(page);
       await page.call('Page.reload');
       await wait('!window.testReloadMarker && document.readyState === "complete"', 'reloaded page');
     }};
@@ -2423,3 +2447,49 @@ test('ten-player team lobby supports reopening, reallocating and removing a capt
   assert.equal((await room.snapshot()).players.length, 10);
   assert.equal((await room.snapshot()).started, true);
 });
+
+for (const teamMode of [false, true]) {
+  test('real browser Cat in a Bag: cancel, exclusive recipient and reload (' + (teamMode ? 'teams' : 'individual') + ')', browserRequired, async t => {
+    const room = await launch(t, 'polnoch', undefined, root, {setId:'kimr-santa'});
+    if (teamMode) await room.post('host', {action:'team-mode',enabled:true,count:2});
+    const newPage = await openTestBrowser(t), host = await newPage(room.host);
+    const pages = [];
+    for (const name of ['Anna','Boris']) {
+      const page = await newPage(room.player,true);
+      await joinFromPhone(page,name,'owl');
+      pages.push(page);
+    }
+    let phones = pages, recipientName = 'Boris';
+    if (teamMode) {
+      await host.click('#assign-teams');
+      await host.wait('document.querySelectorAll(".team-roster-card").length === 2','team roster');
+      const {teams} = await room.snapshot();
+      phones = teams.map(team=>pages[team.captainId]);
+      for (const team of teams) {
+        await phones[team.id].fill('#team-name','Squad '+team.id);
+        await phones[team.id].click('#team-profile-form button');
+        await phones[team.id].contains('#team-info','Squad '+team.id);
+      }
+      recipientName = 'Squad 1';
+    }
+    await host.click('#start-game');
+    await host.wait('Boolean(document.querySelector("[data-card=\\"7\\"]")?.getClientRects().length && !document.querySelector("#dialog").open)','board');
+    await host.click('[data-card="7"]');
+    await host.contains('#dialog','Кто открыл плитку?');
+    await host.click('#close');
+    assert.equal((await room.snapshot()).question,null);
+    await host.click('[data-card="7"]');
+    await host.click('[data-player="0"]');
+    await phones[1].wait(phones[1].ready('#buzz'),'recipient buzzer');
+    assert.deepEqual((await room.snapshot()).question.eligible,[1]);
+    assert.equal(await phones[0].evaluate(phones[0].ready('#buzz')),false);
+    await phones[1].click('#buzz');
+    await host.contains('#who-answers',recipientName);
+    await host.reload();
+    await host.contains('#who-answers',recipientName);
+    await host.click('#correct');
+    await host.click('#commit');
+    assert.deepEqual(await scores(host),[0,300]);
+    assert.equal(await host.evaluate('document.querySelector("[data-card=\\"7\\"]").disabled'),true);
+  });
+}

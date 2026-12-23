@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { appendFileSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
+const { summarize } = require('./browser-coverage.cjs');
 
 function badge(label, value, color) {
   const labelWidth = 12 + label.length * 7;
@@ -42,13 +43,20 @@ module.exports = async function* report(source) {
     path: path.relative(coverage.workingDirectory, file.path).split(path.sep).join('/'),
     lines: lineCoverage(file),
   }));
-  const metrics = { version, node: process.version, tests, lines, files };
+  const branches = { covered: coverage.totals.coveredBranchCount, total: coverage.totals.totalBranchCount, percent: coverage.totals.coveredBranchPercent };
+  const functions = { covered: coverage.totals.coveredFunctionCount, total: coverage.totals.totalFunctionCount, percent: coverage.totals.coveredFunctionPercent };
+  const browser = summarize(process.env.TRIVIA_BROWSER_COVERAGE_DIR);
+  assert.ok(files.find(file=>file.path==='server.js')?.lines.percent >= 80, 'Server line coverage below 80%');
+  assert.ok(files.find(file=>file.path==='core/room-state.cjs')?.lines.percent >= 70, 'Ledger line coverage below 70%');
+  for (const name of ['core/app.js','core/player.js','studio/ui/main.js'])
+    assert.ok(browser.files.find(file=>file.path===name)?.covered > 0, 'No browser execution recorded for '+name);
+  const metrics = { version, node: process.version, tests, lines, branches, functions, files, browser };
   writeFileSync('ci-metrics/coverage-summary.json', JSON.stringify(metrics, null, 2) + '\n');
   writeFileSync('ci-metrics/badge-tests.svg', badge('tests', `${tests.passed}/${tests.tests} passed`, '#237746'));
-  writeFileSync('ci-metrics/badge-coverage.svg', badge('JS lines', `${lines.percent}%`, '#245caa'));
+  writeFileSync('ci-metrics/badge-coverage.svg', badge('Node lines', `${lines.percent}%`, '#245caa'));
   writeFileSync('ci-metrics/badge-version.svg', badge('release', `v${version}`, '#245caa'));
 
-  const heading = `## CI metrics\n\n- Tests passed: ${tests.passed}/${tests.tests}\n- JavaScript line coverage: **${lines.percent}%** (${lines.covered}/${lines.total} lines)\n`;
+  const heading = `## CI metrics\n\n- Tests passed: ${tests.passed}/${tests.tests}\n- Node line coverage: **${lines.percent}%** (${lines.covered}/${lines.total} lines)\n- Chromium nonblank line coverage: **${browser.percent}%** (${browser.covered}/${browser.total} lines)\n`;
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, heading);
   yield heading;
 };

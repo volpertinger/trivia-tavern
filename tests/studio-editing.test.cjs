@@ -1,4 +1,5 @@
 'use strict';
+const browserCoverage = require('./browser-coverage.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
@@ -175,8 +176,8 @@ test('Chromium editor creates full topic, previews, edits, duplicates, removes a
   const f=await diskFixture(t),workspace=await openWorkspace(f),studio=await startStudio({workspace});t.after(()=>studio.close());
   const profile=await fs.mkdtemp(path.join(os.tmpdir(),'trivia-editor-browser-'));
   const chrome=spawn(browser,['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-  const exited=once(chrome,'close');let socket;
-  t.after(async()=>{socket?.close();chrome.kill();await exited;await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});});
+  const exited=once(chrome,'close');let socket, coveragePage;
+  t.after(async()=>{try{if(coveragePage)await browserCoverage.flush(coveragePage);}finally{socket?.close();chrome.kill();await exited;await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}});
   let port;await waitUntil(async()=>{try{port=(await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0].trim();return port;}catch(e){if(e.code==='ENOENT')return false;throw e;}},'DevTools');
   const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
   socket=new WebSocket(tabs.find(x=>x.type==='page').webSocketDebuggerUrl);await once(socket,'open');
@@ -188,6 +189,7 @@ test('Chromium editor creates full topic, previews, edits, duplicates, removes a
   const click=async selector=>{await wait('Boolean(!document.querySelector("main[aria-busy=true]")&&document.querySelector('+JSON.stringify(selector)+')&&!document.querySelector('+JSON.stringify(selector)+').disabled)',selector);await evalJS('document.querySelector('+JSON.stringify(selector)+').click()');};
   const fill=async(selector,value)=>evalJS('(()=>{const e=document.querySelector('+JSON.stringify(selector)+');e.value='+JSON.stringify(String(value))+';e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));})()');
   const saved=()=>wait('!document.querySelector("#editor-save")&&document.querySelector("#notice").textContent.includes("Сохранено")','saved');
+  coveragePage={call};await browserCoverage.start(coveragePage);
   await call('Page.navigate',{url:studio.loginUrl});
   await wait('document.querySelector(".stats")!==null','overview');
   await click('[data-view=topics]');await click('#new-topic');await fill('#edit-name','Новая тема');await fill('#edit-illustration','media/topics/cover.svg');
@@ -230,7 +232,7 @@ test('Chromium editor creates full topic, previews, edits, duplicates, removes a
   assert.ok((await workspace.journals()).length);
   // Reload with an autosaved form: the JS beforeunload dialog is accepted.
   await call('Page.enable');socket.addEventListener('message',event=>{const m=JSON.parse(event.data);if(m.method==='Page.javascriptDialogOpening')call('Page.handleJavaScriptDialog',{accept:true});});
-  await call('Page.reload');await wait('document.querySelector("#recovery-journals")!==null','recovery list');
+  await browserCoverage.flush(coveragePage);await call('Page.reload');await wait('document.querySelector("#recovery-journals")!==null','recovery list');
   await evalJS('Array.from(document.querySelectorAll("#recovery-journals button")).find(b=>b.textContent==="Восстановить форму").click()');
   await wait('document.querySelector("#edit-answer")?.value==="Новый ответ"','restored text');
   await click('#editor-save');await saved();

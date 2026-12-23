@@ -5,7 +5,9 @@ const { spawn, execFileSync } = require('node:child_process');
 const { once } = require('node:events');
 const { createInterface } = require('node:readline');
 const { createServer, request } = require('node:http');
-const { resolve } = require('node:path');
+const { resolve, join } = require('node:path');
+const { mkdtemp, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const { test } = require('node:test');
 const { setTimeout: delay } = require('node:timers/promises');
 const { chromium, webkit, devices, _android } = require('playwright');
@@ -16,11 +18,15 @@ const engine = process.env.TRIVIA_MOBILE || 'chromium';
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: 30000 }).trim();
 
 async function room(t) {
-  const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1', TRIVIA_PACK: 'demo' };
+  const workspace = await mkdtemp(join(tmpdir(), 'trivia-mobile-studio-'));
+  const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1', TRIVIA_PACK: 'demo', TRIVIA_STUDIO_HOME: workspace };
   delete env.TRIVIA_SETUP;
   const child = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: ['pipe', 'pipe', 'inherit'] });
   const closed = once(child, 'close');
-  t.after(async () => { child.stdin.end(); await closed; });
+  t.after(async () => {
+    try { child.stdin.end(); await closed; }
+    finally { await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+  });
   const lines = createInterface({ input: child.stdout });
   const [line] = await Promise.race([once(lines, 'line'), closed.then(([code]) => { throw Error('Server exited: ' + code); })]);
   lines.close();

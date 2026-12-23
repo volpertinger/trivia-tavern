@@ -16,7 +16,7 @@ const boot = compileFunction(
   ['room', 'playerIndices', 'game', 'heading', 'escapeText', 'open', 'player', 'el', 'close',
     'auctionRules', 'finalRules', 'adjudicate', 'canOpenFinal', 'finalForGame', 'stage', 'questionMarkup',
     'media', 'settings', 'startTimer', 'stopTimer', 'revealAnswer', 'publish', 'answerMarkup', 'commit', 'showResults',
-    'state']
+    'state', 'window']
 );
 
 function fixture() {
@@ -41,7 +41,7 @@ function fixture() {
     (...args) => turns.push(args), () => true, ['Final topic', 'Final question', 'Correct answer'],
     undefined, question => question, {}, { finalSeconds: 30 }, () => {}, () => {},
     () => { revealed = true; }, () => {}, answer => answer,
-    (...args) => outcomes.push(args), () => { results++; }, { names }
+    (...args) => outcomes.push(args), () => { results++; }, { names }, { TriviaTurnRules: require('../core/turns.js') }
   );
   function submit(...stakes) {
     inputs.splice(0, inputs.length, ...stakes);

@@ -4,7 +4,7 @@ Question Studio: применение сохранённой ревизии к �
 
 [![CI/CD в main](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml/badge.svg?branch=main&event=push)](https://github.com/volpertinger/trivia-tavern/actions/workflows/windows.yml?query=branch%3Amain+event%3Apush)
 [![Тесты последнего выпуска](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-tests.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
-[![Покрытие строк JavaScript](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-coverage.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json)
+[![Покрытие строк Node](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-coverage.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json)
 [![Последний выпуск](https://raw.githubusercontent.com/volpertinger/trivia-tavern/ci-badges/badge-version.svg)](https://github.com/volpertinger/trivia-tavern/releases/latest)
 
 > **Дисклеймер.** Этот проект сделан через ИИ-агента. Местами код, вопросы и формулировки могут выглядеть как нейрослоп.
@@ -24,7 +24,9 @@ Question Studio: применение сохранённой ревизии к �
 
 ### macOS и Linux
 
-Автоматические релизы выпускаются для Windows x64 и arm64. На macOS и Linux запускайте игру из исходного кода с установленным Node.js (см. ниже).
+Автоматические релизы выпускаются для Windows x64 и arm64. На macOS и Linux запускайте игру из исходного кода с установленным Node.js (см. ниже); CI проверяет запуск исходников на обеих платформах.
+
+[Актуальная архитектура](docs/architecture.md) · [Матрица проверок и покрытия](docs/testing.md).
 
 ### Запуск из исходников
 

@@ -1,4 +1,5 @@
 'use strict';
+const browserCoverage = require('./browser-coverage.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 const {openWorkspace}=require('../studio/services/workspace.cjs');
 const {planEdits}=require('../studio/services/editing.cjs');
@@ -57,8 +58,8 @@ test('Chromium builds and promotes ordered set through local editor',{skip:!brow
  const source=path.join(temp,'install'),directory=path.join(temp,'workspace'),d=make();
  for(const [name,value] of Object.entries({'question-bank/bank.json':JSON.stringify(d.bank),'question-bank/additional-questions.json':JSON.stringify(d.archive),'games/polnoch/questions/sets.json':JSON.stringify(d.setsByPack.polnoch),'question-bank/media/topics/cover.svg':'<svg xmlns="http://www.w3.org/2000/svg"></svg>'})){const file=path.join(source,name);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,value);}
  const w=await openWorkspace({source,directory}),studio=await startStudio({workspace:w});t.after(()=>studio.close());
- const profile=await fs.mkdtemp(path.join(os.tmpdir(),'studio-set-chrome-')),chrome=spawn(browser,['--headless','--no-sandbox','--disable-gpu','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'}),exited=once(chrome,'close');let socket;
- t.after(async()=>{socket?.close();chrome.kill();await exited;await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});});
+ const profile=await fs.mkdtemp(path.join(os.tmpdir(),'studio-set-chrome-')),chrome=spawn(browser,['--headless','--no-sandbox','--disable-gpu','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'}),exited=once(chrome,'close');let socket, coveragePage;
+ t.after(async()=>{try{if(coveragePage)await browserCoverage.flush(coveragePage);}finally{socket?.close();chrome.kill();await exited;await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}});
  const wait=async(fn)=>{const end=Date.now()+20000;while(Date.now()<end){if(await fn())return;await delay(60);}assert.fail('UI timed out');};
  let port;await wait(async()=>{try{port=(await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0].trim();return port;}catch(e){if(e.code==='ENOENT')return false;throw e;}});
  const tabs=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();socket=new WebSocket(tabs.find(x=>x.type==='page').webSocketDebuggerUrl);await once(socket,'open');
@@ -67,7 +68,8 @@ test('Chromium builds and promotes ordered set through local editor',{skip:!brow
  const ev=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.text);return r.result.value;};
  const click=async expr=>{await wait(()=>ev('Boolean('+expr+')'));await ev(expr+'.click()');};
  const fill=async(id,value)=>ev('(()=>{const e=document.getElementById('+JSON.stringify(id)+');e.value='+JSON.stringify(value)+';e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));})()');
- await call('Page.navigate',{url:studio.loginUrl});await wait(()=>ev('document.querySelector(".stats")!==null'));await click('document.querySelector("[data-view=sets]")');
+ coveragePage={call};await browserCoverage.start(coveragePage);
+  await call('Page.navigate',{url:studio.loginUrl});await wait(()=>ev('document.querySelector(".stats")!==null'));await click('document.querySelector("[data-view=sets]")');
  await click('Array.from(document.querySelectorAll("main button")).find(b=>b.textContent==="+ Набор")');
  await fill('edit-set-name','Browser set');await click('Array.from(document.querySelectorAll("main button")).find(b=>b.textContent==="+ Раунд")');
  for(let i=0;i<5;i++)await fill('edit-round-0-'+i,'topic-'+i);
@@ -90,3 +92,13 @@ test('editing text on a linked set preserves its optional final image',()=>{
  assert.equal(r.data.drafts[0].final.source,'source');
  assert.throws(()=>plan(r.data,{type:'promoteSet',pack:'polnoch',setId:'draft-a',set:{final:{...final,image:{src:'../outside.jpg',alt:'Bad'}}}}));
 });
+
+ test('drafts may overlap, promotion is atomic and playable sets cannot overlap',()=>{
+ const base=make();
+ const first=apply(base,{type:'upsertSet',pack:'polnoch',set:{name:'First',rounds,final}});
+ const promoted=apply(first.data,{type:'promoteSet',pack:'polnoch',setId:first.mappings[0].id});
+ const second=apply(promoted.data,{type:'upsertSet',pack:'polnoch',set:{name:'Second',rounds,final}});
+ const before=structuredClone(second.data);
+ assert.throws(()=>apply(second.data,{type:'promoteSet',pack:'polnoch',setId:second.mappings[0].id}),error=>error.code==='schema' && JSON.stringify(error).includes('set.sharedTopic'));
+ assert.deepEqual(second.data,before);
+ });
