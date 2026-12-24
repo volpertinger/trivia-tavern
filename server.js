@@ -176,6 +176,25 @@ function pinnedCatalog(setId) {
   }
   return buildCatalog(content, window.gameQuestionBank, window.gameQuestionSets, setId);
 }
+
+// Validate the exact set requested by the launcher, including in test mode.
+// A damaged installation must not start a room with missing topic pictures.
+function validateLaunchCovers(set) {
+  const bytes = pinnedContent.get(pack + 'questions.js');
+  if (!bytes) throw new Error('Не удалось загрузить банк тем набора «' + set.name + '».');
+  const window = {};
+  compileFunction(bytes.toString('utf8'), ['window'])(window);
+  const topics = new Map((window.gameQuestionBank?.topics ?? []).map(topic => [topic.id, topic]));
+  const base = 'http://localhost' + pack;
+  for (const id of set.rounds.flatMap(round => round.themeIds)) {
+    const src = topics.get(id)?.illustration;
+    const url = typeof src === 'string' && URL.canParse(src, base) ? new URL(src, base) : null;
+    if (!url || url.origin !== 'http://localhost' || !url.pathname.startsWith('/question-bank/media/topics/') ||
+        !isPublicImage(url.pathname) || !pinnedContent.get(url.pathname)?.length) {
+      throw new Error('Набор «' + set.name + '»: не найдена иллюстрация темы «' + id + '».');
+    }
+  }
+}
 let started = false;
 let eventVersion = 0;
 // Only short-lived logical mutations are cached, not timer/scene publications
@@ -789,6 +808,7 @@ async function start() {
     const max = isPlayableSet(selected) ? selected.rounds.length : 0;
     const backgrounds = [null, 'classic', 'winter', 'travelers', 'royal', 'magic'];
     if (!max) throw new Error('Проверьте сценарий: выбранный набор не готов к игре.');
+    validateLaunchCovers(selected);
     // Older launchers still send the former fields; retain the wire format
     // for compatibility, but the browser always plays the entire named set.
     const legacy = Object.hasOwn(choice, 'count');

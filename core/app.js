@@ -321,7 +321,8 @@
       button.disabled = !bankMode || !rounds[roundIndex + direction] || Boolean(current.final);
       button.onclick = () => changeRound(direction);
     }
-    el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
+    const setName = bankMode ? (preparedById.get(questionSetup?.setId) || defaultSet)?.name : '';
+    el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText([setName, activeRound?.title || 'Раунд'].filter(Boolean).join(' · ')) + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
       '<div class="column"><div class="category">' +
       (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="' + escapeText(cover.alt || '') + '">' : '') +
       '<span class="category-name" title="' + escapeText(title) + '">' + escapeText(title) + '</span></div>' + columnCards.map(({ id, price }) => {
@@ -446,6 +447,13 @@
     activateRounds(nextRounds);
     save();
     return true;
+  }
+
+  function needsLaunchSetup(view) {
+    const setId = view.launchSetup?.setId;
+    const selected = setId === 'random' ? 'polnoch-complete' : setId;
+    return bankMode && Boolean(selected) &&
+      (questionSetup?.roomId !== view.roomId || questionSetup?.setId !== selected);
   }
 
   // Only currently visible, enabled actions can be invoked with a shortcut.
@@ -1041,7 +1049,7 @@
       scene.answerImage = resolveAnswerImage(image, card.answerImage);
       const revealed = el('revealed-clue');
       revealed.innerHTML = answerMarkup(card.answer, image, false, true, card.answerImage);
-      revealed.querySelector('.answer').insertAdjacentHTML('afterend', deltaSummary(deltas));
+      revealed.querySelector('.host-answer').insertAdjacentHTML('beforeend', deltaSummary(deltas));
       const content = body.querySelector('.question-content');
       content.querySelector('.clue').hidden = true;
       content.append(revealed);
@@ -2104,7 +2112,7 @@
       roomMembers = view.players;
       profiles = teamGame && view.started ? view.teams : view.players;
       settings = view.settings;
-      if (!view.started && bankMode && view.launchSetup && questionSetup?.roomId !== view.roomId) {
+      if (!view.started && needsLaunchSetup(view)) {
         const { setId } = view.launchSetup;
         applyQuestionSetup(setId, null, view.roomId);
         render();
@@ -2129,7 +2137,7 @@
       const openingShown = Boolean(intro);
       if (openingShown) finishIntro();
       // A launcher can already have started when this browser first loads.
-      if (bankMode && view.boardVersion === undefined && view.launchSetup && questionSetup?.roomId !== view.roomId) {
+      if (view.boardVersion === undefined && needsLaunchSetup(view)) {
         applyQuestionSetup(view.launchSetup.setId, null, view.roomId);
       }
       loadingRoom = true;

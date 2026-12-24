@@ -100,7 +100,7 @@ body:has(#host-game) {
   line-height: 1.12;
 }
 #host-game .category-name { -webkit-line-clamp: 3; text-wrap: balance; }
-#host-game .category .topic-cover { flex: 0 1 42%; max-height: 42%; object-fit: contain; }
+#host-game .category .topic-cover { flex: 0 1 55%; max-height: 55%; object-fit: contain; }
 .question-content #dialog-title {
   color: var(--gold);
   font-size: clamp(1.2rem, 3.1vmin, 2.15rem);
@@ -113,12 +113,50 @@ body:has(#host-game) {
 }
 .question-content .question.medium { font-size: clamp(1.35rem, 3.35vmin, 2.6rem); }
 .question-content .question.long { font-size: clamp(1.25rem, 2.95vmin, 2.35rem); }
-.question-content .clue.with-photo { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(.6rem, 2vmin, 1.6rem); }
-.question-content .clue-photo { aspect-ratio: auto; max-height: 46dvh; object-fit: contain; background: var(--bg); }
-.question-content .clue-image-first .question { font-size: clamp(1.12rem, 2.7vmin, 1.9rem); }
-.question-content .clue-image-first .clue-photo { height: min(48dvh, 37rem); max-height: none; }
+.question-content .clue:is(.with-photo, .clue-image-first) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: start;
+  gap: .4rem;
+}
+.question-content .clue:is(.with-photo, .clue-image-first) .question {
+  text-align: center;
+  font-size: clamp(1.1rem, 2.5vmin, 1.75rem);
+  line-height: 1.23;
+}
+/* The shared display favors art. Size it against the available content area
+   rather than the viewport, which also contains fixed timer/host controls. */
+.question-content {
+  container-type: size;
+}
+.question-content :is(.clue-photo, .host-answer-photo) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: max(9rem, 72cqh);
+  max-height: none;
+  aspect-ratio: auto;
+  object-fit: contain;
+  background: var(--bg);
+}
+/* Test-mode answer illustrations replace the clue, just as in regular play.
+   Without a separate answer illustration the clue remains available. */
+.question-content:has(> #test-answer:not([hidden]) .host-answer-photo) > .clue {
+  display: none;
+}
+.question-content:has(> #test-answer:not([hidden]) .host-answer-photo) > #clock {
+  display: none;
+}
+.question-content .host-answer:has(.host-answer-photo) h3 {
+  margin: 0;
+}
 .question-content .host-answer h3 { color: var(--muted); font-size: clamp(.95rem, 2.2vmin, 1.3rem); }
 .question-content .host-answer .answer { font-size: clamp(1.4rem, 3.7vmin, 2.7rem); line-height: 1.25; }
+.question-content .host-answer:has(.host-answer-photo) .answer {
+  font-size: clamp(1.1rem, 2.6vmin, 1.8rem);
+  padding: .35rem .6rem;
+}
 .question-actions:has(.question-navigation) {
   --question-status-row: clamp(3.1rem, 6.4vmin, 4.5rem);
   grid-template-rows: var(--question-status-row) 3.4rem 2.9rem;
@@ -160,6 +198,5 @@ body:not(.room-game) .question-actions:has(.question-navigation) {
   #host-game .player { grid-template-columns: 1rem minmax(0, 1fr) auto; }
   #host-game .player .score-avatar { display: none; }
   #host-game .player output { font-size: .9rem; }
-  .question-content .clue.with-photo { grid-template-columns: 1fr; }
 }
 
