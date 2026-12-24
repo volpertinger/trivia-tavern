@@ -120,8 +120,10 @@ for (const setId of ['kimr-santa', 'mighty-russian-santa']) {
     for (const [i, round] of set.rounds.entries()) {
       if (i) {
         await host.click('#next-round');
-        await host.wait('Boolean(document.querySelector("#intro-preview .intro-photo")?.naturalWidth)', 'decoded round introduction');
-        const cover = await host.evaluate('new URL(document.querySelector("#intro-preview .intro-photo").currentSrc).pathname');
+        // A closed dialog retains the previous round's markup. Wait for the
+        // new, visible introduction before checking the decoded cover.
+        await host.wait('Boolean(document.querySelector("#dialog[open] #intro-preview .intro-photo")?.naturalWidth)', 'decoded round introduction');
+        const cover = await host.evaluate('new URL(document.querySelector("#dialog[open] #intro-preview .intro-photo").currentSrc).pathname');
         assert.ok(round.themeIds.some(id => cover === '/question-bank/' + topics.get(id).illustration), cover);
         await host.wait(boardReady, 'next board');
       }
