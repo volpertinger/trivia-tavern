@@ -67,7 +67,7 @@ async function openTestBrowser(t) {
   const control = await debuggerConnection(version.webSocketDebuggerUrl);
   connections.push(control);
 
-  return async function newPage(url, mobile = false) {
+  return async function newPage(url, mobile = false, viewport = {}) {
     const { browserContextId } = await control.call('Target.createBrowserContext');
     const { targetId } = await control.call('Target.createTarget', { url: 'about:blank', browserContextId });
     const target = await eventually(async () => {
@@ -79,7 +79,7 @@ async function openTestBrowser(t) {
     await browserCoverage.start(page);
     coveragePages.push(page);
     await page.call('Emulation.setDeviceMetricsOverride', {
-      width: mobile ? 360 : 1280, height: mobile ? 640 : 720, deviceScaleFactor: 1, mobile,
+      width: mobile ? 360 : 1280, height: mobile ? 640 : 720, deviceScaleFactor: 1, mobile, ...viewport,
     });
     async function evaluate(expression) {
       const result = await page.call('Runtime.evaluate', { expression, returnByValue: true });

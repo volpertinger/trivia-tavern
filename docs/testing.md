@@ -22,6 +22,7 @@
 - Комнаты и реальные браузеры: `node --test tests/room.test.cjs`.
 - Только сквозные браузерные партии: `node --test --test-name-pattern="real browser" tests/room.test.cjs`.
 - Размеры интерфейса: `node --test tests/viewport.test.cjs`.
+- Реальные JPEG-обложки обоих наборов Санты в тестовом режиме, выбор сценария после восстановления, недостающий файл и размер изображения до/после раскрытия на общем экране 1280 × 720 и 1920 × 1080: `node --test tests/projector-media.test.cjs`.
 - Музыка и оформление: `node --test tests/music.test.cjs tests/appearance.test.cjs`.
 
 Браузерные проверки требуют Chrome, Chromium или Edge. При нестандартной установке задайте путь к исполняемому файлу в `TRIVIA_BROWSER`. Вне CI при отсутствии браузера такие тесты пропускаются; в CI его наличие обязательно.
