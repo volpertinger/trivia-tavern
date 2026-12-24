@@ -140,7 +140,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:40:08.139Z"
+      "masteredDate": "2026-12-16T19:40:08.139Z",
+      "defaultEnabled": false
     },
     {
       "id": "list",
@@ -275,7 +276,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:40:21.477Z"
+      "masteredDate": "2026-12-16T19:40:21.477Z",
+      "defaultEnabled": false
     },
     {
       "id": "snowfall",
@@ -410,7 +412,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:40:35.217Z"
+      "masteredDate": "2026-12-16T19:40:35.217Z",
+      "defaultEnabled": false
     },
     {
       "id": "estimate",
@@ -545,7 +548,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:40:48.420Z"
+      "masteredDate": "2026-12-16T19:40:48.420Z",
+      "defaultEnabled": false
     },
     {
       "id": "travelers",
@@ -680,7 +684,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:41:02.505Z"
+      "masteredDate": "2026-12-16T19:41:02.505Z",
+      "defaultEnabled": false
     },
     {
       "id": "starlight",
@@ -815,7 +820,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:41:17.148Z"
+      "masteredDate": "2026-12-16T19:41:17.148Z",
+      "defaultEnabled": false
     },
     {
       "id": "candles",
@@ -950,7 +956,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:41:31.684Z"
+      "masteredDate": "2026-12-16T19:41:31.684Z",
+      "defaultEnabled": false
     },
     {
       "id": "final",
@@ -1085,7 +1092,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:41:45.266Z"
+      "masteredDate": "2026-12-16T19:41:45.266Z",
+      "defaultEnabled": false
     },
     {
       "id": "intro",
@@ -1220,7 +1228,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:42:00.556Z"
+      "masteredDate": "2026-12-16T19:42:00.556Z",
+      "defaultEnabled": false
     },
     {
       "id": "toast",
@@ -1355,7 +1364,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:42:14.444Z"
+      "masteredDate": "2026-12-16T19:42:14.444Z",
+      "defaultEnabled": false
     },
     {
       "id": "opening",
@@ -1494,7 +1504,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:42:15.088Z"
+      "masteredDate": "2026-12-16T19:42:15.088Z",
+      "defaultEnabled": true
     },
     {
       "id": "round-transition",
@@ -1629,7 +1640,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:42:15.570Z"
+      "masteredDate": "2026-12-16T19:42:15.570Z",
+      "defaultEnabled": true
     },
     {
       "id": "topics",
@@ -1759,7 +1771,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:42:17.422Z"
+      "masteredDate": "2026-12-16T19:42:17.422Z",
+      "defaultEnabled": true
     },
     {
       "id": "question-timeout",
@@ -1892,7 +1905,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:42:17.719Z"
+      "masteredDate": "2026-12-16T19:42:17.719Z",
+      "defaultEnabled": true
     },
     {
       "id": "answer-timeout",
@@ -2023,7 +2037,8 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:42:17.977Z"
+      "masteredDate": "2026-12-16T19:42:17.977Z",
+      "defaultEnabled": true
     },
     {
       "id": "game-end",
@@ -2164,9 +2179,84 @@
         ],
         "listened": false
       },
-      "masteredDate": "2026-12-16T19:42:19.236Z"
+      "masteredDate": "2026-12-16T19:42:19.236Z",
+      "defaultEnabled": true
+    },
+    {
+      "id": "cat-jazz",
+      "title": "01. Кошачий джаз в таверне",
+      "kind": "background",
+      "defaultEnabled": true,
+      "file": "background/cat-jazz.mp3",
+      "duration": 60,
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitDepth": 16,
+      "bytes": 1201155,
+      "sha256": "b9f83464866cc5dee002ec18934271acb3107612d0a1a262dfeac2dd40d0f0a0",
+      "provider": "OpenAI Sound",
+      "generationDate": "2026-12-24",
+      "source": {
+        "file": "music-60s-8877180e5e8a.wav",
+        "sha256": "499371ae847b9c3397c2666e8f193fe914a39698574cb5278439ec8269e2f425",
+        "duration": 60
+      },
+      "codec": "mp3",
+      "bitrate": 160000,
+      "bpm": 84,
+      "mastering": {
+        "policy": {
+          "target": -20,
+          "truePeak": -2,
+          "bitrate": "160k",
+          "rate": 44100,
+          "channels": 2
+        },
+        "filter": "loudnorm=I=-20:TP=-2:LRA=11",
+        "after": {
+          "input_tp": "-2.45"
+        },
+        "listened": false
+      }
+    },
+    {
+      "id": "cat-clarinet",
+      "title": "02. Кларнет и кот после полуночи",
+      "kind": "background",
+      "defaultEnabled": true,
+      "file": "background/cat-clarinet.mp3",
+      "duration": 60,
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitDepth": 16,
+      "bytes": 1201155,
+      "sha256": "e381faf142236d546f3776ed3741169bed9dcad7c26f70082f491c31db869119",
+      "provider": "OpenAI Sound",
+      "generationDate": "2026-12-24",
+      "source": {
+        "file": "music-60s-a8d84b225f7d.wav",
+        "sha256": "1d2d7749232e408b20d0220bf65ab21dd5830aec7b3a7ddc8d68e9d053e25330",
+        "duration": 60
+      },
+      "codec": "mp3",
+      "bitrate": 160000,
+      "bpm": 86,
+      "mastering": {
+        "policy": {
+          "target": -20,
+          "truePeak": -2,
+          "bitrate": "160k",
+          "rate": 44100,
+          "channels": 2
+        },
+        "filter": "loudnorm=I=-20:TP=-2:LRA=11",
+        "after": {
+          "input_tp": "-7.76"
+        },
+        "listened": false
+      }
     }
   ],
-  "runtimeBytes": 41869774,
+  "runtimeBytes": 44272084,
   "masterArchive": "trivia-tavern-music-stage3-masters.zip"
 }

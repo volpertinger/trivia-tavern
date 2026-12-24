@@ -74,7 +74,8 @@ window.quizStage = (() => {
   applyMusicVolume();
 
   const catalog = music?.catalog ?? [];
-  let preferences = { version: 2, enabled: catalog.map(track => track.id), muted: false };
+  const defaultTracks = catalog.filter(track => track.defaultEnabled !== false).map(track => track.id);
+  let preferences = { version: 3, enabled: [...defaultTracks], muted: false };
   try {
     const saved = JSON.parse(localStorage.getItem(musicKey));
     if (window.TriviaMusicEvents) preferences = window.TriviaMusicEvents.preferences(saved,catalog);
@@ -82,7 +83,8 @@ window.quizStage = (() => {
   } catch {}
   let enabledTracks = preferences.enabled;
   muted = preferences.muted;
-  const saveMusic = () => { try { localStorage.setItem(musicKey, JSON.stringify({version:2,enabled:enabledTracks,muted})); } catch {} };
+  let launchRoomId = preferences.launchRoomId;
+  const saveMusic = () => { try { localStorage.setItem(musicKey, JSON.stringify({version:3,enabled:enabledTracks,muted,launchRoomId})); } catch {} };
   saveMusic();
   music?.setPlaylist(enabledTracks);
   let appearance = normalize(typeof gameContent !== 'undefined' ? gameContent.appearance : undefined);
@@ -228,6 +230,14 @@ window.quizStage = (() => {
     try { localStorage.setItem(volumeKey, JSON.stringify(volume)); } catch {}
     syncMusicControls();
   }
+  function applyLaunchMusic(ids, roomId) {
+    if (!music || !Array.isArray(ids) || typeof roomId !== 'string' || launchRoomId === roomId) return;
+    launchRoomId = roomId;
+    enabledTracks = catalog.filter(track => track.kind === 'background' ? ids.includes(track.id) : enabledTracks.includes(track.id)).map(track => track.id);
+    saveMusic();
+    music.setPlaylist(enabledTracks);
+    syncMusicControls();
+  }
   function openMusicSettings() {
     const panel = document.createElement('dialog');
     panel.className = 'appearance-dialog';
@@ -262,7 +272,7 @@ window.quizStage = (() => {
       }
     };
     panel.querySelector('[data-reset]').onclick = () => {
-      enabledTracks = catalog.map(track => track.id);
+      enabledTracks = [...defaultTracks];
       changeVolume(100);
       applyPlaylist();
       fill();
@@ -291,5 +301,5 @@ window.quizStage = (() => {
   function cue(id,key) { if (!muted) music?.cue?.(id,key); }
   function cancelEvents() { music?.cancelEvents?.(); }
   function newGame() { music?.newGame?.(); activeRound = undefined; phase = undefined; }
-  return { connect, play, cue, cancelEvents, newGame, publish, renderIntro, setAnswering, mountQuestionControls, get showAnswerImages() { return appearance.showAnswerImages; } };
+  return { connect, openMusicSettings, applyLaunchMusic, play, cue, cancelEvents, newGame, publish, renderIntro, setAnswering, mountQuestionControls, get showAnswerImages() { return appearance.showAnswerImages; } };
 })();

@@ -355,7 +355,8 @@
     open(heading('Настройки игры') + '<p>Значения действуют для этой игры. При следующем запуске загрузятся настройки из settings.json.</p>' +
       '<form id="game-settings" class="stake">' + fields.map(([key, label, min, max]) =>
         '<label>' + label + '<input name="' + key + '" type="number" required min="' + min + '" max="' + max + '" value="' + Number(settings[key]) + '"></label>'
-      ).join('') + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить настройки</button></div><p id="settings-error" role="alert"></p></form>');
+      ).join('') + (stage?.openMusicSettings ? '<button type="button" id="configure-music" aria-haspopup="dialog">Выбор музыки и звуков</button>' : '') + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить настройки</button></div><p id="settings-error" role="alert"></p></form>');
+    if (el('configure-music')) el('configure-music').onclick = () => stage.openMusicSettings();
     el('cancel-settings').onclick = close;
     el('game-settings').onsubmit = async event => {
       event.preventDefault();
@@ -2112,6 +2113,7 @@
       roomMembers = view.players;
       profiles = teamGame && view.started ? view.teams : view.players;
       settings = view.settings;
+      stage?.applyLaunchMusic?.(view.launchSetup?.musicTracks, view.roomId);
       if (!view.started && needsLaunchSetup(view)) {
         const { setId } = view.launchSetup;
         applyQuestionSetup(setId, null, view.roomId);

@@ -2553,3 +2553,17 @@ test('real browser completes every tile in two rounds and settles the final with
   assert.equal(new Set(recovered.board.game.played).size,50);
   assert.deepEqual(recovered.board.game.scores,expected);
 });
+
+// The launcher uses stable catalog IDs; an empty list disables all background audio.
+test('launcher passes selected background tracks through the room snapshot', { timeout: 15000 }, async t => {
+  for (const musicTracks of [['cat-jazz','quiz'],[]]) {
+    const setup = {setId:'kimr-santa',musicTracks};
+    const {snapshot}=await launch(t,'polnoch',undefined,root,setup);
+    assert.deepEqual((await snapshot()).launchSetup,setup);
+  }
+});
+test('launcher rejects unknown tracks, cue IDs and duplicate selections', { timeout: 15000 }, async t => {
+  for (const musicTracks of [['unknown'],['opening'],['cat-jazz','cat-jazz']]) {
+    await assert.rejects(launch(t,'polnoch',undefined,root,{setId:'kimr-santa',musicTracks}),/Server exited before startup/);
+  }
+});

@@ -773,7 +773,8 @@ const server = http.createServer(async (req, res) => {
 
 async function start() {
   const soundtrack = await fs.readFile(path.join(__dirname,'core/assets/music/manifest.json'),'utf8').catch(error => { if (error.code === 'ENOENT') return null; throw error; });
-  if (soundtrack) for (const asset of JSON.parse(soundtrack).assets || []) {
+  const soundtrackAssets = soundtrack ? JSON.parse(soundtrack).assets || [] : [];
+  for (const asset of soundtrackAssets) {
     if (/^(background|cues)\/[a-z]+(?:-[a-z]+)*\.mp3$/.test(asset.file)) publicFiles.add('/core/assets/music/' + asset.file);
   }
   // Legacy/minimal installations can run the supplied bank without Studio.
@@ -823,6 +824,12 @@ async function start() {
       ? { setId: choice.setId, count: choice.count, background: choice.background, prefer: choice.prefer }
       : { setId: selected.id };
     if (choice.testMode) launchSetup = { ...launchSetup, testMode: true, startFinal: choice.startFinal === true };
+    if (choice.musicTracks != null) {
+      const allowed = new Set(soundtrackAssets.filter(asset => asset.kind === 'background').map(asset => asset.id));
+      if (!Array.isArray(choice.musicTracks) || new Set(choice.musicTracks).size !== choice.musicTracks.length ||
+          choice.musicTracks.some(id => !allowed.has(id))) throw new Error('Invalid background music selection');
+      launchSetup.musicTracks = choice.musicTracks;
+    }
   }
   server.listen(port, '0.0.0.0', announce);
 }

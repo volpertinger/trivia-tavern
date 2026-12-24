@@ -68,6 +68,9 @@ internal sealed class Launcher : Form
     private readonly Label networkNote = new Label();
     private readonly CheckBox testMode = new CheckBox { Text = "Тестовый режим (можно без игроков)", AutoSize = true };
     private readonly CheckBox startFinal = new CheckBox { Text = "Сразу открыть финал", AutoSize = true, Enabled = false };
+    private readonly CheckedListBox musicTracks = new CheckedListBox { CheckOnClick = true, Width = 435, Height = 118 };
+    private readonly List<string> musicIds = new List<string>();
+    private bool musicCatalogLoaded;
     private readonly ComboBox scenario = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 245 };
     private readonly FlowLayoutPanel setup = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true,
         AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.TopDown, WrapContents = false };
@@ -116,6 +119,7 @@ internal sealed class Launcher : Form
         hostQr.Height = 163;
         hostQr.SizeMode = PictureBoxSizeMode.CenterImage;
         LoadScenarios();
+        LoadMusicCatalog();
         Activated += delegate { if (server == null) LoadScenarios(); };
 
         var buttons = ActionRow();
@@ -353,6 +357,48 @@ internal sealed class Launcher : Form
         testMode.CheckedChanged += delegate { startFinal.Enabled = testMode.Checked; if (!testMode.Checked) startFinal.Checked = false; };
     }
 
+    private void LoadMusicCatalog()
+    {
+        try
+        {
+            var manifest = (Dictionary<string, object>)serializer.DeserializeObject(
+                File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "core", "assets", "music", "manifest.json")));
+            var assets = (object[])manifest["assets"];
+            // Show enabled-by-default tracks first; retain manifest order within each group.
+            foreach (bool enabled in new[] { true, false })
+                foreach (var value in assets)
+                {
+                    var asset = (Dictionary<string, object>)value;
+                    if ((string)asset["kind"] != "background") continue;
+                    object flag;
+                    bool defaultEnabled = !asset.TryGetValue("defaultEnabled", out flag) || (bool)flag;
+                    if (defaultEnabled != enabled) continue;
+                    musicIds.Add((string)asset["id"]);
+                    musicTracks.Items.Add((string)asset["title"], enabled);
+                }
+            musicCatalogLoaded = true;
+            setup.Controls.Add(new Label { Text = "Фоновая музыка (выберите треки)", AutoSize = true });
+            setup.Controls.Add(musicTracks);
+        }
+        catch (Exception error)
+        {
+            if (!(error is IOException || error is ArgumentException || error is InvalidOperationException ||
+                error is InvalidCastException || error is KeyNotFoundException)) throw;
+            musicTracks.Items.Clear();
+            musicIds.Clear();
+            setup.Controls.Add(new Label { Text = "Музыку можно выбрать на общем экране", AutoSize = true });
+        }
+    }
+
+    private string[] SelectedMusicTracks()
+    {
+        if (!musicCatalogLoaded) return null;
+        var result = new List<string>();
+        for (int i = 0; i < musicIds.Count; i++)
+            if (musicTracks.GetItemChecked(i)) result.Add(musicIds[i]);
+        return result.ToArray();
+    }
+
     private static Bitmap DrawQr(string matrix)
     {
         string[] rows = matrix.Split('/');
@@ -473,7 +519,8 @@ internal sealed class Launcher : Form
             info.EnvironmentVariables["TRIVIA_SETUP"] = serializer.Serialize(new {
                 setId = scenarioIds[scenario.SelectedIndex],
                 testMode = testMode.Checked,
-                startFinal = testMode.Checked && startFinal.Checked
+                startFinal = testMode.Checked && startFinal.Checked,
+                musicTracks = SelectedMusicTracks()
             });
         }
         setup.Enabled = false;

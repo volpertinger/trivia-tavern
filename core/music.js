@@ -5,8 +5,8 @@ window.quizMusic = (() => {
   const backgroundIds = catalog.filter(track => track.kind === 'background').map(track => track.id);
   const cueIds = catalog.filter(track => track.kind === 'cue').map(track => track.id);
   const musicUrl = file => location.protocol === 'file:' ? '../../core/assets/music/' + file : '/core/assets/music/' + file;
-  let enabled = new Set(catalog.map(track => track.id));
-  let queue = [...backgroundIds], index = 0, background, cue, active = false, endedGame = false;
+  let enabled = new Set(catalog.filter(track => track.defaultEnabled !== false).map(track => track.id));
+  let queue = backgroundIds.filter(id => enabled.has(id)), index = 0, background, cue, active = false, endedGame = false;
   let session = false, reportedSession = false;
   let generation = 0, cueGeneration = 0, volume = 1, answering = false, title = '', listener, transitioning = false;
   const seen = new Set();
