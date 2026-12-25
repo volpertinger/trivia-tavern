@@ -61,7 +61,7 @@ function openSetForm(root,pack,set,draft=null,recovered=null){
   const save=button('Сохранить черновик',()=>{mode='draft';saveEdit();});save.id='editor-save';
   const publish=button('Подтвердить готовность',()=>{mode='playable';saveEdit();});
   let mode='draft';
-  function build(){return {type:mode==='playable'?'promoteSet':'upsertSet',pack,...(set?{setId:set.id}:draft?{draftId:draft.id}:{}),...(mode==='draft'?{mode:'draft'}:{}),set:{name:name.value,description:description.value,rounds:structuredClone(rounds),final:{category:cat.value,question:q.value,answer:a.value,...(initial.final?.image?{image:structuredClone(initial.final.image)}:{})}}};}
+  function build(){return {type:mode==='playable'?'promoteSet':'upsertSet',pack,...(set?{setId:set.id}:draft?{draftId:draft.id}:{}),...(mode==='draft'?{mode:'draft'}:{}),set:{name:name.value,description:description.value,rounds:structuredClone(rounds),final:{category:cat.value,question:q.value,answer:a.value,...Object.fromEntries(['image','answerImage'].filter(k=>initial.final?.[k]).map(k=>[k,structuredClone(initial.final[k])]))}}};}
   const edit={id:recovered?.id??newRequestId(),baseRevision:recovered?.body.baseRevision??state.revision.id,build,message,save,dirty:!set,saving:false};activeEdit=edit;
   function dirty(){mode='draft';scheduleJournal(edit);}
   for(const control of [name,description,cat,q,a])control.addEventListener('input',dirty);

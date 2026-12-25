@@ -1831,16 +1831,38 @@ test('empty test room previews questions and starts directly at the final in a r
 });
 
 test('Mighty final preview loads the set-specific image in a real browser', browserRequired, async t => {
+ const sets=JSON.parse(await readFile(path.join(root,'games/polnoch/questions/sets.json'),'utf8'));
+ const final=sets.sets.find(set=>set.id==='mighty-russian-santa').final;
+ const cluePath='/question-bank/'+final.image.src;
+ const answerPath='/question-bank/'+final.answerImage.src;
+ assert.notEqual(cluePath,answerPath);
  const newPage=await openTestBrowser(t);
  const room=await launch(t,undefined,undefined,root,{setId:'mighty-russian-santa',testMode:true,startFinal:true});
  const host=await newPage(room.host);
  await host.click('#start-game');
  await host.wait('Boolean(document.querySelector("#test-answer"))','Mighty final preview');
  await host.wait('Boolean(document.querySelector(".clue-photo")?.naturalWidth)','Mighty final image loaded');
- assert.match(await host.evaluate('document.querySelector(".clue-photo").src'),/mighty-final\.jpg$/);
+ assert.equal(await host.evaluate('new URL(document.querySelector(".clue-photo").currentSrc).pathname'),cluePath);
+ assert.equal(await host.evaluate('Boolean(document.querySelector("#dialog[open] .host-answer-photo"))'),false);
+ const before=await eventually(async()=>{
+   const view=await room.snapshot();
+   return view.question&&!view.question.closed&&view.display?.scene?.image?view.display.scene:null;
+ },'public final clue');
+ assert.equal(new URL(before.image.src,room.host).pathname,cluePath);
+ assert.equal(before.answer,undefined);
+ assert.equal(before.answerImage,undefined);
  await host.click('#reveal');
  await host.wait('!document.querySelector("#test-answer").hidden','Mighty preview reveal acknowledged');
  assert.match(await host.evaluate('document.querySelector("#test-answer").textContent'),/Душ/);
+ await host.wait('Boolean(document.querySelector("#dialog[open] .host-answer-photo")?.naturalWidth)','Mighty final answer image loaded');
+ assert.equal(await host.evaluate('new URL(document.querySelector("#dialog[open] .host-answer-photo").currentSrc).pathname'),answerPath);
+ const after=await eventually(async()=>{
+   const view=await room.snapshot();
+   return view.question?.closed&&view.display?.scene?.answerImage?view.display.scene:null;
+ },'public revealed final image');
+ assert.equal(after.answer,final.answer);
+ assert.equal(after.answerImage.src,answerPath);
+ assert.equal(after.answerImage.alt,final.answerImage.alt);
 });
 
 test('keyed actions return the original receipt, reject changed payloads and explain a competing buzz', { timeout: 20_000 }, async t => {

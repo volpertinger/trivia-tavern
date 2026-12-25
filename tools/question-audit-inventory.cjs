@@ -98,8 +98,8 @@ function buildInventory(set, topics, { draft = false } = {}) {
       finalPresent: record(final),
     },
     scopeIssues, entries, final,
-    // Final image is currently a game-level media.final, never assume a
-    // field on the set is rendered. Audit against the actual game.
+    // Final image may be scenario-specific or a game-level fallback.
+    // Inspect final.image and final.answerImage against the actual game.
     finalImage: 'check-effective-game-media',
   };
 }

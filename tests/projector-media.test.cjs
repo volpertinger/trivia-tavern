@@ -179,3 +179,30 @@ for (const [viewport, topicIndex] of [
     await host.wait(boardReady, 'board after reveal');
   });
 }
+
+test('Mighty Santa reveals the original Shrek and final artwork only after the new clues', options, async t => {
+  const set = sets.find(item => item.id === 'mighty-russian-santa');
+  const url = await launch(t, set.id);
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(url);
+  await host.click('#start-game');
+  await host.wait(boardReady, 'board');
+  const topicIndex = set.rounds[0].themeIds.indexOf('mighty-ai-cinema');
+  const card = topics.get('mighty-ai-cinema').questions.find(q => q.value === 100);
+  const checkPhases = async (selector, entry) => {
+    await host.click(selector);
+    await host.wait('Boolean(document.querySelector("#dialog[open] .clue-photo")?.naturalWidth)', 'decoded indirect clue');
+    assert.equal(await host.evaluate('new URL(document.querySelector("#dialog[open] .clue-photo").currentSrc).pathname'), '/question-bank/' + entry.image.src);
+    assert.equal(await host.evaluate('Boolean(document.querySelector("#dialog[open] .host-answer-photo"))'), false);
+    await host.click('#reveal');
+    await host.wait('Boolean(document.querySelector("#dialog[open] .host-answer-photo")?.naturalWidth)', 'decoded revealed image');
+    assert.equal(await host.evaluate('new URL(document.querySelector("#dialog[open] .host-answer-photo").currentSrc).pathname'), '/question-bank/' + entry.answerImage.src);
+  };
+  await checkPhases('[data-card="' + topicIndex * 5 + '"]', card);
+  await host.click('#commit');
+  await host.wait(boardReady, 'board after card');
+  await checkPhases('#final', set.final);
+  await host.reload();
+  await host.wait('Boolean(document.querySelector("#dialog[open] .host-answer-photo")?.naturalWidth)', 'revealed final restored');
+  assert.equal(await host.evaluate('new URL(document.querySelector("#dialog[open] .host-answer-photo").currentSrc).pathname'), '/question-bank/' + set.final.answerImage.src);
+});
