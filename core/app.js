@@ -38,7 +38,8 @@
   let finalForGame = finalClue;
   function finalTuple(set) {
     const image = set.final.image ? { ...set.final.image, src: '../../question-bank/' + set.final.image.src } : undefined;
-    return [set.final.category, set.final.question, set.final.answer, ...(image ? [image] : [])];
+    const answerImage = set.final.answerImage ? { ...set.final.answerImage, src: '../../question-bank/' + set.final.answerImage.src } : undefined;
+    return [set.final.category, set.final.question, set.final.answer, ...(answerImage ? [image ?? null, answerImage] : image ? [image] : [])];
   }
   function selectFinal(set) { finalForGame = finalTuple(set); }
   let board = [];
@@ -883,11 +884,11 @@
   }
 
   function openRoomPreview(card, final, restored = null) {
-    const [label, question, answer, finalImage = media.final] = final ? finalForGame :
+    const [label, question, answer, finalImage = media.final, finalAnswerImage] = final ? finalForGame :
       [card.title + ' · ' + card.price, card.question, card.answer];
-    const image = final ? finalImage : resolveQuestionImage(card);
+    const image = final ? finalImage ?? media.final : resolveQuestionImage(card);
     const presentation = final ? undefined : card.presentation;
-    const answerImage = final ? undefined : card.answerImage;
+    const answerImage = final ? finalAnswerImage : card.answerImage;
     const id = restored?.view.question.id ?? newQuestionId();
     activeQuestionId = id;
     openQuestionDialog(heading(escapeText(label)) + questionMarkup(question, image, true, presentation) + '<section id="test-answer" hidden></section>',
@@ -1439,18 +1440,19 @@
   function openFinal(restored = null) {
     if (room && !restored && (!room.isConnected() || room.isMutating() || roomBusy || activeQuestionId || loadingRoom || intro)) return;
     if (!canOpenFinal()) return;
-    const [topic, question, answer, finalImage = media.final] = finalForGame;
+    const [topic, question, answer, configuredImage, finalAnswerImage] = finalForGame;
+    const finalImage = configuredImage ?? media.final;
     if (game().testMode && !state.names.length) {
       stage?.play('final');
       if (room) openRoomPreview(null, true);
-      else openTestPreview(topic, question, answer, finalImage, null, true);
+      else openTestPreview(topic, question, answer, finalImage, null, true, undefined, finalAnswerImage);
       return;
     }
     const label = 'Финал · ' + topic;
     collectStakes(label, finalRules, ({ id, deadline, auction }) => {
       stage?.play('final');
-      if (room) openFinalAnswers(id, deadline, label, question, answer, finalImage);
-      else openOfflineFinal(label, question, answer, auction.stakes, finalImage);
+      if (room) openFinalAnswers(id, deadline, label, question, answer, finalImage, finalAnswerImage);
+      else openOfflineFinal(label, question, answer, auction.stakes, finalImage, finalAnswerImage);
     }, true, room ? questionContext(null, label, 'final') : null, restored);
   }
 
@@ -1462,7 +1464,7 @@
       '<button id="cancel-final" data-abandon-question>Отменить финал</button></div>';
   }
 
-  function openFinalAnswers(id, deadline, label, question, answer, finalImage) {
+  function openFinalAnswers(id, deadline, label, question, answer, finalImage, finalAnswerImage) {
     openQuestionDialog(heading(escapeText(label)) + '<section id="final-review" hidden></section>' +
       questionMarkup(question, finalImage) + '<p>Игроки отправляют ответы со своих устройств.</p>' +
       '<p id="final-readiness" class="readiness-progress" role="status"></p><ul id="final-ready-players" class="readiness-grid"></ul>',
@@ -1513,6 +1515,7 @@
       clearInterval(timer);
       el('clock').hidden = true;
       revealAnswer();
+      scene.answerImage = resolveAnswerImage(finalImage, finalAnswerImage);
       scene.notice = 'Ведущий проверяет ответы';
       publish();
       const saved = await room.command('recover');
@@ -1522,7 +1525,7 @@
       if (!review) { reveal.disabled = false; return; }
       reviewed = true;
       reveal.hidden = true;
-      showFinalReview(answer, review.entries, finalImage, saved.judgments);
+      showFinalReview(answer, review.entries, finalImage, saved.judgments, finalAnswerImage);
     }
     reveal.onclick = async () => {
       if (pending || room.isMutating()) return;
@@ -1539,7 +1542,7 @@
     };
   }
 
-  function openOfflineFinal(label, question, answer, stakes, finalImage) {
+  function openOfflineFinal(label, question, answer, stakes, finalImage, finalAnswerImage) {
     openQuestionDialog(heading(escapeText(label)) + '<section id="final-review" hidden></section>' +
       questionMarkup(question, finalImage) +
       '<p>Запишите ответы. Ведущий откроет правильный ответ перед оценкой.</p>', finalActions(), 'final');
@@ -1552,13 +1555,14 @@
       scene.clock = undefined;
       scene.ratio = undefined;
       revealAnswer();
+      scene.answerImage = resolveAnswerImage(finalImage, finalAnswerImage);
       scene.notice = 'Ведущий проверяет ответы';
       publish();
-      showFinalReview(answer, stakes.map(stake => ({ stake })), finalImage);
+      showFinalReview(answer, stakes.map(stake => ({ stake })), finalImage, [], finalAnswerImage);
     };
   }
 
-  function showFinalReview(answer, entries, finalImage, savedJudgments = []) {
+  function showFinalReview(answer, entries, finalImage, savedJudgments = [], finalAnswerImage) {
     const panel = el('final-review');
     const finalScene = scene;
     const choices = ['correct', 'incorrect', ...(!room ? ['pass'] : [])];
@@ -1572,7 +1576,7 @@
     const scores = [...game().scores];
     const delta = index => window.TriviaTurnRules.stakeDelta(entries[index].stake, judgments[index], finalRules.deductOnMiss);
     panel.hidden = false;
-    panel.innerHTML = answerMarkup(answer, finalImage, false, true) +
+    panel.innerHTML = answerMarkup(answer, finalImage, false, true, finalAnswerImage) +
       '<section class="final-judgments" aria-label="Оценка финальных ответов">' +
       entries.map(({ answer: submitted, stake }, index) => {
         const pass = submitted === '';

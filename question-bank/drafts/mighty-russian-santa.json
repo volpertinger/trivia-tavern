@@ -196,8 +196,12 @@
             "question": "Он просто хотел, чтобы с его участка все съебались. Назовите мультфильм.",
             "answer": "Шрек",
             "image": {
+              "src": "media/questions/mighty-ai-cinema-100-indirect.jpg",
+              "alt": "Незваные гости перед закрытой болотной избушкой"
+            },
+            "answerImage": {
               "src": "media/questions/mighty-ai-cinema-100.jpg",
-              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+              "alt": "Иллюстрация правильного ответа"
             }
           }
         },
@@ -209,8 +213,12 @@
             "question": "Чужак буквально влез в чужую шкуру. Назовите фильм.",
             "answer": "Люди в чёрном",
             "image": {
+              "src": "media/questions/mighty-ai-cinema-200-indirect.jpg",
+              "alt": "Загадочное бюро с папками и необычными следами"
+            },
+            "answerImage": {
               "src": "media/questions/mighty-ai-cinema-200.jpg",
-              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+              "alt": "Иллюстрация правильного ответа"
             }
           },
           "source": "https://amblin.com/movie/men-in-black/"
@@ -427,8 +435,12 @@
             "question": "Продолговатую мясную начинку заворачивают в дрожжевое или слоёное одеяло и отправляют в печь. Назовите блюдо.",
             "answer": "Сосиска в тесте",
             "image": {
+              "src": "media/questions/mighty-ai-restaurant-100-indirect.jpg",
+              "alt": "Пекарь держит укутанный свёрток"
+            },
+            "answerImage": {
               "src": "media/questions/mighty-ai-restaurant-100.jpg",
-              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+              "alt": "Иллюстрация правильного ответа"
             }
           }
         },
@@ -453,8 +465,12 @@
             "question": "До первого укуса кажется, что главная опасность снаружи. Потом выясняется: внутри есть горячий жидкий актив, который легко потерять на одежду. Тонкая оболочка сложена пополам и запечатана по краю. Назовите блюдо.",
             "answer": "Чебурек",
             "image": {
+              "src": "media/questions/mighty-ai-restaurant-300-indirect.jpg",
+              "alt": "Персонаж в парящем котле"
+            },
+            "answerImage": {
               "src": "media/questions/mighty-ai-restaurant-300.jpg",
-              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+              "alt": "Иллюстрация правильного ответа"
             }
           }
         },
@@ -483,8 +499,12 @@
               "type": "cat"
             },
             "image": {
+              "src": "media/questions/mighty-ai-restaurant-500-indirect.jpg",
+              "alt": "Архитектор проектирует многоэтажное здание"
+            },
+            "answerImage": {
               "src": "media/questions/mighty-ai-restaurant-500.jpg",
-              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+              "alt": "Иллюстрация правильного ответа"
             }
           }
         }
@@ -557,8 +577,12 @@
             "question": "После смены власти правила сначала записали для всех. Затем выяснилось, что грамотность, хорошая память и доступ к стене распределены неравномерно. Назовите произведение.",
             "answer": "Скотный двор (Animal Farm, Ферма животных, Зверская ферма, Скотский хутор; принимать также другие однозначные переводы названия).",
             "image": {
+              "src": "media/questions/mighty-literature-500-indirect.jpg",
+              "alt": "Тень стирает отметки на стене амбара"
+            },
+            "answerImage": {
               "src": "media/questions/mighty-literature-500.jpg",
-              "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+              "alt": "Иллюстрация правильного ответа"
             }
           },
           "source": "https://orwell.ru/library/novels/Animal_Farm/russian/ ; https://fantlab.ru/work9633?page=1"
@@ -818,10 +842,14 @@
     "question": "У французов одна из его деталей называется яблоком, хотя кусать её не стоит. Обычно им пользуются раздетыми. Иногда одной рукой — вторая занята личными обстоятельствами. Что это?",
     "answer": "Душ",
     "image": {
-      "src": "media/questions/mighty-final.jpg",
-      "alt": "Оригинальная ИИ-иллюстрация к финалу"
+      "src": "media/questions/mighty-final-indirect.jpg",
+      "alt": "Античная статуя с яблоком в мастерской"
     },
-    "source": "https://nos-langues.canada.ca/fr/cles-de-la-redaction/fruits-expressions-avec-un-nom-de-fruit ; https://vitrinelinguistique.oqlf.gouv.qc.ca/fiche-gdt/fiche/17016323/pommeau-de-douche"
+    "source": "https://nos-langues.canada.ca/fr/cles-de-la-redaction/fruits-expressions-avec-un-nom-de-fruit ; https://vitrinelinguistique.oqlf.gouv.qc.ca/fiche-gdt/fiche/17016323/pommeau-de-douche",
+    "answerImage": {
+      "src": "media/questions/mighty-final.jpg",
+      "alt": "Иллюстрация правильного ответа"
+    }
   },
   "credits": [
     {
@@ -1126,6 +1154,48 @@
     },
     {
       "file": "media/questions/mighty-final.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-cinema-100-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-cinema-200-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-restaurant-100-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-restaurant-300-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-ai-restaurant-500-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-literature-500-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/mighty-final-indirect.jpg",
       "author": "OpenAI ImageGen / Trivia Tavern",
       "source": "Оригинальная ИИ-генерация для Trivia Tavern",
       "license": "Оригинальная иллюстрация проекта"

@@ -329,7 +329,7 @@ function renderTopicLists(focusId) {
 function finalView(parent, final) {
   parent.append(node('h3', 'Финал'));
   if (!final) parent.append(node('p', 'Финал пока не задан.', 'muted'));
-  else { field(parent, 'Категория', final.category); field(parent, 'Вопрос', final.question); field(parent, 'Ответ', final.answer); if (final.image) field(parent, 'Иллюстрация', final.image.src); if (final.source) field(parent, 'Источник', final.source); }
+  else { field(parent, 'Категория', final.category); field(parent, 'Вопрос', final.question); field(parent, 'Ответ', final.answer); if (final.image) field(parent, 'Иллюстрация вопроса', final.image.src); if (final.answerImage) field(parent, 'Иллюстрация ответа', final.answerImage.src); if (final.source) field(parent, 'Источник', final.source); }
 }
 function roundsView(parent, rounds) {
   for (const [index, round] of (rounds ?? []).entries()) {

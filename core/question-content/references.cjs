@@ -53,6 +53,7 @@ function buildIndexes(input = {}) {
   }
   function indexRounds(container, owner) {
     if (container.final?.image !== undefined) addMedia(container.final.image?.src, 'finalImage', { ...owner, entityType: owner.location, field: 'final.image.src' });
+    if (container.final?.answerImage !== undefined) addMedia(container.final.answerImage?.src, 'answerImage', { ...owner, entityType: owner.location, field: 'final.answerImage.src' });
     items(container.rounds).forEach((round, roundIndex) => items(round?.themeIds).forEach((id, slot) => {
       if (typeof id === 'string') append(topicUses, id, { ...owner, roundIndex, slot });
     }));

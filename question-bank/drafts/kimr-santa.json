@@ -705,8 +705,12 @@
             "answer": "Поводок с зонтом для собаки.",
             "presentation": "image",
             "image": {
+              "src": "media/questions/kimr-ai-patents-100-indirect.jpg",
+              "alt": "Собаки на деловом собрании под дождём"
+            },
+            "answerImage": {
               "src": "media/questions/kimr-ai-patents-100.png",
-              "alt": "Оригинальная иллюстрация ИИ"
+              "alt": "Иллюстрация правильного ответа"
             }
           },
           "source": "https://patents.google.com/patent/US20040200437A1/en"
@@ -720,8 +724,12 @@
             "answer": "Тапочки с фарами; опубликованная патентная заявка.",
             "presentation": "image",
             "image": {
+              "src": "media/questions/kimr-ai-patents-200-indirect.jpg",
+              "alt": "Два луча света на ковре в тёмном коридоре"
+            },
+            "answerImage": {
               "src": "media/questions/kimr-ai-patents-200.png",
-              "alt": "Оригинальная иллюстрация ИИ"
+              "alt": "Иллюстрация правильного ответа"
             }
           },
           "source": "https://patents.google.com/patent/CN111280587A/en"
@@ -735,8 +743,12 @@
             "answer": "Вращающаяся кормушка с защитой от белок.",
             "presentation": "image",
             "image": {
+              "src": "media/questions/kimr-ai-patents-300-indirect.jpg",
+              "alt": "Белка на полосе препятствий"
+            },
+            "answerImage": {
               "src": "media/questions/kimr-ai-patents-300-audit-clue.jpg",
-              "alt": "Белка удерживается на подвесной конструкции"
+              "alt": "Иллюстрация правильного ответа"
             }
           },
           "source": "https://patents.google.com/patent/US4323035A/en"
@@ -765,8 +777,12 @@
             "answer": "Кубическая яичная закуска из соединённых слоёв варёных белка и желтка. Зачесть «кубическое яйцо».",
             "presentation": "image",
             "image": {
+              "src": "media/questions/kimr-ai-patents-500-indirect.jpg",
+              "alt": "Куры изучают геометрические чертежи"
+            },
+            "answerImage": {
               "src": "media/questions/kimr-ai-patents-500-audit-clue.jpg",
-              "alt": "Куры на заводе геометрически правильных продуктов"
+              "alt": "Иллюстрация правильного ответа"
             }
           },
           "source": "https://patents.google.com/patent/US4822628A/en"
@@ -970,8 +986,8 @@
             },
             "presentation": "image",
             "image": {
-              "src": "media/questions/kimr-vintage-ads-100.png",
-              "alt": "Оригинальная иллюстрация ИИ"
+              "src": "media/questions/kimr-vintage-ads-100-indirect.jpg",
+              "alt": "Старинный автомобиль на грязной дороге"
             }
           },
           "source": "https://michelinmedia.com/the-history-of-the-michelin-man/"
@@ -989,8 +1005,8 @@
             },
             "presentation": "image",
             "image": {
-              "src": "media/questions/kimr-vintage-ads-200.png",
-              "alt": "Оригинальная иллюстрация ИИ"
+              "src": "media/questions/kimr-vintage-ads-200-indirect.jpg",
+              "alt": "Семейство позирует на пикнике"
             }
           },
           "source": "https://artsandculture.google.com/asset/lgGXR6am_WvVAA"
@@ -1008,8 +1024,8 @@
             },
             "presentation": "image",
             "image": {
-              "src": "media/questions/kimr-vintage-ads-300.png",
-              "alt": "Оригинальная иллюстрация ИИ"
+              "src": "media/questions/kimr-vintage-ads-300-indirect.jpg",
+              "alt": "Оживлённые аристократы за столом"
             }
           },
           "source": "https://vnikitskom.ru/wp-content/uploads/Catalogue__69__27-01-2016_R7355799.pdf#page=68"
@@ -1472,6 +1488,48 @@
       "license": "CC BY-SA 3.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
       "changes": "Изменён размер при подготовке к игре."
+    },
+    {
+      "file": "media/questions/kimr-ai-patents-100-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/kimr-ai-patents-200-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/kimr-ai-patents-300-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/kimr-ai-patents-500-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/kimr-vintage-ads-100-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/kimr-vintage-ads-200-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
+    },
+    {
+      "file": "media/questions/kimr-vintage-ads-300-indirect.jpg",
+      "author": "OpenAI ImageGen / Trivia Tavern",
+      "source": "Оригинальная ИИ-генерация для Trivia Tavern",
+      "license": "Оригинальная иллюстрация проекта"
     }
   ]
 }

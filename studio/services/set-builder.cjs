@@ -8,7 +8,7 @@ const own=(a,k)=>Object.hasOwn(a,k);
 function checkSetShape(set){
   if(!text(set.name,256)||!set.name.trim()||!text(set.description,4000)||!Array.isArray(set.rounds)||set.rounds.length>5)fail('Invalid set name, description or round count','bad_request');
   for(const r of set.rounds)if(!record(r)||!Array.isArray(r.themeIds)||r.themeIds.length>5||r.themeIds.some(id=>!validId(id))||new Set(r.themeIds).size!==r.themeIds.length)fail('Each round permits five distinct topic IDs','bad_request');
-  if(set.final!==null&&(!record(set.final)||!['category','question','answer'].every(k=>text(set.final[k],16000))||Object.keys(set.final).some(k=>!['category','question','answer','image'].includes(k))||(set.final.image!==undefined&&(!record(set.final.image)||!mediaPath(set.final.image.src,{kind:'finalImage'})||!text(set.final.image.alt,1000)||!set.final.image.alt.trim()))))fail('Invalid final','bad_request');
+  if(set.final!==null&&(!record(set.final)||!['category','question','answer'].every(k=>text(set.final[k],16000))||Object.keys(set.final).some(k=>!['category','question','answer','image','answerImage'].includes(k))||['image','answerImage'].some(k=>set.final[k]!==undefined&&(!record(set.final[k])||!mediaPath(set.final[k].src,{kind:k==='image'?'finalImage':'answerImage'})||!text(set.final[k].alt,1000)||!set.final[k].alt.trim()))))fail('Invalid final','bad_request');
 }
 function setDiff(before,after){
   const result=[];for(const pack of new Set([...Object.keys(before),...Object.keys(after)])){
@@ -36,9 +36,11 @@ function editSet(data,c,{newId,classified,media}){
   if(!record(patch)||Object.keys(patch).some(k=>!['name','description','rounds','final'].includes(k)))fail('Unknown set field','bad_request');
   const source=c.draftId?data.drafts.find(d=>d.id===c.draftId):null;
   if(c.draftId&&(!source||prior||data.setsByPack[c.pack].sets.some(s=>s.id===source.id)))fail('Draft cannot be linked','schema');
-  const next={...(prior??{id:source?.id??newId('set'),name:source?.name??'',description:'',rounds:structuredClone(source?.rounds??[]),final:source?.final?{category:source.final.category,question:source.final.question,answer:source.final.answer,...(source.final.image?{image:structuredClone(source.final.image)}:{})}:null}),...structuredClone(patch)};
-  const inheritedImage=prior?.final?.image??source?.final?.image;
-  if(next.final&&inheritedImage&&next.final.image===undefined)next.final.image=structuredClone(inheritedImage);
+  const next={...(prior??{id:source?.id??newId('set'),name:source?.name??'',description:'',rounds:structuredClone(source?.rounds??[]),final:source?.final?{category:source.final.category,question:source.final.question,answer:source.final.answer,...Object.fromEntries(['image','answerImage'].filter(k=>source.final[k]).map(k=>[k,structuredClone(source.final[k])]))}:null}),...structuredClone(patch)};
+  for(const k of ['image','answerImage']){
+    const inherited=prior?.final?.[k]??source?.final?.[k];
+    if(next.final&&inherited&&next.final[k]===undefined)next.final[k]=structuredClone(inherited);
+  }
   checkSetShape(next);
   if(list.some(s=>s.id!==next.id&&s.name.trim().toLocaleLowerCase()===next.name.trim().toLocaleLowerCase()))fail('Set name already exists','schema');
   const bank=new Map(data.bank.topics.map(t=>[t.id,t]));

@@ -2012,8 +2012,12 @@
           "answer": "Поводок с зонтом для собаки.",
           "presentation": "image",
           "image": {
+            "src": "media/questions/kimr-ai-patents-100-indirect.jpg",
+            "alt": "Собаки на деловом собрании под дождём"
+          },
+          "answerImage": {
             "src": "media/questions/kimr-ai-patents-100.png",
-            "alt": "Оригинальная иллюстрация ИИ"
+            "alt": "Иллюстрация правильного ответа"
           }
         },
         {
@@ -2024,8 +2028,12 @@
           "answer": "Тапочки с фарами; опубликованная патентная заявка.",
           "presentation": "image",
           "image": {
+            "src": "media/questions/kimr-ai-patents-200-indirect.jpg",
+            "alt": "Два луча света на ковре в тёмном коридоре"
+          },
+          "answerImage": {
             "src": "media/questions/kimr-ai-patents-200.png",
-            "alt": "Оригинальная иллюстрация ИИ"
+            "alt": "Иллюстрация правильного ответа"
           }
         },
         {
@@ -2036,8 +2044,12 @@
           "answer": "Вращающаяся кормушка с защитой от белок.",
           "presentation": "image",
           "image": {
+            "src": "media/questions/kimr-ai-patents-300-indirect.jpg",
+            "alt": "Белка на полосе препятствий"
+          },
+          "answerImage": {
             "src": "media/questions/kimr-ai-patents-300-audit-clue.jpg",
-            "alt": "Белка удерживается на подвесной конструкции"
+            "alt": "Иллюстрация правильного ответа"
           }
         },
         {
@@ -2060,8 +2072,12 @@
           "answer": "Кубическая яичная закуска из соединённых слоёв варёных белка и желтка. Зачесть «кубическое яйцо».",
           "presentation": "image",
           "image": {
+            "src": "media/questions/kimr-ai-patents-500-indirect.jpg",
+            "alt": "Куры изучают геометрические чертежи"
+          },
+          "answerImage": {
             "src": "media/questions/kimr-ai-patents-500-audit-clue.jpg",
-            "alt": "Куры на заводе геометрически правильных продуктов"
+            "alt": "Иллюстрация правильного ответа"
           }
         }
       ]
@@ -2175,8 +2191,8 @@
           },
           "presentation": "image",
           "image": {
-            "src": "media/questions/kimr-vintage-ads-100.png",
-            "alt": "Оригинальная иллюстрация ИИ"
+            "src": "media/questions/kimr-vintage-ads-100-indirect.jpg",
+            "alt": "Старинный автомобиль на грязной дороге"
           }
         },
         {
@@ -2191,8 +2207,8 @@
           },
           "presentation": "image",
           "image": {
-            "src": "media/questions/kimr-vintage-ads-200.png",
-            "alt": "Оригинальная иллюстрация ИИ"
+            "src": "media/questions/kimr-vintage-ads-200-indirect.jpg",
+            "alt": "Семейство позирует на пикнике"
           }
         },
         {
@@ -2207,8 +2223,8 @@
           },
           "presentation": "image",
           "image": {
-            "src": "media/questions/kimr-vintage-ads-300.png",
-            "alt": "Оригинальная иллюстрация ИИ"
+            "src": "media/questions/kimr-vintage-ads-300-indirect.jpg",
+            "alt": "Оживлённые аристократы за столом"
           }
         },
         {
@@ -2390,8 +2406,12 @@
           "question": "Он просто хотел, чтобы с его участка все съебались. Назовите мультфильм.",
           "answer": "Шрек",
           "image": {
+            "src": "media/questions/mighty-ai-cinema-100-indirect.jpg",
+            "alt": "Незваные гости перед закрытой болотной избушкой"
+          },
+          "answerImage": {
             "src": "media/questions/mighty-ai-cinema-100.jpg",
-            "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            "alt": "Иллюстрация правильного ответа"
           }
         },
         {
@@ -2401,8 +2421,12 @@
           "question": "Чужак буквально влез в чужую шкуру. Назовите фильм.",
           "answer": "Люди в чёрном",
           "image": {
+            "src": "media/questions/mighty-ai-cinema-200-indirect.jpg",
+            "alt": "Загадочное бюро с папками и необычными следами"
+          },
+          "answerImage": {
             "src": "media/questions/mighty-ai-cinema-200.jpg",
-            "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            "alt": "Иллюстрация правильного ответа"
           }
         },
         {
@@ -2582,8 +2606,12 @@
           "question": "Продолговатую мясную начинку заворачивают в дрожжевое или слоёное одеяло и отправляют в печь. Назовите блюдо.",
           "answer": "Сосиска в тесте",
           "image": {
+            "src": "media/questions/mighty-ai-restaurant-100-indirect.jpg",
+            "alt": "Пекарь держит укутанный свёрток"
+          },
+          "answerImage": {
             "src": "media/questions/mighty-ai-restaurant-100.jpg",
-            "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            "alt": "Иллюстрация правильного ответа"
           }
         },
         {
@@ -2604,8 +2632,12 @@
           "question": "До первого укуса кажется, что главная опасность снаружи. Потом выясняется: внутри есть горячий жидкий актив, который легко потерять на одежду. Тонкая оболочка сложена пополам и запечатана по краю. Назовите блюдо.",
           "answer": "Чебурек",
           "image": {
+            "src": "media/questions/mighty-ai-restaurant-300-indirect.jpg",
+            "alt": "Персонаж в парящем котле"
+          },
+          "answerImage": {
             "src": "media/questions/mighty-ai-restaurant-300.jpg",
-            "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            "alt": "Иллюстрация правильного ответа"
           }
         },
         {
@@ -2629,8 +2661,12 @@
             "type": "cat"
           },
           "image": {
+            "src": "media/questions/mighty-ai-restaurant-500-indirect.jpg",
+            "alt": "Архитектор проектирует многоэтажное здание"
+          },
+          "answerImage": {
             "src": "media/questions/mighty-ai-restaurant-500.jpg",
-            "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            "alt": "Иллюстрация правильного ответа"
           }
         }
       ]
@@ -2692,8 +2728,12 @@
           "question": "После смены власти правила сначала записали для всех. Затем выяснилось, что грамотность, хорошая память и доступ к стене распределены неравномерно. Назовите произведение.",
           "answer": "Скотный двор (Animal Farm, Ферма животных, Зверская ферма, Скотский хутор; принимать также другие однозначные переводы названия).",
           "image": {
+            "src": "media/questions/mighty-literature-500-indirect.jpg",
+            "alt": "Тень стирает отметки на стене амбара"
+          },
+          "answerImage": {
             "src": "media/questions/mighty-literature-500.jpg",
-            "alt": "Оригинальная ИИ-иллюстрация к вопросу"
+            "alt": "Иллюстрация правильного ответа"
           }
         }
       ]
