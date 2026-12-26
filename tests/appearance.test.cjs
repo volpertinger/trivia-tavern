@@ -180,11 +180,11 @@ test('the shared desktop only renders the answer after explicit reveal', () => {
 });
 
 
-test('live answering temporarily lowers the configured music volume and restores it', () => {
+test('host retains the configured music volume across scenes', () => {
   let layer;
   const settings = { getItem: key => key.endsWith(':music-volume') ? '60' : null };
   const volumes = [];
-  const window = { quizMusic: { setVolume: value => volumes.push(value), setPlaylist() {} } };
+  const window = { quizMusic: { setVolume: value => volumes.push(value), setPlaylist() {}, play() {} } };
   const document = {
     getElementById: id => id === 'tavern-background' ? layer : null,
     createElement: () => ({ style: {}, setAttribute() {} }),
@@ -192,10 +192,9 @@ test('live answering temporarily lowers the configured music volume and restores
   };
   compile(stage, ['window', 'document', 'location', 'localStorage', 'gameContent'])(window, document,
     { protocol: 'http:', origin: 'http://localhost' }, settings, {});
-  window.quizStage.setAnswering(true);
-  window.quizStage.setAnswering(true);
-  window.quizStage.setAnswering(false);
-  assert.deepEqual(volumes, [.6, .6 * .35, .6]);
+  window.quizStage.play('opening');
+  window.quizStage.play('quiz');
+  assert.deepEqual(volumes, [.6]);
 });
 
 

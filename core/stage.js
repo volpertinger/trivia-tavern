@@ -47,8 +47,6 @@ window.quizStage = (() => {
 
   let latest;
   let muted = false;
-  let activeRound;
-  let phase;
   const music = window.quizMusic;
   const sound = el('sound');
   const nextTrack = el('next-track');
@@ -64,16 +62,10 @@ window.quizStage = (() => {
     const saved = JSON.parse(localStorage.getItem(volumeKey));
     if (Number.isInteger(saved) && saved >= 0 && saved <= 100) volume = saved;
   } catch {}
-  let answering = false;
-  const applyMusicVolume = () => { music?.setVolume(volume / 100 * (music?.setAnswering ? 1 : answering ? .35 : 1)); music?.setAnswering?.(answering); };
-  function setAnswering(value) {
-    if (value === answering) return;
-    answering = value;
-    applyMusicVolume();
-  }
+  const applyMusicVolume = () => music?.setVolume(volume / 100);
   applyMusicVolume();
 
-  const catalog = music?.catalog ?? [];
+  const catalog = (music?.catalog ?? []).filter(track => !track.kind || track.kind === 'background');
   const defaultTracks = catalog.filter(track => track.defaultEnabled !== false).map(track => track.id);
   let preferences = { version: 3, enabled: [...defaultTracks], muted: false };
   try {
@@ -112,11 +104,8 @@ window.quizStage = (() => {
     if (room) room.publish(view, hostAnswer);
   }
 
-  function play(round) {
-    phase = round;
-    if (!['intro', 'opening', 'topics', 'round-transition', 'game-end'].includes(round)) activeRound = round;
-    if (muted || !music) return;
-    music.play(round === 'intro' ? 'opening' : round);
+  function play() {
+    if (!muted && music && !music.playing) music.play('quiz');
   }
 
   function connect() {
@@ -221,7 +210,7 @@ window.quizStage = (() => {
     muted = Boolean(music.playing || music.enabled || currentMusicTitle);
     saveMusic();
     if (muted) (music.pause || music.stop).call(music);
-    else play(activeRound || 'quiz');
+    else play();
     syncMusicControls();
   }
   function changeVolume(value) {
@@ -233,7 +222,7 @@ window.quizStage = (() => {
   function applyLaunchMusic(ids, roomId) {
     if (!music || !Array.isArray(ids) || typeof roomId !== 'string' || launchRoomId === roomId) return;
     launchRoomId = roomId;
-    enabledTracks = catalog.filter(track => track.kind === 'background' ? ids.includes(track.id) : enabledTracks.includes(track.id)).map(track => track.id);
+    enabledTracks = catalog.filter(track => ids.includes(track.id)).map(track => track.id);
     saveMusic();
     music.setPlaylist(enabledTracks);
     syncMusicControls();
@@ -245,8 +234,8 @@ window.quizStage = (() => {
     panel.innerHTML = '<h2 id="music-settings-title">Звук</h2><form method="dialog">' +
       '<label>Громкость <output for="music-volume"></output><input id="music-volume" name="musicVolume" type="range" min="0" max="100"></label>' +
       '<div class="music-track-list">' +
-      ['background','cue'].map(kind => '<fieldset><legend>' + (kind === 'background' ? 'Фоновые композиции' : 'Служебные звуки') + '</legend>' +
-        catalog.filter(track => (track.kind || 'background') === kind).map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') + '</fieldset>').join('') +
+      '<fieldset><legend>Фоновые композиции</legend>' +
+        catalog.map(track => '<label><input type="checkbox" name="musicTrack" value="' + escape(track.id) + '"> ' + escape(track.title) + '</label>').join('') + '</fieldset>' +
       '</div><div class="row"><button type="button" data-reset>Сбросить</button><button class="primary">Готово</button></div></form>';
     document.body.append(panel);
     const form = panel.querySelector('form');
@@ -298,8 +287,6 @@ window.quizStage = (() => {
     syncMusicControls();
   }
 
-  function cue(id,key) { if (!muted) music?.cue?.(id,key); }
-  function cancelEvents() { music?.cancelEvents?.(); }
-  function newGame() { music?.newGame?.(); activeRound = undefined; phase = undefined; }
-  return { connect, openMusicSettings, applyLaunchMusic, play, cue, cancelEvents, newGame, publish, renderIntro, setAnswering, mountQuestionControls, get showAnswerImages() { return appearance.showAnswerImages; } };
+  function newGame() { music?.newGame?.(); }
+  return { connect, openMusicSettings, applyLaunchMusic, play, newGame, publish, renderIntro, mountQuestionControls, get showAnswerImages() { return appearance.showAnswerImages; } };
 })();

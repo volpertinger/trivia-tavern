@@ -123,6 +123,11 @@ for (const setId of ['kimr-santa', 'mighty-russian-santa']) {
         // A closed dialog retains the previous round's markup. Wait for the
         // new, visible introduction before checking the decoded cover.
         await host.wait('Boolean(document.querySelector("#dialog[open] #intro-preview .intro-photo")?.naturalWidth)', 'decoded round introduction');
+        assert.ok(await host.evaluate(`(() => {
+          const r = document.querySelector('#intro-preview .intro-photo').getBoundingClientRect();
+          return r.width >= innerWidth * .94 && r.height >= innerHeight * .94 &&
+            r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+        })()`), 'intro fills the viewport');
         const cover = await host.evaluate('new URL(document.querySelector("#dialog[open] #intro-preview .intro-photo").currentSrc).pathname');
         assert.ok(round.themeIds.some(id => cover === '/question-bank/' + topics.get(id).illustration), cover);
         await host.wait(boardReady, 'next board');

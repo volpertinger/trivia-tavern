@@ -35,7 +35,7 @@ test('launcher selection is applied once per room and supports empty or old play
  window.quizStage.applyLaunchMusic(['fireside-waltz'],'room-one');assert.deepEqual(bg(),['fireside-waltz']);
  window.quizStage.applyLaunchMusic(['midnight-velvet'],'room-one');assert.deepEqual(bg(),['fireside-waltz']);
  boot();window.quizStage.applyLaunchMusic(['midnight-velvet'],'room-one');assert.deepEqual(bg(),['fireside-waltz']);
- window.quizStage.applyLaunchMusic([],'room-two');assert.deepEqual(bg(),[]);assert.equal(selected.length,6);
+ window.quizStage.applyLaunchMusic([],'room-two');assert.deepEqual(bg(),[]);assert.equal(selected.length,0);
 });
 test('launcher reads the manifest and sends checked IDs rather than track names',()=>{
  const launcher=read('windows/Launcher.cs');

@@ -491,7 +491,6 @@
     captainManager?.close();
     stage?.cancelEvents?.();
     stopTimer();
-    stage?.setAnswering?.(false);
     hostAnswer = null;
     dialog.oncancel = null;
     body.innerHTML = content;
@@ -518,7 +517,6 @@
     captainManager?.close();
     stage?.cancelEvents?.();
     clearAnsweringScores();
-    stage?.setAnswering?.(false);
     stopRoomQuestion();
     stopTimer();
     intro = undefined;
@@ -533,7 +531,6 @@
     captainManager?.close();
     stage?.cancelEvents?.();
     clearAnsweringScores();
-    stage?.setAnswering?.(false);
     stopRoomQuestion();
     stopTimer();
     scene = undefined;
@@ -1045,7 +1042,6 @@
       if (done) return;
       done = true;
       stage?.cancelEvents?.();
-      stage?.setAnswering?.(false);
       if (Number.isInteger(winner)) scene.award = { player: winner, points: deltas[winner] };
       revealAnswer(card.answer);
       scene.answerImage = resolveAnswerImage(image, card.answerImage);
@@ -1081,7 +1077,6 @@
     }
     function giveTurn(index) {
       selected = index;
-      stage?.setAnswering?.(true);
       if (!room) {
         if (!stakeAmounts) {
           questionCountdown = countdown;
@@ -1113,7 +1108,6 @@
       attempted.add(previous);
       if (stakeAmounts) deltas[previous] = window.TriviaTurnRules.stakeDelta(stakeAmounts[previous], 'incorrect', auctionRules.deductOnMiss);
       selected = null;
-      stage?.setAnswering?.(false);
       if (attempted.size === eligible.length) {
         if (!stakeAmounts) deltas[previous] = -miss;
         status(name(previous) + ' · неверно');
@@ -1249,7 +1243,6 @@
       if (shared.active !== null && shared.active !== previous) giveTurn(shared.active);
       else if (shared.active === null) {
         selected = null;
-        stage?.setAnswering?.(false);
         if (changed) status(name(shared.tried.at(-1)) + ' · неверно. Кто отвечает дальше?');
       }
       if (teamGame && shared.active !== null && shared.responderId != null) {

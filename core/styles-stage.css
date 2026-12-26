@@ -296,3 +296,35 @@ body:not(.room-game) .question-actions:has(.question-navigation) {
 .team-roster-card li span { min-width: 0; overflow-wrap: anywhere; }
 .team-roster-card .lobby-remove { flex: none; }
 
+
+#dialog:has(#intro-preview) {
+  width: 98vw;
+  height: 98dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+#dialog:has(#intro-preview) #dialog-title { position: absolute; clip-path: inset(50%); }
+#body:has(#intro-preview), #intro-preview, #intro-preview .intro-slide {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+#intro-preview .intro-title {
+  margin: 0;
+  padding: 12dvh 4vw 4dvh;
+  background: linear-gradient(transparent, #090708da 72%);
+  font-size: clamp(1.5rem, min(4vw, 7dvh), 5rem);
+  text-shadow: 0 2px 5px #000;
+}
+#body:has(#intro-preview) #question-network {
+  position: absolute;
+  z-index: 1;
+  inset: 1rem 1rem auto auto;
+  margin: 0;
+  padding: .35rem .7rem;
+  border-radius: .5rem;
+  background: var(--dialog);
+}
+#body:has(#intro-preview) #question-network:empty { display: none; }
