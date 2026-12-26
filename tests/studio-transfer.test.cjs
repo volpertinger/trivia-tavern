@@ -8,7 +8,7 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { once } = require('node:events');
 const { openWorkspace } = require('../studio/services/workspace.cjs');
-const { beginGameSession } = require('../studio/services/publish.cjs');
+const { beginGameSession, resolveGameSets } = require('../studio/services/publish.cjs');
 const { startStudio } = require('../studio/server.cjs');
 const { mergeValue } = require('../studio/services/import-export.cjs');
 const { compileQuestionContent } = require('../core/question-content/compiler.cjs');
@@ -48,6 +48,22 @@ test('apply is atomic, rejects incomplete/stale revisions and preserves previous
   const bad = (await w.get()).revision.id;
   const restored = await w.restore(base.revision.id, bad); await w.apply(restored.id);
   assert.equal((await w.get()).active.id, restored.id);
+});
+
+test('launcher and game resolve the same installation alias before and after apply', async t => {
+  const { temp, source, directory, sets, w } = await fixture(t);
+  const alias = path.join(temp, 'install-alias');
+  await fs.symlink(source, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const options = { source: alias, directory };
+  assert.deepEqual(await resolveGameSets(options), sets);
+  await w.apply((await w.get()).revision.id);
+  assert.deepEqual(await resolveGameSets(options), sets);
+  const session = await beginGameSession(options);
+  try {
+    assert.deepEqual(session.active.setsByPack.polnoch, sets);
+  } finally {
+    session.close();
+  }
 });
 
 test('multiple game leases pin data and prevent apply; dead leases recover', async t => {

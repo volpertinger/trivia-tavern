@@ -47,7 +47,12 @@ window.quizMusic = (() => {
     item.audio.onerror = () => {
       if (item !== background || request !== generation || !active) return;
       failed.add(item.id); dispose(item); background = undefined;
-      if (failed.size >= queue.length) { active = false; report(cue ? byId.get(cue.id).title : ''); return; }
+      if (failed.size >= queue.length) {
+        active = false;
+        if (!cue && !cueIds.some(id => enabled.has(id))) session = false;
+        report(cue ? byId.get(cue.id).title : '');
+        return;
+      }
       index = (index + 1) % queue.length; startBackground(failed);
     };
     updateVolume();
