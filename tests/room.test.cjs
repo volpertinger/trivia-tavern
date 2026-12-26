@@ -2578,14 +2578,14 @@ test('real browser completes every tile in two rounds and settles the final with
 
 // The launcher uses stable catalog IDs; an empty list disables all background audio.
 test('launcher passes selected background tracks through the room snapshot', { timeout: 15000 }, async t => {
-  for (const musicTracks of [['cat-jazz','quiz'],[]]) {
+  for (const musicTracks of [['midnight-velvet','fireside-waltz'],[]]) {
     const setup = {setId:'kimr-santa',musicTracks};
     const {snapshot}=await launch(t,'polnoch',undefined,root,setup);
     assert.deepEqual((await snapshot()).launchSetup,setup);
   }
 });
 test('launcher rejects unknown tracks, cue IDs and duplicate selections', { timeout: 15000 }, async t => {
-  for (const musicTracks of [['unknown'],['opening'],['cat-jazz','cat-jazz']]) {
+  for (const musicTracks of [['unknown'],['opening'],['midnight-velvet','midnight-velvet'],['cat-jazz'],['quiz']]) {
     await assert.rejects(launch(t,'polnoch',undefined,root,{setId:'kimr-santa',musicTracks}),/Server exited before startup/);
   }
 });

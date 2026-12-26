@@ -8,1364 +8,148 @@
   "runtimeIntegrated": true,
   "assets": [
     {
-      "id": "quiz",
-      "title": "Тёплый очаг",
+      "id": "midnight-velvet",
+      "title": "Midnight Velvet",
       "kind": "background",
-      "bpm": 94,
-      "root": 62,
-      "mode": "major",
-      "accompaniment": "lute",
-      "lead": "celesta",
-      "motif": [
-        0,
-        4,
-        2,
-        1,
-        4,
-        2,
-        0,
-        1
-      ],
-      "seed": 16122026,
-      "bars": 80,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/quiz.mp3",
-      "duration": 206.755329,
+      "defaultEnabled": true,
+      "file": "background/midnight-velvet.mp3",
+      "duration": 90,
       "sampleRate": 44100,
       "channels": 2,
       "bitDepth": 16,
-      "bytes": 4136273,
-      "sha256": "a41debd0470894e7f8160e55937d82e6256f14c7b2a98f9ada69514e23fc7348",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:37.319Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
+      "bytes": 1801448,
+      "sha256": "b150e2edadb1aee0630da05eae953d500a53877cf4217b7bf079cf4d7b9be337",
+      "provider": "OpenAI Sound",
+      "generationDate": "2026-12-25",
       "source": {
-        "file": "quiz.wav",
-        "sha256": "3711fcc12395d5e53b1732219394033edec641b54e4ad5cee5b7a123bccf13a3",
-        "duration": 206.75531914893617
+        "file": "music-90s-d133dfb7bb4d.wav",
+        "sha256": "ed1e905c1e5c95d55fd872e1b1d6dec98c31fd970f558d4d19f11a32489514f6",
+        "duration": 90,
+        "sampleRate": 48000,
+        "channels": 2,
+        "bitDepth": 16
       },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.45",
-          "input_tp": "-7.85",
-          "input_lra": "3.20",
-          "input_thresh": "-30.57",
-          "output_i": "-19.72",
-          "output_tp": "-5.32",
-          "output_lra": "3.20",
-          "output_thresh": "-29.78",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.28"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.42000000000000004,
-          "rms": 0.07839134362822246,
-          "maxAdjacentSampleJump": 0.05563764473824511,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
       "codec": "mp3",
       "bitrate": 160000,
-      "master": {
-        "file": "masters/quiz.wav",
-        "sha256": "1fecb14fe7ee9e194d7e34e724ebe2b26ea0920c32c582ea0d32695a1d7fda67",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
       "mastering": {
         "policy": {
-          "short": false,
           "target": -20,
           "truePeak": -2,
           "bitrate": "160k",
           "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
+          "channels": 2
         },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-20.13:measured_TP=-7.54:measured_LRA=3.30:measured_thresh=-30.25:offset=-0.28:linear=true:print_format=json",
-        "before": {
-          "input_i": "-20.13",
-          "input_tp": "-7.54",
-          "input_lra": "3.30",
-          "input_thresh": "-30.25",
-          "output_i": "-19.72",
-          "output_tp": "-5.33",
-          "output_lra": "3.20",
-          "output_thresh": "-29.78",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.28"
-        },
+        "filter": "loudnorm=I=-20:TP=-2:LRA=11",
         "after": {
-          "input_i": "-20.45",
-          "input_tp": "-7.85",
-          "input_lra": "3.20",
-          "input_thresh": "-30.57",
-          "output_i": "-19.72",
-          "output_tp": "-5.32",
-          "output_lra": "3.20",
-          "output_thresh": "-29.78",
+          "input_i": "-20.82",
+          "input_tp": "-8.73",
+          "input_lra": "5.90",
+          "input_thresh": "-30.84",
+          "output_i": "-20.60",
+          "output_tp": "-8.27",
+          "output_lra": "5.30",
+          "output_thresh": "-30.61",
           "normalization_type": "dynamic",
-          "target_offset": "-0.28"
+          "target_offset": "0.60"
         },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-7.41",
-          "input_lra": "3.30",
-          "input_thresh": "-30.13",
-          "output_i": "-19.72",
-          "output_tp": "-5.33",
-          "output_lra": "3.20",
-          "output_thresh": "-29.78",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.28"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
         "listened": false
-      },
-      "masteredDate": "2026-12-16T19:40:08.139Z",
-      "defaultEnabled": false
+      }
     },
     {
-      "id": "list",
-      "title": "Гномы опять что-то варят",
+      "id": "fireside-waltz",
+      "title": "Fireside Waltz",
       "kind": "background",
-      "bpm": 108,
-      "root": 60,
-      "mode": "major",
-      "accompaniment": "marimba",
-      "lead": "bassoon",
-      "motif": [
-        0,
-        2,
-        1,
-        4,
-        2,
-        5,
-        4,
-        1
-      ],
-      "seed": 16123023,
-      "bars": 88,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/list.mp3",
-      "duration": 198.055556,
+      "defaultEnabled": true,
+      "file": "background/fireside-waltz.mp3",
+      "duration": 90,
       "sampleRate": 44100,
       "channels": 2,
       "bitDepth": 16,
-      "bytes": 3962298,
-      "sha256": "82a0289e05f31c60211f3d6f804928bc7f238ec534084d35295237d01ced61f1",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:38.660Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
+      "bytes": 1801448,
+      "sha256": "6d16babcca9c837c0083759c8b3d5ffbc4795cc46532cf96f1ef3174878ebbf1",
+      "provider": "OpenAI Sound",
+      "generationDate": "2026-12-25",
       "source": {
-        "file": "list.wav",
-        "sha256": "86d124f4ca6293fb284dbedd47c07b3df4f0ca493b61baa94cae9b8980ac8f41",
-        "duration": 198.05555555555557
+        "file": "music-90s-f225f3803a11.wav",
+        "sha256": "7a960cfaf7de73f0fad7587b9549804449dfb2dea6c96d9ef20793a67dc4312b",
+        "duration": 90,
+        "sampleRate": 48000,
+        "channels": 2,
+        "bitDepth": 16
       },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.45",
-          "input_tp": "-8.65",
-          "input_lra": "3.50",
-          "input_thresh": "-30.59",
-          "output_i": "-19.80",
-          "output_tp": "-5.35",
-          "output_lra": "3.20",
-          "output_thresh": "-29.87",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.20"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.42,
-          "rms": 0.09005570643374809,
-          "maxAdjacentSampleJump": 0.03425077434610713,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
       "codec": "mp3",
       "bitrate": 160000,
-      "master": {
-        "file": "masters/list.wav",
-        "sha256": "4dcf598c1b11ff775f1225288fbd8bdc528a1584330eb836b6abbbfb696dadde",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
       "mastering": {
         "policy": {
-          "short": false,
           "target": -20,
           "truePeak": -2,
           "bitrate": "160k",
           "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
+          "channels": 2
         },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-19.33:measured_TP=-7.54:measured_LRA=3.50:measured_thresh=-29.47:offset=-0.20:linear=true:print_format=json",
-        "before": {
-          "input_i": "-19.33",
-          "input_tp": "-7.54",
-          "input_lra": "3.50",
-          "input_thresh": "-29.47",
-          "output_i": "-19.80",
-          "output_tp": "-5.35",
-          "output_lra": "3.20",
-          "output_thresh": "-29.87",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.20"
-        },
+        "filter": "loudnorm=I=-20:TP=-2:LRA=11",
         "after": {
-          "input_i": "-20.45",
-          "input_tp": "-8.65",
-          "input_lra": "3.50",
-          "input_thresh": "-30.59",
-          "output_i": "-19.80",
-          "output_tp": "-5.35",
-          "output_lra": "3.20",
-          "output_thresh": "-29.87",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.20"
-        },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-8.21",
-          "input_lra": "3.50",
-          "input_thresh": "-30.15",
-          "output_i": "-19.80",
-          "output_tp": "-5.35",
-          "output_lra": "3.20",
-          "output_thresh": "-29.86",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.20"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
-        "listened": false
-      },
-      "masteredDate": "2026-12-16T19:40:21.477Z",
-      "defaultEnabled": false
-    },
-    {
-      "id": "snowfall",
-      "title": "Зимняя магия",
-      "kind": "background",
-      "bpm": 76,
-      "root": 65,
-      "mode": "major",
-      "accompaniment": "harp",
-      "lead": "celesta",
-      "motif": [
-        4,
-        2,
-        1,
-        0,
-        2,
-        4,
-        5,
-        2
-      ],
-      "seed": 16124020,
-      "bars": 64,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/snowfall.mp3",
-      "duration": 204.605283,
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 4093432,
-      "sha256": "f9d33c658eab42cba7557200e588b8dcf6308484b173514ef6aa0839dc16292d",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:39.969Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
-      "source": {
-        "file": "snowfall.wav",
-        "sha256": "6dc4bc286d9968e5fdabf39d5e1017be771e155d47f72010fe8ad5d9cfa269cf",
-        "duration": 204.60526315789474
-      },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.44",
-          "input_tp": "-7.00",
-          "input_lra": "3.90",
-          "input_thresh": "-30.58",
-          "output_i": "-19.76",
-          "output_tp": "-5.13",
-          "output_lra": "2.90",
-          "output_thresh": "-29.84",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.24"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.42,
-          "rms": 0.06924255286548435,
-          "maxAdjacentSampleJump": 0.045669027448149366,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
-      "codec": "mp3",
-      "bitrate": 160000,
-      "master": {
-        "file": "masters/snowfall.wav",
-        "sha256": "6dc86c48cd75f586be3d5b32c3a9037556dc1f148981fbaee4124dffd6eebb5e",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
-      "mastering": {
-        "policy": {
-          "short": false,
-          "target": -20,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
-        },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-20.98:measured_TP=-7.53:measured_LRA=3.90:measured_thresh=-31.12:offset=-0.25:linear=true:print_format=json",
-        "before": {
-          "input_i": "-20.98",
-          "input_tp": "-7.53",
-          "input_lra": "3.90",
-          "input_thresh": "-31.12",
-          "output_i": "-19.75",
-          "output_tp": "-5.14",
-          "output_lra": "3.00",
-          "output_thresh": "-29.83",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.25"
-        },
-        "after": {
-          "input_i": "-20.44",
-          "input_tp": "-7.00",
-          "input_lra": "3.90",
-          "input_thresh": "-30.58",
-          "output_i": "-19.76",
-          "output_tp": "-5.13",
-          "output_lra": "2.90",
-          "output_thresh": "-29.84",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.24"
-        },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-6.55",
-          "input_lra": "4.00",
-          "input_thresh": "-30.14",
-          "output_i": "-19.75",
-          "output_tp": "-5.15",
-          "output_lra": "3.00",
-          "output_thresh": "-29.83",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.25"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
-        "listened": false
-      },
-      "masteredDate": "2026-12-16T19:40:35.217Z",
-      "defaultEnabled": false
-    },
-    {
-      "id": "estimate",
-      "title": "Королевский дурачок",
-      "kind": "background",
-      "bpm": 100,
-      "root": 62,
-      "mode": "major",
-      "accompaniment": "harpsichord",
-      "lead": "oboe",
-      "motif": [
-        0,
-        2,
-        4,
-        3,
-        2,
-        1,
-        4,
-        2
-      ],
-      "seed": 16125017,
-      "bars": 80,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/estimate.mp3",
-      "duration": 194.5,
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 3891245,
-      "sha256": "8bb393dba388052f5cb2a3b75bdee0e6fdb1afa4dd070064b1dec243cc565439",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:41.448Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
-      "source": {
-        "file": "estimate.wav",
-        "sha256": "dffcc0627f8f395ea0b9c46229094ccccd30fa47cd9cc0a3a02a70d4b7b8f09b",
-        "duration": 194.5
-      },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.45",
-          "input_tp": "-7.60",
-          "input_lra": "3.40",
-          "input_thresh": "-30.56",
-          "output_i": "-19.72",
-          "output_tp": "-5.35",
-          "output_lra": "3.10",
-          "output_thresh": "-29.76",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.28"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.42,
-          "rms": 0.07464880396615,
-          "maxAdjacentSampleJump": 0.07695756460541338,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
-      "codec": "mp3",
-      "bitrate": 160000,
-      "master": {
-        "file": "masters/estimate.wav",
-        "sha256": "76e67441ccd28410afade898dc7ffc018312da5f1f226acefa38ac19c0229ac4",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
-      "mastering": {
-        "policy": {
-          "short": false,
-          "target": -20,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
-        },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-20.38:measured_TP=-7.53:measured_LRA=3.30:measured_thresh=-30.49:offset=-0.28:linear=true:print_format=json",
-        "before": {
-          "input_i": "-20.38",
-          "input_tp": "-7.53",
-          "input_lra": "3.30",
-          "input_thresh": "-30.49",
-          "output_i": "-19.72",
-          "output_tp": "-5.34",
-          "output_lra": "3.10",
-          "output_thresh": "-29.77",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.28"
-        },
-        "after": {
-          "input_i": "-20.45",
-          "input_tp": "-7.60",
-          "input_lra": "3.40",
-          "input_thresh": "-30.56",
-          "output_i": "-19.72",
-          "output_tp": "-5.35",
-          "output_lra": "3.10",
-          "output_thresh": "-29.76",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.28"
-        },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-7.15",
-          "input_lra": "3.30",
-          "input_thresh": "-30.11",
-          "output_i": "-19.72",
-          "output_tp": "-5.34",
-          "output_lra": "3.10",
-          "output_thresh": "-29.77",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.28"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
-        "listened": false
-      },
-      "masteredDate": "2026-12-16T19:40:48.420Z",
-      "defaultEnabled": false
-    },
-    {
-      "id": "travelers",
-      "title": "Барды на минималках",
-      "kind": "background",
-      "bpm": 112,
-      "root": 67,
-      "mode": "major",
-      "accompaniment": "lute",
-      "lead": "accordion",
-      "motif": [
-        0,
-        1,
-        4,
-        2,
-        5,
-        4,
-        1,
-        2
-      ],
-      "seed": 16126014,
-      "bars": 96,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/travelers.mp3",
-      "duration": 208.214286,
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 4165530,
-      "sha256": "01b1a397d8d15825143e52724f85bdc05c2437a878505117e0b11f324187284d",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:42.678Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
-      "source": {
-        "file": "travelers.wav",
-        "sha256": "c9cfef723b0a3ed21a40ddb2f2a15eb5cc2c2b65b636e8ba9b4526a6c725ecc4",
-        "duration": 208.21428571428572
-      },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.44",
-          "input_tp": "-8.47",
-          "input_lra": "2.80",
-          "input_thresh": "-30.52",
-          "output_i": "-19.80",
-          "output_tp": "-6.13",
-          "output_lra": "2.90",
-          "output_thresh": "-29.83",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.20"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.42,
-          "rms": 0.08152027917120049,
-          "maxAdjacentSampleJump": 0.07264154382376957,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
-      "codec": "mp3",
-      "bitrate": 160000,
-      "master": {
-        "file": "masters/travelers.wav",
-        "sha256": "ec1814c072565230d8e6407197a169a084ab9af2605fb59bc382572fb481a37b",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
-      "mastering": {
-        "policy": {
-          "short": false,
-          "target": -20,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
-        },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-19.50:measured_TP=-7.52:measured_LRA=2.90:measured_thresh=-29.58:offset=-0.20:linear=true:print_format=json",
-        "before": {
-          "input_i": "-19.50",
-          "input_tp": "-7.52",
-          "input_lra": "2.90",
-          "input_thresh": "-29.58",
-          "output_i": "-19.80",
-          "output_tp": "-6.13",
-          "output_lra": "3.00",
-          "output_thresh": "-29.83",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.20"
-        },
-        "after": {
-          "input_i": "-20.44",
-          "input_tp": "-8.47",
-          "input_lra": "2.80",
-          "input_thresh": "-30.52",
-          "output_i": "-19.80",
-          "output_tp": "-6.13",
-          "output_lra": "2.90",
-          "output_thresh": "-29.83",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.20"
-        },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-8.02",
-          "input_lra": "2.90",
-          "input_thresh": "-30.08",
-          "output_i": "-19.80",
-          "output_tp": "-6.13",
-          "output_lra": "3.00",
-          "output_thresh": "-29.83",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.20"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
-        "listened": false
-      },
-      "masteredDate": "2026-12-16T19:41:02.505Z",
-      "defaultEnabled": false
-    },
-    {
-      "id": "starlight",
-      "title": "Кабачок у края вселенной",
-      "kind": "background",
-      "bpm": 82,
-      "root": 60,
-      "mode": "major",
-      "accompaniment": "vibraphone",
-      "lead": "pad",
-      "motif": [
-        2,
-        4,
-        6,
-        4,
-        1,
-        2,
-        5,
-        4
-      ],
-      "seed": 16127011,
-      "bars": 72,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/starlight.mp3",
-      "duration": 213.231723,
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 4265841,
-      "sha256": "ef24f29df1f1cd9598728cc4827296d766d2ec0cfdb6ad53ad4dcf25db09cf0a",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:43.953Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
-      "source": {
-        "file": "starlight.wav",
-        "sha256": "36935bba7a8ed46b45d0ea3406acb31c66ae84f154f743992a5e803b4ae477a3",
-        "duration": 213.23170731707316
-      },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.45",
-          "input_tp": "-8.07",
-          "input_lra": "3.90",
-          "input_thresh": "-30.55",
-          "output_i": "-19.66",
-          "output_tp": "-5.91",
-          "output_lra": "3.10",
-          "output_thresh": "-29.71",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.34"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.42,
-          "rms": 0.08165452442509016,
-          "maxAdjacentSampleJump": 0.03641811075727443,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
-      "codec": "mp3",
-      "bitrate": 160000,
-      "master": {
-        "file": "masters/starlight.wav",
-        "sha256": "30b67ff93f81aac55c199e2d2b54a3378e9a4c5919aef2cd370018d1d0bd287d",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
-      "mastering": {
-        "policy": {
-          "short": false,
-          "target": -20,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
-        },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-19.91:measured_TP=-7.53:measured_LRA=3.90:measured_thresh=-30.02:offset=-0.33:linear=true:print_format=json",
-        "before": {
-          "input_i": "-19.91",
-          "input_tp": "-7.53",
-          "input_lra": "3.90",
+          "input_i": "-19.96",
+          "input_tp": "-5.81",
+          "input_lra": "4.20",
           "input_thresh": "-30.02",
-          "output_i": "-19.67",
-          "output_tp": "-5.91",
-          "output_lra": "3.10",
-          "output_thresh": "-29.71",
+          "output_i": "-19.79",
+          "output_tp": "-5.14",
+          "output_lra": "4.00",
+          "output_thresh": "-29.84",
           "normalization_type": "dynamic",
-          "target_offset": "-0.33"
+          "target_offset": "-0.21"
         },
-        "after": {
-          "input_i": "-20.45",
-          "input_tp": "-8.07",
-          "input_lra": "3.90",
-          "input_thresh": "-30.55",
-          "output_i": "-19.66",
-          "output_tp": "-5.91",
-          "output_lra": "3.10",
-          "output_thresh": "-29.71",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.34"
-        },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-7.62",
-          "input_lra": "3.80",
-          "input_thresh": "-30.10",
-          "output_i": "-19.67",
-          "output_tp": "-5.91",
-          "output_lra": "3.10",
-          "output_thresh": "-29.71",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.33"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
         "listened": false
-      },
-      "masteredDate": "2026-12-16T19:41:17.148Z",
-      "defaultEnabled": false
+      }
     },
     {
-      "id": "candles",
-      "title": "Подозрительно умная жаба",
+      "id": "the-swinging-cat",
+      "title": "The Swinging Cat",
       "kind": "background",
-      "bpm": 95,
-      "root": 62,
-      "mode": "minor",
-      "accompaniment": "pizzicato",
-      "lead": "clarinet",
-      "motif": [
-        0,
-        2,
-        1,
-        3,
-        2,
-        4,
-        1,
-        0
-      ],
-      "seed": 16128008,
-      "bars": 80,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/candles.mp3",
-      "duration": 204.605283,
+      "defaultEnabled": true,
+      "file": "background/the-swinging-cat.mp3",
+      "duration": 90,
       "sampleRate": 44100,
       "channels": 2,
       "bitDepth": 16,
-      "bytes": 4093432,
-      "sha256": "a9f0230a23462f026fa4a75172f3a8329476f0b62bf4a4e773388dfe3fa02809",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:45.493Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
+      "bytes": 1801448,
+      "sha256": "6c475d8134ce4ddf91c93c4d3ba8f4b59078064ae04cfba098779bb1c67990f3",
+      "provider": "OpenAI Sound",
+      "generationDate": "2026-12-25",
       "source": {
-        "file": "candles.wav",
-        "sha256": "15c928171cca0e2c9218932f760d84f0fbee4fd7f42d7a0dd37536a051d4f47a",
-        "duration": 204.60526315789474
+        "file": "music-90s-5c2bcb7eef7c.wav",
+        "sha256": "762db20a1ea9c978154f34233ee389f6a73558c30b17207366fd10a0489a0fa0",
+        "duration": 90,
+        "sampleRate": 48000,
+        "channels": 2,
+        "bitDepth": 16
       },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.45",
-          "input_tp": "-7.69",
-          "input_lra": "3.30",
-          "input_thresh": "-30.58",
-          "output_i": "-19.78",
-          "output_tp": "-5.45",
-          "output_lra": "3.10",
-          "output_thresh": "-29.85",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.22"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.42,
-          "rms": 0.0788639934488915,
-          "maxAdjacentSampleJump": 0.03904419052177121,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
       "codec": "mp3",
       "bitrate": 160000,
-      "master": {
-        "file": "masters/candles.wav",
-        "sha256": "4d6ea96bf261c6f155e8d1ffac9a4d70383974a4093a8149608f8676ca075def",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
       "mastering": {
         "policy": {
-          "short": false,
           "target": -20,
           "truePeak": -2,
           "bitrate": "160k",
           "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
+          "channels": 2
         },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-20.29:measured_TP=-7.54:measured_LRA=3.40:measured_thresh=-30.43:offset=-0.22:linear=true:print_format=json",
-        "before": {
-          "input_i": "-20.29",
-          "input_tp": "-7.54",
-          "input_lra": "3.40",
-          "input_thresh": "-30.43",
-          "output_i": "-19.78",
-          "output_tp": "-5.45",
-          "output_lra": "3.10",
-          "output_thresh": "-29.86",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.22"
-        },
+        "filter": "loudnorm=I=-20:TP=-2:LRA=11",
         "after": {
           "input_i": "-20.45",
-          "input_tp": "-7.69",
-          "input_lra": "3.30",
-          "input_thresh": "-30.58",
-          "output_i": "-19.78",
-          "output_tp": "-5.45",
-          "output_lra": "3.10",
-          "output_thresh": "-29.85",
+          "input_tp": "-6.32",
+          "input_lra": "2.80",
+          "input_thresh": "-30.45",
+          "output_i": "-20.29",
+          "output_tp": "-6.11",
+          "output_lra": "2.70",
+          "output_thresh": "-30.29",
           "normalization_type": "dynamic",
-          "target_offset": "-0.22"
+          "target_offset": "0.29"
         },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-7.25",
-          "input_lra": "3.40",
-          "input_thresh": "-30.14",
-          "output_i": "-19.78",
-          "output_tp": "-5.45",
-          "output_lra": "3.10",
-          "output_thresh": "-29.86",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.22"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
         "listened": false
-      },
-      "masteredDate": "2026-12-16T19:41:31.684Z",
-      "defaultEnabled": false
-    },
-    {
-      "id": "final",
-      "title": "Бухгалтерия некроманта",
-      "kind": "background",
-      "bpm": 80,
-      "root": 57,
-      "mode": "minor",
-      "accompaniment": "cello",
-      "lead": "organ",
-      "motif": [
-        0,
-        4,
-        3,
-        2,
-        1,
-        3,
-        4,
-        2
-      ],
-      "seed": 16129005,
-      "bars": 64,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/final.mp3",
-      "duration": 194.5,
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 3891245,
-      "sha256": "1c2505e41be4039f2bbcb9b422dea4d9211bd59b4239121e9fca1c5222e40e1a",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:46.943Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
-      "source": {
-        "file": "final.wav",
-        "sha256": "eef739744806bddca4e0973f9bf2a9600f3bcfe5dc546d64876dc33c5201b0f9",
-        "duration": 194.5
-      },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.45",
-          "input_tp": "-7.78",
-          "input_lra": "5.60",
-          "input_thresh": "-30.53",
-          "output_i": "-19.68",
-          "output_tp": "-5.99",
-          "output_lra": "3.50",
-          "output_thresh": "-29.72",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.32"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.42,
-          "rms": 0.08021910223722081,
-          "maxAdjacentSampleJump": 0.03691228365612067,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
-      "codec": "mp3",
-      "bitrate": 160000,
-      "master": {
-        "file": "masters/final.wav",
-        "sha256": "6fc3474940b425343c868a1093308cbb0e898de4f7c4684d71a9f91c471ac0fe",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
-      "mastering": {
-        "policy": {
-          "short": false,
-          "target": -20,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
-        },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-20.20:measured_TP=-7.53:measured_LRA=5.60:measured_thresh=-30.28:offset=-0.32:linear=true:print_format=json",
-        "before": {
-          "input_i": "-20.20",
-          "input_tp": "-7.53",
-          "input_lra": "5.60",
-          "input_thresh": "-30.28",
-          "output_i": "-19.68",
-          "output_tp": "-6.00",
-          "output_lra": "3.50",
-          "output_thresh": "-29.72",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.32"
-        },
-        "after": {
-          "input_i": "-20.45",
-          "input_tp": "-7.78",
-          "input_lra": "5.60",
-          "input_thresh": "-30.53",
-          "output_i": "-19.68",
-          "output_tp": "-5.99",
-          "output_lra": "3.50",
-          "output_thresh": "-29.72",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.32"
-        },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-7.33",
-          "input_lra": "5.60",
-          "input_thresh": "-30.08",
-          "output_i": "-19.68",
-          "output_tp": "-6.00",
-          "output_lra": "3.50",
-          "output_thresh": "-29.72",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.32"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
-        "listened": false
-      },
-      "masteredDate": "2026-12-16T19:41:45.266Z",
-      "defaultEnabled": false
-    },
-    {
-      "id": "intro",
-      "title": "Последняя кружка эльфа",
-      "kind": "background",
-      "bpm": 72,
-      "root": 62,
-      "mode": "major",
-      "accompaniment": "harp",
-      "lead": "flute",
-      "motif": [
-        4,
-        2,
-        0,
-        1,
-        2,
-        5,
-        4,
-        2
-      ],
-      "seed": 16130002,
-      "bars": 64,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/intro.mp3",
-      "duration": 215.833333,
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 4318085,
-      "sha256": "c06135022722b2f57275eec9fe8e31ac3d4f10a19b0f5cf141ce56dda73ed0b9",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:48.176Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
-      "source": {
-        "file": "intro.wav",
-        "sha256": "0b68437989d020acc5a1f13934a766a7100aca0964a3281f00e016b10d5d16fb",
-        "duration": 215.83333333333334
-      },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.44",
-          "input_tp": "-6.76",
-          "input_lra": "4.70",
-          "input_thresh": "-30.59",
-          "output_i": "-19.82",
-          "output_tp": "-4.25",
-          "output_lra": "3.40",
-          "output_thresh": "-29.92",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.18"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.41999999999999993,
-          "rms": 0.06902572851027443,
-          "maxAdjacentSampleJump": 0.03766829661685689,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
-      "codec": "mp3",
-      "bitrate": 160000,
-      "master": {
-        "file": "masters/intro.wav",
-        "sha256": "c46c036e6c6b63c10ed17c657a36181c2a75758fb9b5842edb6fad7def21fa21",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
-      "mastering": {
-        "policy": {
-          "short": false,
-          "target": -20,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
-        },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-21.22:measured_TP=-7.53:measured_LRA=4.70:measured_thresh=-31.37:offset=-0.18:linear=true:print_format=json",
-        "before": {
-          "input_i": "-21.22",
-          "input_tp": "-7.53",
-          "input_lra": "4.70",
-          "input_thresh": "-31.37",
-          "output_i": "-19.82",
-          "output_tp": "-4.26",
-          "output_lra": "3.40",
-          "output_thresh": "-29.92",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.18"
-        },
-        "after": {
-          "input_i": "-20.44",
-          "input_tp": "-6.76",
-          "input_lra": "4.70",
-          "input_thresh": "-30.59",
-          "output_i": "-19.82",
-          "output_tp": "-4.25",
-          "output_lra": "3.40",
-          "output_thresh": "-29.92",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.18"
-        },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-6.31",
-          "input_lra": "4.70",
-          "input_thresh": "-30.15",
-          "output_i": "-19.82",
-          "output_tp": "-4.26",
-          "output_lra": "3.40",
-          "output_thresh": "-29.92",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.18"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
-        "listened": false
-      },
-      "masteredDate": "2026-12-16T19:42:00.556Z",
-      "defaultEnabled": false
-    },
-    {
-      "id": "toast",
-      "title": "Тост за сомнительный интеллект",
-      "kind": "background",
-      "bpm": 115,
-      "root": 60,
-      "mode": "major",
-      "accompaniment": "mandolin",
-      "lead": "accordion",
-      "motif": [
-        0,
-        2,
-        4,
-        5,
-        4,
-        2,
-        1,
-        4
-      ],
-      "seed": 16130999,
-      "bars": 96,
-      "prompt": "Original cozy magical tavern instrumental; space for conversation; playful restrained energy; no vocals, artist imitation or borrowed recordings.",
-      "file": "background/toast.mp3",
-      "duration": 202.847846,
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 4058428,
-      "sha256": "31857886e5b06cd1d6272c32bb7e2ebedda70c41affbf5539d0b8076d84747be",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:49.402Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
-      "source": {
-        "file": "toast.wav",
-        "sha256": "87649b06ee5197d86d836cb4dafaab926fc1414f74c6c741d248bc88c665c615",
-        "duration": 202.8478260869565
-      },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-20.45",
-          "input_tp": "-7.92",
-          "input_lra": "3.10",
-          "input_thresh": "-30.55",
-          "output_i": "-19.78",
-          "output_tp": "-4.47",
-          "output_lra": "3.00",
-          "output_thresh": "-29.81",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.22"
-        },
-        "loop": null,
-        "sourceRender": {
-          "samplePeak": 0.42,
-          "rms": 0.08141458724425404,
-          "maxAdjacentSampleJump": 0.04808407635802719,
-          "loopBoundaryJump": null
-        }
-      },
-      "listened": false,
-      "codec": "mp3",
-      "bitrate": 160000,
-      "master": {
-        "file": "masters/toast.wav",
-        "sha256": "68631113472a9cb310615b4df325e9fa4e856167045f447eda981fdf6c02a4d9",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
-      "mastering": {
-        "policy": {
-          "short": false,
-          "target": -20,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2,
-          "mode": "two-pass-loudnorm"
-        },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11:measured_I=-20.06:measured_TP=-7.54:measured_LRA=3.10:measured_thresh=-30.16:offset=-0.22:linear=true:print_format=json",
-        "before": {
-          "input_i": "-20.06",
-          "input_tp": "-7.54",
-          "input_lra": "3.10",
-          "input_thresh": "-30.16",
-          "output_i": "-19.78",
-          "output_tp": "-4.47",
-          "output_lra": "3.00",
-          "output_thresh": "-29.82",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.22"
-        },
-        "after": {
-          "input_i": "-20.45",
-          "input_tp": "-7.92",
-          "input_lra": "3.10",
-          "input_thresh": "-30.55",
-          "output_i": "-19.78",
-          "output_tp": "-4.47",
-          "output_lra": "3.00",
-          "output_thresh": "-29.81",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.22"
-        },
-        "masterAfter": {
-          "input_i": "-20.00",
-          "input_tp": "-7.48",
-          "input_lra": "3.00",
-          "input_thresh": "-30.10",
-          "output_i": "-19.78",
-          "output_tp": "-4.47",
-          "output_lra": "3.00",
-          "output_thresh": "-29.82",
-          "normalization_type": "dynamic",
-          "target_offset": "-0.22"
-        },
-        "loop": null,
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
-        "listened": false
-      },
-      "masteredDate": "2026-12-16T19:42:14.444Z",
-      "defaultEnabled": false
+      }
     },
     {
       "id": "opening",
@@ -1508,6 +292,137 @@
       "defaultEnabled": true
     },
     {
+      "id": "topics",
+      "title": "Демонстрация тем",
+      "duration": 24,
+      "voice": "accordion",
+      "loop": true,
+      "kind": "cue",
+      "seed": 17122028,
+      "root": 62,
+      "mode": "major",
+      "bpm": 120,
+      "prompt": "Original warm playful fantasy tavern UI cue, no voice, no harsh transient.",
+      "file": "cues/topics.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitDepth": 16,
+      "bytes": 481220,
+      "sha256": "bf3519c58abcf1305abec57dea914e7ca93feb85df627bd13f2a4c216c7d204c",
+      "provider": "local original procedural synthesis",
+      "model": "tavern-procedural-3",
+      "generationDate": "2026-12-16T19:23:49.626Z",
+      "jobId": null,
+      "plan": "0 RUB; no services or third-party audio",
+      "source": {
+        "file": "topics.wav",
+        "sha256": "1c9bd20dcdd48708ba8510dd5fa5781fff37fcfa7236b3341ae693c7ca3c6bcc",
+        "duration": 24
+      },
+      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
+      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
+      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
+      "edits": [
+        "finite room reflections",
+        "peak scaling",
+        "edge fades except circular topics loop"
+      ],
+      "checks": {
+        "decodedLoudness": {
+          "input_i": "-18.45",
+          "input_tp": "-7.18",
+          "input_lra": "1.70",
+          "input_thresh": "-28.45",
+          "output_i": "-18.03",
+          "output_tp": "-6.70",
+          "output_lra": "1.50",
+          "output_thresh": "-28.03",
+          "normalization_type": "dynamic",
+          "target_offset": "0.03"
+        },
+        "loop": {
+          "decodedFrames": 1058400,
+          "seamJump": 0.00016840267926454544
+        },
+        "sourceRender": {
+          "samplePeak": 0.5,
+          "rms": 0.11054379141644681,
+          "maxAdjacentSampleJump": 0.06260884857099466,
+          "loopBoundaryJump": 0.00011743491652283061
+        }
+      },
+      "listened": false,
+      "codec": "mp3",
+      "bitrate": 160000,
+      "master": {
+        "file": "masters/topics.wav",
+        "sha256": "526083aea86d5c7b49be0bb290a5780e1772b5de72f3924b388207097568d988",
+        "bitDepth": 24,
+        "sourceBitDepth": 16,
+        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
+        "storage": "external archive; not a runtime dependency"
+      },
+      "mastering": {
+        "policy": {
+          "short": false,
+          "target": -18,
+          "truePeak": -2,
+          "bitrate": "160k",
+          "rate": 44100,
+          "channels": 2,
+          "mode": "fixed-gain"
+        },
+        "filter": "volume=-0.710000dB",
+        "before": {
+          "input_i": "-17.29",
+          "input_tp": "-6.02",
+          "input_lra": "1.70",
+          "input_thresh": "-27.29",
+          "output_i": "-18.03",
+          "output_tp": "-6.70",
+          "output_lra": "1.50",
+          "output_thresh": "-28.03",
+          "normalization_type": "dynamic",
+          "target_offset": "0.03"
+        },
+        "after": {
+          "input_i": "-18.45",
+          "input_tp": "-7.18",
+          "input_lra": "1.70",
+          "input_thresh": "-28.45",
+          "output_i": "-18.03",
+          "output_tp": "-6.70",
+          "output_lra": "1.50",
+          "output_thresh": "-28.03",
+          "normalization_type": "dynamic",
+          "target_offset": "0.03"
+        },
+        "masterAfter": {
+          "input_i": "-18.00",
+          "input_tp": "-6.73",
+          "input_lra": "1.70",
+          "input_thresh": "-28.00",
+          "output_i": "-18.03",
+          "output_tp": "-6.70",
+          "output_lra": "1.50",
+          "output_thresh": "-28.03",
+          "normalization_type": "dynamic",
+          "target_offset": "0.03"
+        },
+        "loop": {
+          "decodedFrames": 1058400,
+          "seamJump": 0.00016840267926454544
+        },
+        "edits": [
+          "loudness/peak normalization",
+          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
+        ],
+        "listened": false
+      },
+      "masteredDate": "2026-12-16T19:42:17.422Z",
+      "defaultEnabled": true
+    },
+    {
       "id": "round-transition",
       "title": "Новый раунд",
       "duration": 4,
@@ -1641,137 +556,6 @@
         "listened": false
       },
       "masteredDate": "2026-12-16T19:42:15.570Z",
-      "defaultEnabled": true
-    },
-    {
-      "id": "topics",
-      "title": "Демонстрация тем",
-      "duration": 24,
-      "voice": "accordion",
-      "loop": true,
-      "kind": "cue",
-      "seed": 17122028,
-      "root": 62,
-      "mode": "major",
-      "bpm": 120,
-      "prompt": "Original warm playful fantasy tavern UI cue, no voice, no harsh transient.",
-      "file": "cues/topics.mp3",
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 481220,
-      "sha256": "bf3519c58abcf1305abec57dea914e7ca93feb85df627bd13f2a4c216c7d204c",
-      "provider": "local original procedural synthesis",
-      "model": "tavern-procedural-3",
-      "generationDate": "2026-12-16T19:23:49.626Z",
-      "jobId": null,
-      "plan": "0 RUB; no services or third-party audio",
-      "source": {
-        "file": "topics.wav",
-        "sha256": "1c9bd20dcdd48708ba8510dd5fa5781fff37fcfa7236b3341ae693c7ca3c6bcc",
-        "duration": 24
-      },
-      "termsSnapshot": "Original mathematical timbres and arrangements; no third-party samples, model weights, soundfonts, recordings or performer likenesses.",
-      "permittedDistribution": "Intended for public game/repository/release distribution; no guarantee of exclusive copyright for AI-assisted output.",
-      "attribution": "Trivia Tavern — AI-assisted original procedural arrangement",
-      "edits": [
-        "finite room reflections",
-        "peak scaling",
-        "edge fades except circular topics loop"
-      ],
-      "checks": {
-        "decodedLoudness": {
-          "input_i": "-18.45",
-          "input_tp": "-7.18",
-          "input_lra": "1.70",
-          "input_thresh": "-28.45",
-          "output_i": "-18.03",
-          "output_tp": "-6.70",
-          "output_lra": "1.50",
-          "output_thresh": "-28.03",
-          "normalization_type": "dynamic",
-          "target_offset": "0.03"
-        },
-        "loop": {
-          "decodedFrames": 1058400,
-          "seamJump": 0.00016840267926454544
-        },
-        "sourceRender": {
-          "samplePeak": 0.5,
-          "rms": 0.11054379141644681,
-          "maxAdjacentSampleJump": 0.06260884857099466,
-          "loopBoundaryJump": 0.00011743491652283061
-        }
-      },
-      "listened": false,
-      "codec": "mp3",
-      "bitrate": 160000,
-      "master": {
-        "file": "masters/topics.wav",
-        "sha256": "526083aea86d5c7b49be0bb290a5780e1772b5de72f3924b388207097568d988",
-        "bitDepth": 24,
-        "sourceBitDepth": 16,
-        "precisionNote": "24-bit processing export; no recovery of information absent in 16-bit source",
-        "storage": "external archive; not a runtime dependency"
-      },
-      "mastering": {
-        "policy": {
-          "short": false,
-          "target": -18,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2,
-          "mode": "fixed-gain"
-        },
-        "filter": "volume=-0.710000dB",
-        "before": {
-          "input_i": "-17.29",
-          "input_tp": "-6.02",
-          "input_lra": "1.70",
-          "input_thresh": "-27.29",
-          "output_i": "-18.03",
-          "output_tp": "-6.70",
-          "output_lra": "1.50",
-          "output_thresh": "-28.03",
-          "normalization_type": "dynamic",
-          "target_offset": "0.03"
-        },
-        "after": {
-          "input_i": "-18.45",
-          "input_tp": "-7.18",
-          "input_lra": "1.70",
-          "input_thresh": "-28.45",
-          "output_i": "-18.03",
-          "output_tp": "-6.70",
-          "output_lra": "1.50",
-          "output_thresh": "-28.03",
-          "normalization_type": "dynamic",
-          "target_offset": "0.03"
-        },
-        "masterAfter": {
-          "input_i": "-18.00",
-          "input_tp": "-6.73",
-          "input_lra": "1.70",
-          "input_thresh": "-28.00",
-          "output_i": "-18.03",
-          "output_tp": "-6.70",
-          "output_lra": "1.50",
-          "output_thresh": "-28.03",
-          "normalization_type": "dynamic",
-          "target_offset": "0.03"
-        },
-        "loop": {
-          "decodedFrames": 1058400,
-          "seamJump": 0.00016840267926454544
-        },
-        "edits": [
-          "loudness/peak normalization",
-          "MP3 gapless metadata; no trim or extra fades because composed attacks/endings are retained"
-        ],
-        "listened": false
-      },
-      "masteredDate": "2026-12-16T19:42:17.422Z",
       "defaultEnabled": true
     },
     {
@@ -2181,82 +965,8 @@
       },
       "masteredDate": "2026-12-16T19:42:19.236Z",
       "defaultEnabled": true
-    },
-    {
-      "id": "cat-jazz",
-      "title": "01. Кошачий джаз в таверне",
-      "kind": "background",
-      "defaultEnabled": true,
-      "file": "background/cat-jazz.mp3",
-      "duration": 60,
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 1201155,
-      "sha256": "b9f83464866cc5dee002ec18934271acb3107612d0a1a262dfeac2dd40d0f0a0",
-      "provider": "OpenAI Sound",
-      "generationDate": "2026-12-24",
-      "source": {
-        "file": "music-60s-8877180e5e8a.wav",
-        "sha256": "499371ae847b9c3397c2666e8f193fe914a39698574cb5278439ec8269e2f425",
-        "duration": 60
-      },
-      "codec": "mp3",
-      "bitrate": 160000,
-      "bpm": 84,
-      "mastering": {
-        "policy": {
-          "target": -20,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2
-        },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11",
-        "after": {
-          "input_tp": "-2.45"
-        },
-        "listened": false
-      }
-    },
-    {
-      "id": "cat-clarinet",
-      "title": "02. Кларнет и кот после полуночи",
-      "kind": "background",
-      "defaultEnabled": true,
-      "file": "background/cat-clarinet.mp3",
-      "duration": 60,
-      "sampleRate": 44100,
-      "channels": 2,
-      "bitDepth": 16,
-      "bytes": 1201155,
-      "sha256": "e381faf142236d546f3776ed3741169bed9dcad7c26f70082f491c31db869119",
-      "provider": "OpenAI Sound",
-      "generationDate": "2026-12-24",
-      "source": {
-        "file": "music-60s-a8d84b225f7d.wav",
-        "sha256": "1d2d7749232e408b20d0220bf65ab21dd5830aec7b3a7ddc8d68e9d053e25330",
-        "duration": 60
-      },
-      "codec": "mp3",
-      "bitrate": 160000,
-      "bpm": 86,
-      "mastering": {
-        "policy": {
-          "target": -20,
-          "truePeak": -2,
-          "bitrate": "160k",
-          "rate": 44100,
-          "channels": 2
-        },
-        "filter": "loudnorm=I=-20:TP=-2:LRA=11",
-        "after": {
-          "input_tp": "-7.76"
-        },
-        "listened": false
-      }
     }
   ],
-  "runtimeBytes": 44272084,
+  "runtimeBytes": 6398309,
   "masterArchive": "trivia-tavern-music-stage3-masters.zip"
 }
