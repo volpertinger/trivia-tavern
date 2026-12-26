@@ -31,3 +31,17 @@ test('configured volume clamps and invalid values retain the last valid setting'
 test('cue-only sessions keep timer sounds enabled while explicit stop suppresses them',async()=>{const {music,media}=player();music.setPlaylist(['answer-timeout']);assert.equal(await music.play('quiz'),false);assert.equal(music.enabled,true);assert.equal(await music.cue('answer-timeout','one'),true);media[0].onended();await flush();assert.equal(music.playing,false);assert.equal(await music.cue('answer-timeout','two'),true);music.stop();assert.equal(music.enabled,false);assert.equal(await music.cue('answer-timeout','three'),false);});
 test('a stale pending background play cannot stop or fail a resumed background after transitions',async()=>{for(const rejects of [false,true]){let resolve,reject,count=0;const {music,media}=player({play:()=>++count===1?new Promise((ok,no)=>{resolve=ok;reject=no;}):Promise.resolve()});const old=music.play('quiz');const bg=media[0];await music.play('opening');await music.play('quiz');assert.equal(bg.paused,false);if(rejects)reject(Object.assign(Error('interrupted'),{name:'AbortError'}));else resolve();assert.equal(await old,false);await flush();assert.equal(bg.paused,false);assert.equal(music.playing,true);assert.equal(media.length,2);}});
 test('paused shared countdown cannot replay an unobserved old timeout after a turn',()=>{const {events}=player(),calls=[],w=events.watcher((...a)=>calls.push(a));w.observe('question-timeout','q',1);w.prime('question-timeout','q',0);w.observe('question-timeout','q',0);assert.equal(calls.length,0);w.observe('question-timeout','new',2);w.prime('question-timeout','new',2);w.observe('question-timeout','new',0);assert.deepEqual(calls,[['question-timeout','new']]);});
+test('exhausting the host playlist turns music off and allows a one-click retry', async () => {
+  const {music, media, titles} = player();
+  music.setPlaylist(['midnight-velvet', 'fireside-waltz']);
+  await music.play('quiz');
+  media[0].onerror();
+  await flush();
+  assert.equal(music.enabled, true);
+  media[1].onerror();
+  assert.equal(music.playing, false);
+  assert.equal(music.enabled, false);
+  assert.equal(titles.at(-1), '');
+  assert.equal(await music.play('quiz'), true);
+  assert.equal(music.enabled, true);
+});

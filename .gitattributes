@@ -1,0 +1,3 @@
+# The content compiler emits LF. Keep the offline scripts byte-identical on Windows.
+games/*/questions.js text eol=lf
+games/*/question-sets.js text eol=lf

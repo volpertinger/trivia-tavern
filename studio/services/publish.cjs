@@ -57,6 +57,8 @@ async function liveSessions(root, io) {
 }
 
 async function beginGameSession({ directory, source }) {
+  // Match openWorkspace: a Windows installation may be addressed by its 8.3 name.
+  source = await fs.realpath(source);
   const { _storage: io, workspaceDirectory } = require('./workspace.cjs');
   const root = await io.initRoot(directory ?? workspaceDirectory());
   const socket = net.createServer(connection => connection.destroy());
@@ -123,10 +125,11 @@ async function readActive(root, source, io, { catalog = false } = {}) {
 async function resolveGameSets({ source, directory, pack = 'polnoch' }) {
   const { _storage: io, workspaceDirectory } = require('./workspace.cjs');
   if (!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(pack)) fail('bad_request', 'Invalid game pack');
+  source = await fs.realpath(source);
   const root = directory ?? workspaceDirectory();
   const stat = await fs.lstat(root).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
   if (stat?.isSymbolicLink() || stat && !stat.isDirectory()) fail('unsafe_path', 'Invalid workspace directory');
-  const active = stat ? await readActive(root, source, io, { catalog: true }) : null;
+  const active = stat ? await readActive(await fs.realpath(root), source, io, { catalog: true }) : null;
   return active?.setsByPack[pack] ?? JSON.parse((await io.read(source, 'games/' + pack + '/questions/sets.json')).toString('utf8'));
 }
 
