@@ -51,7 +51,7 @@
 - npm --prefix .github/mobile install --no-audit --no-fund --no-package-lock
 - из .github/mobile: npx playwright install chromium webkit
 - из .github/mobile: TRIVIA_MOBILE=chromium npm run mobile или TRIVIA_MOBILE=webkit npm run mobile (Bash); PowerShell: $env:TRIVIA_MOBILE='chromium'; npm run mobile.
-- Android: запустить один AVD API 35 с Chrome >= 105 и ADB, затем из корня TRIVIA_MOBILE=android bash .github/mobile/android.sh. Скрипт рассчитан на отдельный Google APIs эмулятор, не на пользовательский телефон.
+- Для Android запустите отдельный эмулятор Google APIs API 35 с Chrome >= 105 и ADB. Из корня выполните `TRIVIA_MOBILE=android bash .github/mobile/android.sh`. Скрипту нужна утилита `timeout` из GNU coreutils. При перезапуске adbd соединение может оборваться. Скрипт проверяет UID оболочки после подключения и делает до трёх попыток. Без UID 0 проверка завершается ошибкой до запуска Chrome. Не запускайте скрипт на личном телефоне.
 
 ## Регрессии архитектурного ревью 2026-12-23
 
