@@ -1316,7 +1316,8 @@
     const eligible = playerIndices();
     const maxStakes = game().scores.map(score => window.TriviaTurnRules.stakeLimit(score, rules));
     if (!room) {
-      openQuestionDialog(heading(escapeText(label)) + '<p>Ведущий вводит записанные игроками ставки.</p>' +
+      openQuestionDialog(heading(escapeText(label)) + '<p>Ведущий вводит записанные игроками ставки. ' +
+        (isFinal ? 'Можно поставить 0 и ответить.' : 'Ставка 0 пропускает аукцион.') + '</p>' +
         '<form id="offline-stakes" class="stake">' + eligible.map(index =>
           '<label>' + player(index) + '<input name="stake-' + index + '" type="number" min="0" max="' +
           maxStakes[index] + '" step="1" value="0" required></label>').join('') + '</form>',

@@ -38,6 +38,7 @@ test('offline question, final and reset require deliberate confirmation; dismiss
   assert.equal(await host.evaluate('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))'), true);
 
   await host.click('#final');
+  await host.contains('#dialog', 'Можно поставить 0 и ответить');
   await host.fill('input[name="stake-0"]', 100);
   await host.click('#close');
   await host.contains('#action-confirm-title', 'финал');
@@ -46,6 +47,9 @@ test('offline question, final and reset require deliberate confirmation; dismiss
   await host.click('button[form="offline-stakes"]');
   await host.click('#reveal');
   await host.click('#final-0-correct');
+  assert.equal(await host.evaluate('document.querySelector("#commit").disabled'), true);
+  await host.click('#final-1-pass');
+  assert.equal(await host.evaluate('document.querySelector("#commit").disabled'), false);
   await host.click('#cancel-final');
   await cancelConfirmation(host);
   assert.equal(await host.evaluate('document.querySelector("#final-row-0").dataset.verdict'), 'correct');
@@ -61,6 +65,28 @@ test('offline question, final and reset require deliberate confirmation; dismiss
   await host.wait('!' + questionOpen, 'reset intro finished');
   assert.deepEqual(await scores(host), [0, 0]);
   assert.equal(await host.evaluate(host.ready('#game .tile')), true);
+});
+
+test('offline auction charges the first bidder and awards the next bidder their own stake', required, async t => {
+  const newPage = await openTestBrowser(t);
+  const host = await newPage(offlineUrl('polnoch'));
+  await host.click('#apply-setup');
+  for (const id of [0, 1]) {
+    await host.click('[data-card="' + id + '"]');
+    await host.click('[data-respond="' + id + '"]');
+    await host.click('#correct');
+    await host.click('#commit');
+  }
+  assert.deepEqual(await scores(host), [100, 200]);
+  await host.click('[data-card="4"]');
+  await host.contains('#dialog', 'Ставка 0 пропускает аукцион');
+  await host.fill('[name="stake-0"]', 70);
+  await host.fill('[name="stake-1"]', 150);
+  await host.click('button[form="offline-stakes"]');
+  await host.click('#incorrect');
+  await host.click('#correct');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [170, 50]);
 });
 
 test('offline setup saves the same set and background without resetting scores; changing set or roster needs consent', required, async t => {
@@ -117,4 +143,12 @@ test('offline Cat in a Bag uses the same eligible recipient and 300-point award 
   await host.reload();
   await host.wait('Boolean(document.querySelector(\'[data-card="7"]\')?.disabled)','played card persisted');
   assert.deepEqual(await scores(host),[0,300]);
+  await host.click('#undo');
+  await host.click('[data-card="7"]');
+  await host.click('[data-player="1"]');
+  await host.click('[data-respond="0"]');
+  await host.click('#incorrect');
+  await host.click('#commit');
+  assert.deepEqual(await scores(host), [0, 0]);
+  assert.equal(await host.evaluate(`document.querySelector('[data-card="7"]').disabled`), true);
 });
