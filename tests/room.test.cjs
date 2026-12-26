@@ -126,11 +126,10 @@ test('team room authorizes captains, locks attempts per team and collects team a
   ]);
 });
 
-test('team rounds preserve personal attempts, assign on timeout and let the host decide for one remaining team',
-  { timeout: 40_000 }, async t => {
+async function startTeamRoom(t, settings) {
   const { post, snapshot } = await launch(t, 'demo');
   const host = (action, fields = {}, status = 200) => post('host', { action, ...fields }, status);
-  await host('settings', { settings: { answerSeconds: 1, questionSeconds: 20 } });
+  if (settings) await host('settings', { settings });
   await host('team-mode', { enabled: true, count: 2 });
   const tokens = [];
   for (let i = 0; i < 5; i++) {
@@ -144,6 +143,96 @@ test('team rounds preserve personal attempts, assign on timeout and let the host
     await post('team-profile', { token: tokens[team.captainId], name: 'Team ' + team.id, avatarId: 'owl' });
   }
   await host('start');
+  return { post, snapshot, host, tokens, teams };
+}
+
+test('team delegation spends only the nominee’s attempt and stale actions cannot change round two', async t => {
+  const { post, snapshot, host, tokens, teams: [first, second] } = await startTeamRoom(t);
+  const id = 'delegation';
+  const captain = first.captainId;
+  const nominee = first.members.find(person => person !== captain);
+  const other = second.members.find(person => person !== second.captainId);
+  const nominate = (playerId, round, status) =>
+    post('team-responder', { id, token: tokens[captain], playerId, round }, status);
+  await host('question', { id, eligible: [0, 1] });
+  await post('buzz', { id, token: tokens[captain] });
+  await nominate(nominee, 1);
+  await host('judge', { id, player: 0, correct: false });
+  await post('buzz', { id, token: tokens[other] });
+  await host('judge', { id, player: 1, correct: false });
+  const pending = (await snapshot()).question;
+  assert.deepEqual(pending.usedResponders, [nominee, other]);
+  await post('buzz', { id, token: tokens[captain] }, 409);
+  await host('next-round', { id, round: 1 });
+  await host('next-round', { id, round: 1 }, 409);
+  await post('buzz', { id, round: 2, token: tokens[nominee] }, 409);
+  await post('buzz', { id, round: 2, token: tokens[captain] });
+  const selecting = (await snapshot()).question;
+  assert.equal(selecting.responderId, null);
+  await nominate(captain, 1, 409);
+  await nominate(nominee, 2, 409);
+  assert.deepEqual((await snapshot()).question, selecting);
+  await nominate(captain, 2);
+  await host('judge', { id, player: 0, round: 2, correct: false });
+  await host('finish-after-miss', { id, round: 1 }, 409);
+  const waiting = (await snapshot()).question;
+  assert.deepEqual(waiting.usedResponders, [nominee, other, captain]);
+  assert.equal(waiting.closed, false);
+  await host('finish-after-miss', { id, round: 2 });
+  assert.equal((await snapshot()).question.closed, true);
+});
+
+test('team question expiry does not replace a missing attempt or unlock an extra round', async t => {
+  const { post, snapshot, host, tokens, teams } = await startTeamRoom(t, { questionSeconds: 1 });
+  const id = 'expired';
+  await host('question', { id, eligible: [0, 1] });
+  const [first, second] = teams.map(team => tokens[team.members.find(person => person !== team.captainId)]);
+  await post('buzz', { id, token: first });
+  await host('judge', { id, player: 0, correct: false });
+  await eventually(async () => {
+    const view = await snapshot();
+    return view.question.deadline !== null && view.now >= view.question.deadline;
+  }, 'question expires after one miss');
+  await host('next-round', { id, round: 1 }, 409);
+  assert.deepEqual((await snapshot()).question.nextTeams, []);
+  await post('buzz', { id, token: second });
+  await host('judge', { id, player: 1, correct: false });
+  assert.deepEqual((await snapshot()).question.nextTeams, [0, 1]);
+});
+
+test('team Cat and auction require captain selection and close after all misses even with unused members', async t => {
+  const { post, snapshot, host, tokens, teams } = await startTeamRoom(t);
+  const member = team => team.members.find(person => person !== team.captainId);
+  async function miss(id, team) {
+    const { question } = await snapshot();
+    assert.equal(question.active, team.id);
+    assert.equal(question.responderId, null);
+    await host('judge', { id, player: team.id, correct: false }, 409);
+    await post('team-responder', { id, token: tokens[team.captainId], playerId: member(team) });
+    await host('judge', { id, player: team.id, correct: false });
+  }
+  async function assertFinished(id) {
+    const { question } = await snapshot();
+    assert.equal(question.closed, true);
+    assert.deepEqual(question.nextTeams, []);
+    await host('next-round', { id, round: 1 }, 409);
+  }
+  await host('question', { id: 'cat', eligible: [0] });
+  await post('buzz', { id: 'cat', token: tokens[member(teams[0])] });
+  await miss('cat', teams[0]);
+  await assertFinished('cat');
+  await host('question', { id: 'auction', eligible: [0, 1], auction: true, maxStakes: [100, 100] });
+  for (const team of teams) {
+    await post('bid', { id: 'auction', token: tokens[team.captainId], stake: team.id ? 50 : 100 });
+  }
+  await host('auction-close', { id: 'auction' });
+  for (const team of teams) await miss('auction', team);
+  await assertFinished('auction');
+});
+
+test('team rounds preserve personal attempts, assign on timeout and let the host decide for one remaining team',
+  { timeout: 40_000 }, async t => {
+  const { post, snapshot, host, tokens, teams } = await startTeamRoom(t, { answerSeconds: 1, questionSeconds: 20 });
   const id = 'extra';
   const buzz = (person, round, status) => post('buzz', { id, round, token: tokens[person] }, status);
   const miss = (player, round, status) => host('judge', { id, player, round, correct: false }, status);
@@ -1332,8 +1421,17 @@ test('real browser team game: member buzzes, timer starts immediately and team e
   await host.click('#extra-attempt');
   await captain.contains('#status', 'Круг 2');
   await pages[nonCaptain].contains('#status', 'Вы уже отвечали');
+  assert.equal(await pages[nonCaptain].evaluate(pages[nonCaptain].ready('#buzz')), false);
+  await otherCaptain.contains('#status', 'Вы уже отвечали');
+  assert.equal(await otherCaptain.evaluate(otherCaptain.ready('#buzz')), false);
   await captain.click('#buzz');
+  await captain.wait(captain.ready('#team-responder'), 'captain can only choose an unused responder');
+  assert.deepEqual(await captain.evaluate('Array.from(document.querySelector("#team-responder").options, option => Number(option.value))'),
+    [teams[0].captainId]);
+  await host.contains('#who-answers', 'капитан выбирает');
+  for (const button of ['#correct', '#incorrect']) assert.equal(await host.evaluate(host.ready(button)), false);
   await captain.click('#team-responder-form button');
+  await host.contains('#who-answers', 'Player ' + teams[0].captainId);
   await host.click('#correct');
   await host.click('#commit');
   assert.deepEqual(await scores(host), [100, 0]);

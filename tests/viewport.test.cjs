@@ -30,18 +30,22 @@ const cases = [
   ['scores-32', '/games/polnoch/index.html?room&launcher', 1280, 720],
   ['private-host', '/core/host-phone.html', 320, 568],
   ['offline', '/games/demo/index.html', 1024, 576],
+  ['offline', '/games/demo/index.html', 1366, 768],
   ['ranking-2', '/games/demo/index.html', 1280, 720],
   ['ranking-10', '/games/demo/index.html', 360, 640],
   ['ranking-32', '/games/demo/index.html', 1024, 576],
   ['final-32', '/games/demo/index.html', 1024, 576],
   ['phone', '/games/polnoch/player.html', 320, 568],
   ['phone', '/games/demo/player.html', 390, 720],
+  ['short-join', '/games/demo/player.html', 568, 320],
+  ['short-join', '/games/polnoch/player.html', 320, 280],
 ];
 
 async function checkViewport(mode, url, width, height) {
   const frame = document.createElement('iframe');
   frame.width = width;
   frame.height = height;
+  if (mode === 'offline') localStorage.removeItem('party-games:demo:v1:individual');
   if (mode.startsWith('ranking-') || mode === 'final-32') {
     const count = Number(mode.split('-')[1]);
     const names = Array.from({ length: count }, (_, i) => 'Очень длинное имя игрока ' + i);
@@ -349,6 +353,26 @@ async function checkViewport(mode, url, width, height) {
       // The entry screen represents an open lobby, not a running room.
       emit({ started: false });
       noPageScroll();
+      if (mode === 'short-join') {
+        get('#nickname').value = players[0].name;
+        emit({ started: false, teamMode: true });
+        check(get('#nickname').getAttribute('aria-invalid') === 'true', 'duplicate name not flagged');
+        noPageScroll();
+        const picker = get('.avatar-picker');
+        check(picker.scrollHeight <= picker.clientHeight + 1, 'avatar list needs a second scroll');
+        check(get('#join').clientHeight >= 160, 'empty notices crowd out the form');
+        get('#nickname').value = 'Анна';
+        get('#nickname').dispatchEvent(new win.Event('input'));
+        for (const selector of ['#nickname', '#avatar-options > :last-child', '#join button']) {
+          const node = get(selector);
+          node.scrollIntoView({ block: 'center' });
+          visible(selector, '#join');
+          const rect = node.getBoundingClientRect();
+          check(node.contains(doc.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
+            selector + ' cannot be tapped');
+        }
+        return;
+      }
       visible('#join button');
       visible('#avatar-options > :last-child', '.avatar-picker');
       check(get('.avatar-picker legend').textContent.includes('Факел'), 'selected avatar name is missing');
