@@ -1004,7 +1004,7 @@
       eligible.map(index => '<button data-respond="' + index + '">' + player(index) + '</button>').join('') +
       '</div><div class="row" id="judgment" hidden><button id="correct" class="primary">Верно</button>' +
       '<button id="incorrect">Неверно</button></div></div>' +
-      '<div class="row question-navigation"><button id="no-answer" hidden>На вопрос не ответили</button><button id="finish-after-miss" hidden>Завершить вопрос</button><button id="leave-question" data-abandon-question>Назад</button>' +
+      '<div class="row question-navigation"><button id="extra-attempt" class="primary" hidden>Дополнительный круг</button><button id="no-answer" hidden>На вопрос не ответили</button><button id="finish-after-miss" hidden>Завершить вопрос</button><button id="leave-question" data-abandon-question>Назад</button>' +
       '<button id="commit" class="primary" hidden>К игровому полю</button></div>', stakeAmounts ? 'auction' : 'question');
     const questionId = room ? (sharedQuestionId ?? newQuestionId()) : undefined;
     if (room) activeQuestionId = questionId;
@@ -1012,6 +1012,8 @@
     const activeScene = scene;
     const noAnswer = el('no-answer');
     const finishAfterMiss = el('finish-after-miss');
+    const nextRound = el('extra-attempt');
+    nextRound.onclick = () => questionAction('next-round');
     const responders = [...body.querySelectorAll('[data-respond]')];
     function status(message) {
       el('who-answers').textContent = message;
@@ -1030,7 +1032,10 @@
       }
       el('judgment').hidden = selected === null;
       const blocked = questionPending || Boolean(room?.isMutating());
-      if (room || teamGame) el('correct').disabled = el('incorrect').disabled = blocked || el('judgment').hidden;
+      nextRound.hidden = !shared?.nextTeams?.length;
+      nextRound.disabled = blocked;
+      if (room || teamGame) el('correct').disabled = el('incorrect').disabled = blocked || el('judgment').hidden ||
+        (teamGame && shared?.responderId == null);
       if (room) {
         noAnswer.disabled = finishAfterMiss.disabled = el('leave-question').disabled = blocked;
         el('commit').disabled = blocked;
@@ -1053,6 +1058,7 @@
       content.append(revealed);
       revealed.hidden = false;
       el('scores').querySelectorAll('.player.answering').forEach(row => row.classList.remove('answering'));
+      nextRound.hidden = true;
       finishAfterMiss.hidden = true;
       try {
         const outcomeKey = key + ':last-recorded-question';
@@ -1132,7 +1138,7 @@
       if (questionPending || room.isMutating() || done || scene !== activeScene) return;
       questionPending = true;
       refresh();
-      const accepted = await room.command(action, { id: questionId, ...payload });
+      const accepted = await room.command(action, { id: questionId, round: shared?.round, ...payload });
       if (scene !== activeScene) return;
       questionPending = false;
       if (!accepted) {
@@ -1145,7 +1151,7 @@
       else el('commit').disabled = room.isMutating();
     }
     async function judge(correct) {
-      if (selected === null || done || questionPending) return;
+      if (selected === null || done || questionPending || (teamGame && shared?.responderId == null)) return;
       if (room) {
         await questionAction('judge', { player: selected, correct });
         return;
@@ -1200,10 +1206,15 @@
     function paintClocks() {
       if (!shared || done) return;
       const now = Date.now() + offset;
+      if (shared.nextTeams?.length) {
+        clock.hidden = true;
+        return;
+      }
       const takingTurn = shared.active !== null;
       const left = Math.max(0, Math.ceil((takingTurn ? shared.remaining : shared.deadline - now) / 1000));
-      if (!shared.closed && takingTurn) timeouts?.prime('question-timeout',questionId,left);
-      if (!shared.closed && !takingTurn) timeouts?.observe('question-timeout',questionId,left);
+      const timerKey = shared.round > 1 ? questionId + ':' + shared.round : questionId;
+      if (!shared.closed && takingTurn) timeouts?.prime('question-timeout',timerKey,left);
+      if (!shared.closed && !takingTurn) timeouts?.observe('question-timeout',timerKey,left);
       if (!takingTurn) paint(left, settings.questionSeconds);
       mainExpired = !shared.closed && !left;
       noAnswer.hidden = !mainExpired || takingTurn || attempted.size > 0;
@@ -1214,7 +1225,9 @@
         const answerLeft = Math.max(0, Math.ceil((shared.answerDeadline - now) / 1000));
         if (!shared.closed) timeouts?.observe('answer-timeout',questionId + ':' + shared.active + ':' + shared.answerDeadline,answerLeft);
         paint(answerLeft, shared.answerSeconds ?? settings.answerSeconds);
-        const message = 'Время ответа вышло. Оцените ответ ' + (teamGame ? 'команды ' : 'игрока ') + name(shared.active);
+        const message = teamGame && shared.responderId != null
+          ? 'Время вышло · ' + name(shared.active) + ' · ' + roomMembers.find(member => member.id === shared.responderId)?.name
+          : 'Время ответа вышло. Оцените ответ ' + (teamGame ? 'команды ' : 'игрока ') + name(shared.active);
         if (!answerLeft && el('who-answers').textContent !== message) status(message);
       }
       if (!takingTurn) clock.hidden = false;
@@ -1243,10 +1256,19 @@
       if (shared.active !== null && shared.active !== previous) giveTurn(shared.active);
       else if (shared.active === null) {
         selected = null;
-        if (changed) status(name(shared.tried.at(-1)) + ' · неверно. Кто отвечает дальше?');
+        if (shared.nextTeams?.length) {
+          const notice = shared.nextTeams.length === 1
+            ? 'Все ошиблись. Осталась одна команда — ' + name(shared.nextTeams[0])
+            : 'Все ошиблись. Команд для следующего круга: ' + shared.nextTeams.length;
+          if (el('who-answers').textContent !== notice) status(notice);
+        } else if (shared.round > 1 && !shared.tried.length) {
+          const notice = 'Круг ' + shared.round + ' · Кто готов ответить?';
+          if (shared.deadline > Date.now() + offset && el('who-answers').textContent !== notice) status(notice);
+        } else if (changed) status(name(shared.tried.at(-1)) + ' · неверно. Кто отвечает дальше?');
       }
-      if (teamGame && shared.active !== null && shared.responderId != null) {
-        const message = name(shared.active) + ' — отвечает ' + roomMembers.find(member => member.id === shared.responderId)?.name;
+      if (teamGame && shared.active !== null) {
+        const message = shared.responderId == null ? name(shared.active) + ' — капитан выбирает отвечающего'
+          : name(shared.active) + ' — отвечает ' + roomMembers.find(member => member.id === shared.responderId)?.name;
         if (shared.answerDeadline > Date.now() + offset && el('who-answers').textContent !== message) status(message);
       }
       refresh();

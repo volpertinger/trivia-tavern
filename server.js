@@ -4,7 +4,7 @@ const http = require('node:http');
 const os = require('node:os');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { randomUUID, createHash } = require('node:crypto');
+const { randomUUID, randomInt, createHash } = require('node:crypto');
 const { compileFunction } = require('node:vm');
 const { auctionOrder, remainingTime, deadlineAt } = require('./core/turns.js');
 const { createBoard, updateBoard, buildCatalog, catalogMatchesSetup, validContext, finalJudgments, markFinal, finalConfirmation, settleBoard } = require('./core/room-state.cjs');
@@ -285,7 +285,9 @@ function snapshot() {
       deadline: question.deadline, remaining: question.remaining,
       answerDeadline: question.answerDeadline, closed: question.closed,
       ...(question.context ? { winner: question.winner, preview: question.context.kind.startsWith('preview') } : {}),
-      ...(teamMode ? { responderId: question.responderId, answerSeconds: answerDuration() } : {}),
+      ...(teamMode ? { responderId: question.responderId, answerSeconds: answerDuration(),
+        round: question.round, usedResponders: question.usedResponders,
+        nextTeams: question.closed ? [] : question.nextTeams } : {}),
       final: question.final ? {
         submitted: competitors().map((_, index) => question.final.answers.has(index))
       } : null,
@@ -305,17 +307,40 @@ function broadcast() {
   for (const stream of streams) stream.write(data);
 }
 
-function beginAttempt(id, now = Date.now()) {
+function availableMembers(id) {
+  return teams[id].members.filter(member => !question.usedResponders.includes(member));
+}
+
+function sameRound(data) {
+  return !teamMode || (data.round ?? 1) === question.round;
+}
+
+function assignOnTimeout(attempt, deadline) {
+  if (question !== attempt || attempt.closed || attempt.answerDeadline !== deadline ||
+      attempt.active === null || attempt.responderId !== null) return;
+  const remaining = attempt.answerDeadline - Date.now();
+  if (remaining > 0) {
+    setTimeout(() => assignOnTimeout(attempt, deadline), remaining).unref();
+    return;
+  }
+  const members = availableMembers(attempt.active);
+  const captain = teams[attempt.active].captainId;
+  attempt.responderId = members.includes(captain) ? captain : members[randomInt(members.length)];
+  eventVersion++;
+  broadcast();
+}
+
+function beginAttempt(id, now = Date.now(), responderId = null) {
   question.active = id;
-  question.responderId = null;
-  // Teams have five extra seconds to discuss and choose their spokesperson.
-  // Nomination is optional and does not change the running deadline.
+  question.responderId = responderId;
   question.answerDeadline = deadlineAt(now, answerDuration());
   question.deadline = null;
+  if (teamMode && responderId === null) assignOnTimeout(question, question.answerDeadline);
 }
 
 function endAttempt(correct) {
   const id = question.active;
+  if (teamMode) question.usedResponders.push(question.responderId);
   question.active = null;
   question.responderId = null;
   question.answerDeadline = null;
@@ -337,6 +362,14 @@ function endAttempt(correct) {
       beginAttempt(next);
     }
     return;
+  }
+  if (question.closed && question.allowRounds) {
+    question.nextTeams = question.eligible.filter(team => availableMembers(team).length);
+    if (question.nextTeams.length) {
+      question.closed = false;
+      question.deadline = null;
+      return;
+    }
   }
   question.deadline = question.closed ? null : Date.now() + question.remaining;
 }
@@ -479,6 +512,8 @@ function command(action, payload) {
     lastMiss = null;
     question = {
       id: payload.id, eligible: [...payload.eligible], tried: [], active: null, closed: false,
+      round: 1, usedResponders: [], nextTeams: [],
+      allowRounds: teamMode && !auction && payload.eligible.length > 1,
       remaining: 0, deadline: auction ? null : deadlineAt(Date.now(), payload.context?.kind === 'preview-final' ? settings.finalSeconds : settings.questionSeconds),
       answerDeadline: null, responderId: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null,
       final: isFinal ? { answers: new Map(), judgments: new Map() } : null,
@@ -518,7 +553,18 @@ function command(action, payload) {
     if (boardState) { boardState.version++; display = null; hostAnswer = null; }
     return true;
   }
-  if (action === 'finish-after-miss' && question?.id === payload.id && !question.closed &&
+  if (action === 'next-round' && question?.id === payload.id && !question.closed &&
+      question.nextTeams.length && payload.round === question.round) {
+    question.eligible = question.nextTeams;
+    question.nextTeams = [];
+    question.tried = [];
+    question.round++;
+    question.remaining = 0;
+    question.deadline = deadlineAt(Date.now(), settings.questionSeconds);
+    lastMiss = null;
+    return true;
+  }
+  if (action === 'finish-after-miss' && question?.id === payload.id && sameRound(payload) && !question.closed &&
     question.tried.length && (question.active === null || question.auction)) {
     question.closed = true;
     question.active = null;
@@ -527,7 +573,7 @@ function command(action, payload) {
     question.answerDeadline = null;
     return true;
   }
-  if (action === 'skip' && question?.id === payload.id && question.active === null &&
+  if (action === 'skip' && question?.id === payload.id && sameRound(payload) && question.active === null &&
     !question.closed && !question.auction && question.deadline !== null &&
     Date.now() >= question.deadline) {
     question.closed = true;
@@ -535,6 +581,7 @@ function command(action, payload) {
     return true;
   }
   if (action === 'judge' && question?.id === payload.id && question.active !== null &&
+    sameRound(payload) && (!teamMode || question.responderId !== null) &&
     question.active === payload.player && typeof payload.correct === 'boolean') {
     endAttempt(payload.correct);
     return true;
@@ -605,7 +652,8 @@ function playerAction(action, data) {
   }
   if (action === 'team-responder') {
     if (!team || !captain || !question || question.closed || question.id !== data.id ||
-        question.active !== team.id || question.responderId !== null || !team.members.includes(data.playerId)) return null;
+        question.active !== team.id || question.responderId !== null || !sameRound(data) ||
+        Date.now() >= question.answerDeadline || !availableMembers(team.id).includes(data.playerId)) return null;
     question.responderId = data.playerId;
     return {};
   }
@@ -627,9 +675,10 @@ function playerAction(action, data) {
   if (action !== 'buzz' || !question || question.final || question.auction && question.bidding ||
     question.closed || question.active !== null || question.id !== data.id ||
     !question.eligible.includes(competitorId) || question.tried.includes(competitorId)) return null;
+  if (!sameRound(data) || (team && !captain && question.usedResponders.includes(player.id))) return null;
   const now = Date.now();
   question.remaining = remainingTime(question.deadline, now);
-  beginAttempt(competitorId, now);
+  beginAttempt(competitorId, now, team && !captain && question.allowRounds ? player.id : null);
   return {};
 }
 

@@ -97,7 +97,7 @@
   responderForm.id = 'team-responder-form';
   responderForm.className = 'stake';
   responderForm.hidden = true;
-  responderForm.innerHTML = '<label for="team-responder">Кто отвечает? (необязательно)</label><select id="team-responder" required></select>' +
+  responderForm.innerHTML = '<label for="team-responder">Кто отвечает?</label><select id="team-responder" required></select>' +
     '<button class="primary">Назначить отвечающего</button>';
   details.insertBefore(responderForm, el('player-prompt'));
   let teamKey;
@@ -245,13 +245,13 @@
     if (team) {
       const roster = team.members.map(id => playerById(id)?.name + (id === team.captainId ? ' (капитан)' : '')).join(', ');
       teamInfo.textContent = team.name + (captain ? ' · Вы капитан' : '') + ': ' + roster;
-      const key = [view.roomId, view.assignmentVersion, team.id, team.captainId, ...team.members].join(':');
+      const key = [view.roomId, view.assignmentVersion, team.id, team.captainId, view.question?.id, view.question?.round, ...team.members].join(':');
       if (key !== teamKey) {
         teamKey = key;
         el('team-name').value = team.name;
         el('team-avatar').value = team.avatarId;
         previewTeamAvatar();
-        el('team-responder').replaceChildren(...team.members.map(id => new Option(playerById(id)?.name ?? 'Игрок', String(id))));
+        el('team-responder').replaceChildren(...team.members.filter(id => !view.question?.usedResponders?.includes(id)).map(id => new Option(playerById(id)?.name ?? 'Игрок', String(id))));
       }
     } else teamKey = undefined;
     teamForm.hidden = !team || !captain || view.started;
@@ -337,7 +337,8 @@
       bidForm.querySelector('button.primary').disabled = !valid || submitted || !captain || !connected || busy;
     }
     const now = Date.now() + offset;
-    const canBuzz = question && !auction && !bidding && !question.closed && question.active === null &&
+    const used = question?.usedResponders?.includes(player.id);
+    const canBuzz = (!used || captain) && question && !auction && !bidding && !question.closed && question.active === null &&
       question.eligible.includes(contestant) && !question.tried.includes(contestant);
     buzz.disabled = !canBuzz || !connected || busy;
     let status = 'Ждём вопрос';
@@ -360,18 +361,26 @@
       }
     } else if (question) {
       if (question.closed) status = slot = 'Вопрос завершён';
-      else if (question.active === contestant) {
+      else if (question.nextTeams?.length) {
+        status = 'Ведущий решает, продолжать ли вопрос';
+        slot = 'Круг завершён';
+      } else if (question.active === contestant) {
         const expired = secondsLeft(question.answerDeadline, now) === 0;
         phase = expired ? 'expired' : 'answering';
         slot = expired ? 'Ждём оценки' : auction ? 'Ваша очередь' : team ? 'Заявка команды принята' : 'Заявка принята';
         status = expired ? 'Время ответа вышло. Ждём решения ведущего.' : team ? 'Ваша команда отвечает' : 'Вы отвечаете';
+        if (team && expired && question.responderId != null)
+          slot = question.responderId === player.id ? 'Вы отвечаете' : 'Отвечает ' + playerById(question.responderId)?.name;
         if (team && !expired) {
-          if (question.responderId == null) responderForm.hidden = !captain;
+          if (question.responderId == null) {
+            responderForm.hidden = !captain;
+            status = captain ? 'Выберите отвечающего' : 'Капитан выбирает отвечающего';
+          }
           else if (question.responderId === player.id) status = 'Вы отвечаете за команду';
           else status = 'За команду отвечает ' + (playerById(question.responderId)?.name ?? 'участник');
         }
       } else if (question.tried.includes(contestant)) {
-        status = team ? 'Ваша команда уже отвечала на этот вопрос' : 'Вы уже ответили на этот вопрос';
+        status = team ? 'Ваша команда уже отвечала в этом круге' : 'Вы уже ответили на этот вопрос';
         slot = 'Попытка использована';
         phase = 'tried';
       } else if (question.active != null) {
@@ -384,7 +393,11 @@
       else if (canBuzz) {
         phase = question.deadline > now ? 'available' : 'expired';
         status = phase === 'available' ? 'Можно ответить' : 'Время вышло. Ещё можно ответить.';
-        slot = 'Хочу ответить';
+        slot = used ? 'Взять для команды' : 'Хочу ответить';
+        if (question.round > 1) status = 'Круг ' + question.round + ' · ' + status;
+      } else if (used) {
+        status = 'Вы уже отвечали на этот вопрос';
+        slot = 'Попытка использована';
       } else status = slot = 'Вопрос другому участнику';
     }
     if (team && question && !question.closed) {
@@ -519,14 +532,14 @@
     render();
   };
   el('ready').onclick = () => { const player = ownPlayer(); if (player) send('ready', { ready: !player.ready }); };
-  el('buzz').onclick = () => send('buzz', { id: view.question?.id }, 'Заявка не принята. Попробуйте снова, если кнопка доступна.');
+  el('buzz').onclick = () => send('buzz', { id: view.question?.id, round: view.question?.round }, 'Заявка не принята. Попробуйте снова, если кнопка доступна.');
   teamForm.onsubmit = event => {
     event.preventDefault();
     send('team-profile', { name: el('team-name').value, avatarId: el('team-avatar').value, assignmentVersion: view?.assignmentVersion }, 'Не удалось сохранить команду. Проверьте название и полномочия капитана.');
   };
   responderForm.onsubmit = event => {
     event.preventDefault();
-    send('team-responder', { id: view.question?.id, playerId: Number(el('team-responder').value) }, 'Не удалось назначить отвечающего.');
+    send('team-responder', { id: view.question?.id, round: view.question?.round, playerId: Number(el('team-responder').value) }, 'Не удалось назначить отвечающего.');
   };
   async function submitFinalAnswer(answer) {
     const id = view.question?.id;
