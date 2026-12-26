@@ -4,9 +4,10 @@ Authorized by the owner on 2026-12-16. Stage 4 connects the existing mastered as
 
 ## Catalog and preferences
 
-`core/assets/music/manifest.json` remains canonical for provenance and asset paths. `tools/music-production/build-catalog.cjs` emits the small immutable `core/music-catalog.js` loaded before the player. No runtime JSON fetch is required, including under file://. Preserve the old actual catalog background order: intro, quiz, estimate, list, final, snowfall, travelers, candles, toast, starlight. All 10 stable background IDs and the three old cue IDs survive, alongside question-timeout, answer-timeout and game-end. Optional cues are not enabled or generated.
+`core/assets/music/manifest.json` remains canonical for provenance and asset paths. `tools/music-production/build-catalog.cjs` emits the small immutable `core/music-catalog.js` loaded before the player. No runtime JSON fetch is required, including under file://.
+The runtime catalog, updated 2026-12-25, contains only three owner-selected backgrounds (Midnight Velvet, Fireside Waltz, The Swinging Cat) and six unchanged service cues. All are selected by default; old background IDs and files are retired.
 
-The playlist storage key remains `trivia-tavern:music-playlist`. Version 2 stores `{version:2,enabled:[IDs],muted:boolean}`. Legacy empty arrays stay empty. Legacy nonempty arrays with explicit old cue choices keep those choices; arrays without any cue entries use the former default-three-cue interpretation. New MVP cues default on for nonempty legacy lists. Version 2 retains explicit choices and mute. Volume uses the existing 0–100 key; background and service sounds appear in separate groups with common volume. The old music controls and title reporting remain available.
+The playlist storage key remains `trivia-tavern:music-playlist`. Version 3 stores {version:3,enabled:[IDs],muted:boolean,launchRoomId?:string}. Version 2 and legacy arrays are migrated. Removed-background-only selections fall back to the current default backgrounds; empty, cue-only and existing current-background choices stay explicit. Mute and cue choices survive; nonempty legacy arrays still add the three MVP cues and default old cues if none were explicitly picked. Volume uses the existing 0–100 key; background and service sounds appear in separate groups with common volume. The old music controls and title reporting remain available.
 
 ## Player and scheduler
 
@@ -30,7 +31,7 @@ The game server explicitly reads the canonical manifest and allowlists only safe
 
 ## Validation
 
-Updated music tests cover real asset paths, order/wrap, cue chaining, position preservation, skip, empty lists, cancellation, pending play, autoplay and decoder failure, priorities, game-end terminal behavior, volume/ducking, migration and timeout identity. New timer tests exercise actual extracted timer functions; HTTP tests request all 16 MP3s and byte ranges against the real server and verify private-bank denial. A real Chromium test decodes native MP3 media over both file:// and HTTP. A dedicated browser helper drives CDP so tests wait for asynchronous media completion instead of relying on virtual-time dump-dom behavior.
+Updated music tests cover real asset paths, order/wrap, cue chaining, position preservation, skip, empty lists, cancellation, pending play, autoplay and decoder failure, priorities, game-end terminal behavior, volume/ducking, migration and timeout identity. New timer tests exercise actual extracted timer functions; HTTP tests request all nine active MP3s and byte ranges against the real server and verify private-bank denial. A real Chromium test decodes native MP3 media over both file:// and HTTP. A dedicated browser helper drives CDP so tests wait for asynchronous media completion instead of relying on virtual-time dump-dom behavior.
 
 The packaged-asset test's runtimeIntegrated assertion changes to true; the source mastering archive remains the historical stage 3 deliverable. Full subjective listening and the complete stage 5 platform/release acceptance remain separate. No claim is made that numeric or browser checks substitute for subjective listening.
 

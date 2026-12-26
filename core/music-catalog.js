@@ -2,100 +2,28 @@
 // Generated from assets/music/manifest.json; no fetch required for file://.
 window.quizMusicCatalog = Object.freeze([
   {
-    "id": "cat-jazz",
-    "title": "01. Кошачий джаз в таверне",
+    "id": "midnight-velvet",
+    "title": "Midnight Velvet",
     "kind": "background",
-    "file": "background/cat-jazz.mp3",
+    "file": "background/midnight-velvet.mp3",
     "loop": false,
     "defaultEnabled": true
   },
   {
-    "id": "cat-clarinet",
-    "title": "02. Кларнет и кот после полуночи",
+    "id": "fireside-waltz",
+    "title": "Fireside Waltz",
     "kind": "background",
-    "file": "background/cat-clarinet.mp3",
+    "file": "background/fireside-waltz.mp3",
     "loop": false,
     "defaultEnabled": true
   },
   {
-    "id": "intro",
-    "title": "Последняя кружка эльфа",
+    "id": "the-swinging-cat",
+    "title": "The Swinging Cat",
     "kind": "background",
-    "file": "background/intro.mp3",
+    "file": "background/the-swinging-cat.mp3",
     "loop": false,
-    "defaultEnabled": false
-  },
-  {
-    "id": "quiz",
-    "title": "Тёплый очаг",
-    "kind": "background",
-    "file": "background/quiz.mp3",
-    "loop": false,
-    "defaultEnabled": false
-  },
-  {
-    "id": "estimate",
-    "title": "Королевский дурачок",
-    "kind": "background",
-    "file": "background/estimate.mp3",
-    "loop": false,
-    "defaultEnabled": false
-  },
-  {
-    "id": "list",
-    "title": "Гномы опять что-то варят",
-    "kind": "background",
-    "file": "background/list.mp3",
-    "loop": false,
-    "defaultEnabled": false
-  },
-  {
-    "id": "final",
-    "title": "Бухгалтерия некроманта",
-    "kind": "background",
-    "file": "background/final.mp3",
-    "loop": false,
-    "defaultEnabled": false
-  },
-  {
-    "id": "snowfall",
-    "title": "Зимняя магия",
-    "kind": "background",
-    "file": "background/snowfall.mp3",
-    "loop": false,
-    "defaultEnabled": false
-  },
-  {
-    "id": "travelers",
-    "title": "Барды на минималках",
-    "kind": "background",
-    "file": "background/travelers.mp3",
-    "loop": false,
-    "defaultEnabled": false
-  },
-  {
-    "id": "candles",
-    "title": "Подозрительно умная жаба",
-    "kind": "background",
-    "file": "background/candles.mp3",
-    "loop": false,
-    "defaultEnabled": false
-  },
-  {
-    "id": "toast",
-    "title": "Тост за сомнительный интеллект",
-    "kind": "background",
-    "file": "background/toast.mp3",
-    "loop": false,
-    "defaultEnabled": false
-  },
-  {
-    "id": "starlight",
-    "title": "Кабачок у края вселенной",
-    "kind": "background",
-    "file": "background/starlight.mp3",
-    "loop": false,
-    "defaultEnabled": false
+    "defaultEnabled": true
   },
   {
     "id": "opening",
