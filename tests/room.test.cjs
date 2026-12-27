@@ -445,6 +445,30 @@ test('server ledger restores an active question and settles only once per revisi
   assert.equal((await host('recover')).view.question, null);
 });
 
+test('phone can fetch published clue images from the room root without host cookies', async t => {
+  const { post, snapshot, request } = await launch(t);
+  for (const [src, expected] of [
+    ['assets/21.jpg', '/games/polnoch/assets/21.jpg'],
+    ['../../question-bank/media/questions/kimr-ai-insides-100.png', '/question-bank/media/questions/kimr-ai-insides-100.png'],
+    ['media/answers/clock.webp', null],
+    ['assets/missing.jpg', null],
+    ['https://example.org/assets/21.jpg', null],
+  ]) {
+    const scene = { question: 'Question', image: { src, alt: 'Clue' } };
+    await post('host', { action: 'publish', view: { scene } });
+    const { image } = (await snapshot()).display.scene;
+    if (!expected) {
+      assert.equal(image, undefined, src);
+      continue;
+    }
+    assert.deepEqual(image, { src: expected, alt: 'Clue' });
+    const response = await request(image.src);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^image\//);
+    assert.ok((await response.arrayBuffer()).byteLength);
+  }
+});
+
 async function launch(t, pack, interfaces, directory = root, setup) {
   const workspace = await mkdtemp(path.join(tmpdir(), 'trivia-room-studio-'));
   const env = { ...process.env, PORT: '0', TRIVIA_IP: '127.0.0.1', TRIVIA_LAUNCHER: '1', TRIVIA_STUDIO_HOME: workspace };

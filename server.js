@@ -172,9 +172,23 @@ function indexAnswerMedia() {
   }
 }
 
+function isAnswerImage(file) {
+  return file.includes('/media/answers/') || answerMedia.has(file);
+}
+
+function publicClueImage(image) {
+  // The host page lives under pack, but players join at the room root.
+  const base = 'http://localhost' + pack;
+  if (typeof image?.src !== 'string' || !URL.canParse(image.src, base)) return;
+  const { origin, pathname: src } = new URL(image.src, base);
+  if (origin !== 'http://localhost' || !pinnedContent.has(src) || !isPublicImage(src) ||
+      isAnswerImage(src)) return;
+  return { src, alt: typeof image.alt === 'string' ? image.alt : '' };
+}
+
 function mayReadImage(file, req) {
   if (!isPublicImage(file)) return false;
-  if (!file.includes('/media/answers/') && !answerMedia.has(file)) return true;
+  if (!isAnswerImage(file)) return true;
   const scene = display?.scene;
   return authorized(req) || (scene?.answerRevealed === true && scene.answerImage?.src === file);
 }
@@ -422,7 +436,9 @@ function command(action, payload) {
     display = payload.view;
     hostAnswer = display?.scene && typeof payload.hostAnswer === 'string' ? payload.hostAnswer : null;
     if (display?.scene) {
-      const { answer, answerImage, answerRevealed, ...scene } = display.scene;
+      const { answer, answerImage, answerRevealed, image, ...scene } = display.scene;
+      const clue = publicClueImage(image);
+      if (clue) scene.image = clue;
       const matchingQuestion = question?.id === scene.questionId && question?.closed;
       if (answerRevealed === true && typeof answer === 'string' &&
           (scene.questionId ? matchingQuestion : !question || question.closed)) {
