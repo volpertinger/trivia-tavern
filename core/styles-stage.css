@@ -328,3 +328,60 @@ body:not(.room-game) .question-actions:has(.question-navigation) {
   background: var(--dialog);
 }
 #body:has(#intro-preview) #question-network:empty { display: none; }
+
+/* One entrance per mounted slide or question. */
+@media (prefers-reduced-motion: no-preference) {
+  #intro-preview .intro-photo { animation: tavern-crash .64s ease-out; }
+  #intro-preview .intro-title { animation: tavern-stamp .48s ease-out; }
+  #intro-preview .intro-slide::before,
+  #intro-preview .intro-slide::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 12%;
+    left: 5%;
+    width: clamp(54px, 15vmin, 170px);
+    aspect-ratio: 1;
+    background: #ffda40;
+    clip-path: polygon(50% 0,60% 22%,84% 6%,79% 32%,100% 36%,82% 52%,99% 74%,72% 71%,70% 100%,49% 81%,28% 99%,26% 74%,0 79%,16% 54%,0 34%,25% 32%,18% 6%,40% 22%);
+    pointer-events: none;
+    opacity: 0;
+    animation: tavern-fly .94s ease-in-out;
+  }
+  #intro-preview .intro-slide::after {
+    content: "🦆" / "";
+    display: grid;
+    place-items: center;
+    font-size: clamp(28px, 8vmin, 90px);
+    background: transparent;
+    clip-path: none;
+  }
+  #intro-preview [data-intro-slide$=":1"]::after { content: "🗿" / ""; }
+  #intro-preview [data-intro-slide$=":2"]::after { content: "🛸" / ""; }
+  #intro-preview [data-intro-slide$=":3"]::after { content: "🐸" / ""; }
+  #intro-preview [data-intro-slide$=":4"]::after { content: "🦐" / ""; }
+
+  .question-content:has(> .clue) > #dialog-title {
+    animation: tavern-stamp .38s ease-out;
+  }
+  @keyframes tavern-crash {
+    from { transform: scale(1.6) rotate(-9deg); }
+    45% { transform: scale(1.04) rotate(1deg); }
+    65% { transform: scale(1.14) rotate(-2deg); }
+    to { transform: none; }
+  }
+  @keyframes tavern-fly {
+    from { transform: translate(-160%, 80%) rotate(-145deg); }
+    30%, 68% { opacity: 1; }
+    38% { transform: rotate(22deg) scale(1.22, .8); }
+    54% { transform: rotate(-15deg) scale(.9, 1.12); }
+    to { transform: translate(35vw, -220%) rotate(280deg); }
+  }
+  @keyframes tavern-stamp {
+    from { transform: scale(.52, .18) skewX(-18deg); }
+    38% { transform: scale(.96, 1.22); text-shadow: -.16em 0 #ff2885, .16em 0 #20dfff; }
+    62% { transform: scale(1, .78); text-shadow: .08em 0 #ff2885, -.08em 0 #20dfff; }
+    82% { transform: scale(.99, 1.06); }
+    to { transform: none; }
+  }
+}
