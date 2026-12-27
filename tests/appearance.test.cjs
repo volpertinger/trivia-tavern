@@ -66,7 +66,8 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
   const workspace = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'trivia-appearance-'));
   const child = spawn(process.execPath, ['server.js'], {
     cwd: root,
-    env: { ...process.env, PORT: '0', TRIVIA_LAUNCHER: '1', TRIVIA_IP: '127.0.0.1', TRIVIA_STUDIO_HOME: workspace }
+    env: { ...process.env, PORT: '0', TRIVIA_LAUNCHER: '1', TRIVIA_IP: '127.0.0.1', TRIVIA_STUDIO_HOME: workspace,
+      TRIVIA_TIMERS: JSON.stringify({ questionSeconds: 42, answerSeconds: 17, finalSeconds: 63, manualTimers: true }) }
   });
   const stopped = once(child, 'exit');
   t.after(async () => {
@@ -90,6 +91,13 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
   const { origin } = host;
   const login = await fetch(host, { redirect: 'manual' });
   const cookie = login.headers.get('set-cookie').split(';')[0];
+  const recovery = await fetch(origin + '/api/host', {
+    method: 'POST', headers: { cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'recover' })
+  });
+  const { settings } = (await recovery.json()).view;
+  assert.deepEqual([settings.questionSeconds, settings.answerSeconds, settings.finalSeconds, settings.manualTimers],
+    [42, 17, 63, true]);
   const src = '/games/polnoch/media/answers/clock.webp';
   const publish = async scene => {
     const response = await fetch(origin + '/api/host', {

@@ -2801,3 +2801,16 @@ test('manual timers allow immediate skip, late nomination and host judgement wit
   await host('judge', { id, player: 1, correct: true });
   assert.equal((await snapshot()).question.closed, true);
 });
+
+test('answer-only art in the question directory is private until reveal', async t => {
+  const { request, post, hostHeaders } = await launch(t, 'polnoch');
+  const sets = JSON.parse(await readFile(path.join(root, 'games/polnoch/questions/sets.json'), 'utf8'));
+  const { final } = sets.sets.find(set => set.id === 'mighty-russian-santa');
+  const src = '/question-bank/' + final.answerImage.src;
+  assert.equal((await request(src)).status, 404);
+  assert.equal((await request(src, { headers: hostHeaders })).status, 200);
+  await post('host', { action: 'publish', view: { scene: {
+    question: final.question, answer: final.answer, answerRevealed: true, answerImage: { src }
+  } } });
+  assert.equal((await request(src)).status, 200);
+});

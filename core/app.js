@@ -908,18 +908,19 @@
       if (!await room.command('preview-reveal', { id }) && scene === previewScene) await restoreRoom();
     };
     el('commit').onclick = () => commitRoom(final);
-    let deadline, offset = 0;
-    const timeouts = settings.manualTimers ? null : window.TriviaMusicEvents?.watcher((kind, key) => stage?.cue?.(kind, key));
+    let deadline, offset = 0, manualTimers = false;
+    const timeouts = window.TriviaMusicEvents?.watcher((kind, key) => stage?.cue?.(kind, key));
     const paint = () => {
       if (deadline == null) return;
       const left = Math.max(0, Math.ceil((deadline - Date.now() - offset) / 1000));
       el('clock').textContent = clockText(left);
-      timeouts?.observe('question-timeout', id, left);
+      if (!manualTimers) timeouts?.observe('question-timeout', id, left);
     };
     const unsubscribe = room.subscribe(view => {
       if (view.question?.id !== id || scene !== previewScene) return;
       shared = view.question;
       refreshPreviewActions();
+      manualTimers = view.settings?.manualTimers === true;
       deadline = shared.deadline;
       offset = view.now - Date.now();
       paint();
