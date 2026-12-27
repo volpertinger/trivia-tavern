@@ -897,21 +897,38 @@ test('invalid settings report the offending limit before startup', { timeout: 10
 
 for (const pack of ['polnoch', 'demo']) {
   test('all ' + pack + ' images load over HTTP', { timeout: 15_000 }, async t => {
-    const { panel, request } = await launch(t, pack === 'polnoch' ? undefined : pack);
+    const { panel, request, hostHeaders, post } = await launch(t, pack === 'polnoch' ? undefined : pack);
     assert.equal(panel, '/games/' + pack + '/index.html?room=1');
     const filename = path.join(root, 'games', pack, 'content.js');
     const source = await readFile(filename, 'utf8');
     const { media } = compileFunction(source + '\nreturn gameContent;', [], { filename })();
     const images = [
       ...media.quiz, media.final,
-      ...(media.topics ?? []), ...Object.values(media.answers ?? {}),
+      ...(media.topics ?? []),
     ];
-    for (const { src } of images) {
-      const route = '/games/' + pack + '/' + src;
-      const response = await request(route);
+    const prefix = '/games/' + pack + '/';
+    async function checkImage(route, headers) {
+      const response = await request(route, { headers });
       assert.equal(response.status, 200, route);
       assert.match(response.headers.get('content-type'), /^image\//, route);
       assert.ok((await response.arrayBuffer()).byteLength > 0, route);
+    }
+    for (const { src } of images) await checkImage(prefix + src);
+
+    const answers = Object.values(media.answers ?? {});
+    for (const { src } of answers) {
+      const route = prefix + src;
+      assert.equal((await request(route)).status, 404, route);
+      await checkImage(route, hostHeaders);
+    }
+    if (answers.length) {
+      const src = prefix + answers[0].src;
+      await post('host', { action: 'publish', view: { scene: {
+        question: 'Question', answer: 'Answer', answerRevealed: true, answerImage: { src }
+      } } });
+      await checkImage(src);
+      const other = answers.find(image => prefix + image.src !== src);
+      if (other) assert.equal((await request(prefix + other.src)).status, 404, other.src);
     }
   });
 }
