@@ -90,7 +90,7 @@ async function assertBoard(host, round) {
     visible: img.getBoundingClientRect().height > 0 && getComputedStyle(img).visibility === 'visible'
   }))`);
   assert.deepEqual(actual.map(img => img.path), expected);
-  assert.ok(actual.every(img => img.width === 960 && img.height === 540 && img.visible), JSON.stringify(actual));
+  assert.ok(actual.every(img => img.width === 1920 && img.height === 1080 && img.visible), JSON.stringify(actual));
 }
 
 for (const setId of ['kimr-santa', 'mighty-russian-santa']) {

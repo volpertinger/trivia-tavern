@@ -45,8 +45,8 @@ test('all twenty-five approved theme covers are unique optimized JPEGs', () => {
   for (const theme of combined) {
     assert.equal(theme.illustration, 'media/topics/' + theme.id + '.jpg', theme.id);
     const buffer = fs.readFileSync(path.join(shared, theme.illustration));
-    assert.ok(buffer.length > 1000 && buffer.length <= 256 * 1024, theme.id);
-    assert.deepEqual(jpegDimensions(buffer), [960, 540], theme.id);
+    assert.ok(buffer.length > 1000 && buffer.length <= 768 * 1024, theme.id);
+    assert.deepEqual(jpegDimensions(buffer), [1920, 1080], theme.id);
     hashes.add(createHash('sha256').update(buffer).digest('hex'));
   }
   assert.equal(new Set(combined.map(theme => theme.illustration)).size, 25);
