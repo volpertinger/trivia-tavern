@@ -2001,6 +2001,7 @@ test('launcher accepts the published Mighty Santa set', { timeout: 10_000 }, asy
 test('new launcher sends only a named set; no round count or random preference is required', { timeout: 10_000 }, async t => {
   const setup = { setId: 'kimr-santa' };
   const { snapshot } = await launch(t, 'polnoch', undefined, root, setup);
+  assert.equal((await snapshot()).setName, 'Кимрский Санта');
   assert.deepEqual((await snapshot()).launchSetup, setup);
 });
 

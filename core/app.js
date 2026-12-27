@@ -161,15 +161,18 @@
   const captainManager = room ? createCaptainManager() : null;
   const game = () => state.games.quiz;
   const escapeText = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  document.title = packTitle;
+  function activeTitle() {
+    return preparedById.get(questionSetup?.setId)?.name || (bankMode && defaultSet?.name) || packTitle;
+  }
+  document.title = activeTitle();
   const title = el('title');
-  if (titleHighlight && packTitle.endsWith(titleHighlight)) {
+  if (!bankMode && titleHighlight && packTitle.endsWith(titleHighlight)) {
     title.append(packTitle.slice(0, -titleHighlight.length));
     const highlight = document.createElement('span');
     highlight.textContent = titleHighlight;
     title.append(highlight);
   } else {
-    title.textContent = packTitle;
+    title.textContent = document.title;
   }
 
   const name = index => state.names[index].trim() || defaultName(index);
@@ -196,7 +199,7 @@
     const current = game();
     const active = effectiveRound(rounds[current.roundIndex || 0]);
     stage.publish({
-      title: packTitle, scene, intro, chooser: current.chooser, finished: current.final,
+      title: activeTitle(), scene, intro, chooser: current.chooser, finished: current.final,
       result: current.final ? resultText(current.scores) : undefined,
       scores: current.scores.map((score, index) => [name(index), score]),
       roundTitle: active?.title,
@@ -322,8 +325,7 @@
       button.disabled = !bankMode || !rounds[roundIndex + direction] || Boolean(current.final);
       button.onclick = () => changeRound(direction);
     }
-    const setName = bankMode ? (preparedById.get(questionSetup?.setId) || defaultSet)?.name : '';
-    el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText([setName, activeRound?.title || 'Раунд'].filter(Boolean).join(' · ')) + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
+    el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
       '<div class="column"><div class="category">' +
       (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="' + escapeText(cover.alt || '') + '">' : '') +
       '<span class="category-name" title="' + escapeText(title) + '">' + escapeText(title) + '</span></div>' + columnCards.map(({ id, price }) => {
@@ -449,6 +451,7 @@
     questionSetup = { setId: set.id, roundCount: nextRounds.length, backgroundOverride, roomId, rounds: nextRounds, final: finalForGame };
     try { localStorage.setItem(setupKey, JSON.stringify(questionSetup)); } catch {}
     if (!preserveProgress) state.games.quiz = fresh(state.names.length);
+    title.textContent = document.title = activeTitle();
     activateRounds(nextRounds);
     save();
     return true;

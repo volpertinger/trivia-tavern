@@ -5,8 +5,10 @@ const {mediaPath}=require('../../core/question-content/references.cjs');
 const fail=(message,code='schema',details)=>{throw Object.assign(new Error(message),{code,details});};
 const text=(v,max)=>typeof v==='string'&&v.length<=max;
 const own=(a,k)=>Object.hasOwn(a,k);
+const {validSetName}=require('../../core/question-content/validate.cjs');
 function checkSetShape(set){
-  if(!text(set.name,256)||!set.name.trim()||!text(set.description,4000)||!Array.isArray(set.rounds)||set.rounds.length>5)fail('Invalid set name, description or round count','bad_request');
+  if(!validSetName(set.name))fail('Название набора должно занимать одну строку до 40 символов без лишних пробелов','bad_request');
+  if(!text(set.description,4000)||!Array.isArray(set.rounds)||set.rounds.length>5)fail('Invalid set name, description or round count','bad_request');
   for(const r of set.rounds)if(!record(r)||!Array.isArray(r.themeIds)||r.themeIds.length>5||r.themeIds.some(id=>!validId(id))||new Set(r.themeIds).size!==r.themeIds.length)fail('Each round permits five distinct topic IDs','bad_request');
   if(set.final!==null&&(!record(set.final)||!['category','question','answer'].every(k=>text(set.final[k],16000))||Object.keys(set.final).some(k=>!['category','question','answer','image','answerImage'].includes(k))||['image','answerImage'].some(k=>set.final[k]!==undefined&&(!record(set.final[k])||!mediaPath(set.final[k].src,{kind:k==='image'?'finalImage':'answerImage'})||!text(set.final[k].alt,1000)||!set.final[k].alt.trim()))))fail('Invalid final','bad_request');
 }
@@ -27,8 +29,8 @@ function editSet(data,c,{newId,classified,media}){
     data.setsByPack[c.pack].sets=list.filter(s=>s.id!==prior.id);return {id:prior.id};
   }
   if(c.type==='duplicateSet'){
-    if(!prior)fail('Set not found','not_found');const copy=structuredClone(prior);copy.id=newId('set');copy.name=('Copy: '+copy.name).slice(0,256);copy.status='draft';
-    if(list.some(s=>s.name===copy.name))copy.name=copy.name.slice(0,240)+' '+copy.id.slice(-8);
+    if(!prior)fail('Set not found','not_found');const copy=structuredClone(prior);copy.id=newId('set');copy.name=('Copy: '+copy.name).slice(0,40).replace(/[\ud800-\udbff]$/, '').trimEnd();copy.status='draft';
+    if(list.some(s=>s.name===copy.name))copy.name=copy.name.slice(0,31).replace(/[\ud800-\udbff]$/, '').trimEnd()+' '+copy.id.slice(-8);
     list.push(copy);return {id:copy.id,created:true};
   }
   if(c.mode!==undefined&&c.mode!=='draft')fail('Invalid mode','bad_request');

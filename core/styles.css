@@ -5,3 +5,13 @@
 @import url("styles-board.css");
 @import url("styles-player.css");
 @import url("styles-polish.css");
+
+.wrap > header #title, .controller-main #set-title {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+  text-wrap: balance;
+  font-size: clamp(1.15rem, 3.5vmin, 2.8rem);
+}

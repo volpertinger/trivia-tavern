@@ -192,6 +192,11 @@
 
   function render() {
     if (!view) return;
+    const heading = el('set-title');
+    if (heading && view.setName && heading.textContent !== view.setName) {
+      heading.textContent = view.setName;
+      document.title = view.setName + ' · пульт игрока';
+    }
     const player = ownPlayer();
     if (identity?.roomId === view.roomId && !player) forgetRemovedIdentity();
     const team = player && ownTeam();

@@ -1,5 +1,11 @@
 'use strict';
 
+function validSetName(name) {
+  return typeof name === 'string' && name.length <= 40 && /\S/u.test(name) &&
+    name === name.trim() && !/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}\u200b\ud800-\udfff]| {2}/u.test(name) &&
+    /[\p{L}\p{N}\p{S}]/u.test(name);
+}
+
 const { isDeepStrictEqual } = require('node:util');
 const { validateBankIssues } = require('../question-bank.js');
 const { items, record, validId, matchesProjection } = require('./model.cjs');
@@ -79,7 +85,7 @@ function validateContent(input, { mediaExists } = {}) {
     for (const set of document.sets) {
       if (!record(set)) { add('set.invalid', 'set', null, '', 'Expected a set object'); continue; }
       checkUnique(set.id, ids, 'set');
-      if (!text(set.name) || names.has(set.name)) add('set.name', 'set', set.id, 'name', 'Expected a unique set name');
+      if (!validSetName(set.name) || names.has(set.name)) add('set.name', 'set', set.id, 'name', 'Expected a unique set name');
       names.add(set.name);
       if (typeof set.description !== 'string') add('set.description', 'set', set.id, 'description', 'Expected a description');
       if (set.status === 'draft') {
@@ -216,4 +222,4 @@ function validateContent(input, { mediaExists } = {}) {
   return { issues, indexes };
 }
 
-module.exports = { validateContent };
+module.exports = { validateContent, validSetName };

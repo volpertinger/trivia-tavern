@@ -76,6 +76,11 @@ const hostKey = randomUUID();
 const phoneHostKey = randomUUID();
 let hostAnswer = null;
 let launchSetup = null;
+const setNames = new Map();
+function roomTitle() {
+  const id = boardState?.setup?.setId ?? launchSetup?.setId;
+  return setNames.get(!id || id === 'random' ? 'polnoch-complete' : id) ?? 'Trivia Tavern';
+}
 const roomId = randomUUID();
 const players = [];
 const revokedTokens = new Set();
@@ -303,7 +308,7 @@ function publicDisplay() {
 
 function snapshot() {
   return {
-    roomId, eventVersion, started, settings, launchSetup, joinUrl: joinUrl(), display: publicDisplay(), lastMiss, now: Date.now(),
+    roomId, eventVersion, started, settings, launchSetup, setName: roomTitle(), joinUrl: joinUrl(), display: publicDisplay(), lastMiss, now: Date.now(),
     teamMode, teamCount, teams, lobbyVersion, assignmentVersion,
     ...(boardState ? { boardVersion: boardState.version } : {}),
     joinAddresses: joinInterfaces.map(({ name, ip }) => ({ name, url: playerUrl(ip) })),
@@ -882,13 +887,14 @@ async function start() {
   }
   await pinPack();
   indexAnswerMedia();
+  const setsWindow = {};
+  const pinnedSets = pinnedContent.get(pack + 'question-sets.js');
+  if (pinnedSets) compileFunction(pinnedSets.toString('utf8'), ['window'])(setsWindow);
+  const sets = setsWindow.gameQuestionSets?.sets ?? [];
+  for (const set of sets) setNames.set(set.id, set.name);
   if (process.env.TRIVIA_LAUNCHER === '1' && process.env.TRIVIA_SETUP) {
     const choice = JSON.parse(process.env.TRIVIA_SETUP);
-    const setsWindow = {};
-    const pinnedSets = pinnedContent.get(pack + 'question-sets.js');
-    if (!pinnedSets) throw new Error('Проверьте сценарий: отсутствуют данные наборов.');
-    compileFunction(pinnedSets.toString('utf8'), ['window'])(setsWindow);
-    const sets = setsWindow.gameQuestionSets.sets;
+    if (!pinnedSets) throw new Error('Отсутствуют данные наборов.');
     const { isPlayableSet } = require('./core/question-bank.js');
     // Keep compatibility with old launcher payloads, but random is limited to the test bank.
     const selected = sets.find(set => set.id === (choice.setId === 'random' ? 'polnoch-complete' : choice.setId));

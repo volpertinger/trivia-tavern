@@ -33,7 +33,7 @@ function setIssues(set){
 function openSetForm(root,pack,set,draft=null,recovered=null){
   root.replaceChildren(node('h3',set?'Редактировать набор':'Новый набор'));
   const initial=recovered?.body.commands[0].set??set??draft??{name:'',description:'',rounds:[],final:null};
-  const name=editorControl(root,'set-name','Название',initial.name,{max:256});
+  const name=editorControl(root,'set-name','Название (до 40 символов)',initial.name,{max:40});
   const description=editorControl(root,'set-description','Описание',initial.description??'',{long:true,max:4000});
   const rounds=structuredClone(initial.rounds??[]),roundList=node('div');root.append(roundList);
   const bank=state.data.bank.topics;
