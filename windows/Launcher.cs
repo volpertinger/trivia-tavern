@@ -91,6 +91,7 @@ internal sealed class Launcher : Form
         confirmStop = stopConfirmation ?? ConfirmServerStop;
         Text = "Trivia Tavern";
         ClientSize = new Size(680, 700);
+        Icon = TavernIcon();
         MinimumSize = new Size(360, 280);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.Sizable;
@@ -205,6 +206,64 @@ internal sealed class Launcher : Form
                 args.Cancel = true;
         };
         FormClosed += delegate { StopStudio(null); studioStartup.Dispose(); StopServer(null); startup.Dispose(); };
+    }
+
+    // Pixel-art tipsy tavern mug. Clone before releasing the native bitmap icon.
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr handle);
+
+    private static Icon TavernIcon()
+    {
+        string[] pixels = {
+            ".....ww....w....", "...wwwwwwwww....", "..wwwwwwwwwww...",
+            ".wwwwwwwwwwww...", "..ywwyyywwyy....", "..oyyyyyyyyoaaa.",
+            "..oykkkyykyo..a.", "..oykwkykkyo..a.", "..oykkkyyyyo..a.",
+            "..oyyyykkkyo..a.", "..oyykkrrkyoaaa.", "..oyyyyrryyo....",
+            "..oyyyyyyyyo....", "..aaaaaaaaaa....", "...kkkkkkkk....."
+        };
+        using (var bitmap = new Bitmap(32, 32))
+        {
+            Color[] colors = { Color.Transparent, Color.Ivory, Color.Gold, Color.DarkOrange,
+                Color.FromArgb(43, 20, 45), Color.HotPink, Color.SandyBrown };
+            for (int y = 0; y < pixels.Length; y++)
+                for (int x = 0; x < pixels[y].Length; x++)
+                    for (int i = 0; i < 4; i++)
+                        bitmap.SetPixel(x * 2 + i % 2, y * 2 + i / 2, colors[".wyokra".IndexOf(pixels[y][x])]);
+            IntPtr handle = bitmap.GetHicon();
+            try { using (var icon = Icon.FromHandle(handle)) return (Icon)icon.Clone(); }
+            finally { DestroyIcon(handle); }
+        }
+    }
+
+    private readonly CheckBox customTimers = new CheckBox { Text = "Задать время (сек.)", AutoSize = true };
+    private readonly CheckBox manualTimers = new CheckBox { Text = "Без таймеров — решает ведущий", AutoSize = true };
+    private readonly NumericUpDown[] seconds = { TimerField(20), TimerField(10), TimerField(30) };
+
+    private static NumericUpDown TimerField(int value)
+    {
+        return new NumericUpDown { Minimum = 1, Maximum = 600, Width = 65, Value = value };
+    }
+
+    private void AddTimers()
+    {
+        var options = ActionRow();
+        options.Controls.Add(customTimers);
+        options.Controls.Add(manualTimers);
+        setup.Controls.Add(options);
+        var fields = ActionRow();
+        string[] labels = { "Вопрос", "Ответ (+5 в команде)", "Финал" };
+        for (int i = 0; i < seconds.Length; i++)
+        {
+            fields.Controls.Add(new Label { AutoSize = true, Text = labels[i] });
+            fields.Controls.Add(seconds[i]);
+        }
+        setup.Controls.Add(fields);
+        fields.Enabled = false;
+        customTimers.CheckedChanged += delegate { fields.Enabled = customTimers.Checked && !manualTimers.Checked; };
+        manualTimers.CheckedChanged += delegate {
+            customTimers.Enabled = !manualTimers.Checked;
+            fields.Enabled = customTimers.Checked && !manualTimers.Checked;
+        };
     }
 
     private static FlowLayoutPanel ActionRow()
@@ -354,6 +413,7 @@ internal sealed class Launcher : Form
         setup.Controls.Add(scenario);
         setup.Controls.Add(testMode);
         setup.Controls.Add(startFinal);
+        AddTimers();
         testMode.CheckedChanged += delegate { startFinal.Enabled = testMode.Checked; if (!testMode.Checked) startFinal.Checked = false; };
     }
 
@@ -513,6 +573,14 @@ internal sealed class Launcher : Form
         info.EnvironmentVariables["TRIVIA_LAUNCHER"] = "1";
         info.EnvironmentVariables["TRIVIA_IP"] = choice.Ip;
         info.EnvironmentVariables.Remove("NODE_OPTIONS");
+        info.EnvironmentVariables.Remove("TRIVIA_TIMERS");
+        if (manualTimers.Checked)
+            info.EnvironmentVariables["TRIVIA_TIMERS"] = "{\"manualTimers\":true}";
+        else if (customTimers.Checked)
+            info.EnvironmentVariables["TRIVIA_TIMERS"] = serializer.Serialize(new {
+                questionSeconds = (int)seconds[0].Value, answerSeconds = (int)seconds[1].Value,
+                finalSeconds = (int)seconds[2].Value
+            });
         info.EnvironmentVariables.Remove("TRIVIA_SETUP");
         if (scenario.SelectedIndex >= 0)
         {

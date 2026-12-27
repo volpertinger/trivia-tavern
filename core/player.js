@@ -344,7 +344,7 @@
     let status = 'Ждём вопрос';
     let slot = 'Ждём вопрос';
     let phase = 'waiting';
-    const clockText = clocksFor(question, now);
+    const clockText = view.settings.manualTimers ? '' : clocksFor(question, now);
     if (bidding && eligible) {
       status = bidAccepted
         ? 'Ставка принята' + (confirmation.bid === undefined ? '' : ' · ' + confirmation.bid)
@@ -356,7 +356,7 @@
       else if (finalAccepted) { status = slot = confirmation.passed ? 'Пас принят' : 'Ответ принят'; phase = 'accepted'; }
       else if (finalOpen) {
         const seconds = secondsLeft(question.deadline, now);
-        status = seconds ? 'Введите ответ или выберите «Пас»' : 'Время вышло. Отправьте ответ или нажмите «Пас».';
+        status = view.settings.manualTimers || seconds ? 'Введите ответ или выберите «Пас»' : 'Время вышло. Отправьте ответ или нажмите «Пас».';
         slot = 'Ожидаем ответ';
       }
     } else if (question) {
@@ -365,7 +365,7 @@
         status = 'Ведущий решает, продолжать ли вопрос';
         slot = 'Круг завершён';
       } else if (question.active === contestant) {
-        const expired = secondsLeft(question.answerDeadline, now) === 0;
+        const expired = !view.settings.manualTimers && secondsLeft(question.answerDeadline, now) === 0;
         phase = expired ? 'expired' : 'answering';
         slot = expired ? 'Ждём оценки' : auction ? 'Ваша очередь' : team ? 'Заявка команды принята' : 'Заявка принята';
         status = expired ? 'Время ответа вышло. Ждём решения ведущего.' : team ? 'Ваша команда отвечает' : 'Вы отвечаете';
@@ -385,13 +385,13 @@
         phase = 'tried';
       } else if (question.active != null) {
         const other = (view.teamMode ? view.teams : view.players)[question.active]?.name ?? 'другой участник';
-        const expired = secondsLeft(question.answerDeadline, now) === 0;
+        const expired = !view.settings.manualTimers && secondsLeft(question.answerDeadline, now) === 0;
         slot = expired ? 'Ждём оценки' : team ? 'Отвечает другая команда' : 'Отвечает другой игрок';
         status = expired ? 'Время ответа вышло. Ждём решения ведущего.' :
           (team ? 'Отвечает другая команда: ' : 'Отвечает ') + other;
       } else if (auction && eligible) status = slot = 'Ожидайте своей очереди';
       else if (canBuzz) {
-        phase = question.deadline > now ? 'available' : 'expired';
+        phase = view.settings.manualTimers || question.deadline > now ? 'available' : 'expired';
         status = phase === 'available' ? 'Можно ответить' : 'Время вышло. Ещё можно ответить.';
         slot = used ? 'Взять для команды' : 'Хочу ответить';
         if (question.round > 1) status = 'Круг ' + question.round + ' · ' + status;

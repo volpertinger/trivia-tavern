@@ -86,11 +86,29 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
     banner += chunk;
     if (banner.includes('\n')) break;
   }
-  const origin = new URL(banner.split('\t')[1]).origin;
+  const host = new URL(banner.split('\t')[1]);
+  const { origin } = host;
+  const login = await fetch(host, { redirect: 'manual' });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const src = '/games/polnoch/media/answers/clock.webp';
+  const publish = async scene => {
+    const response = await fetch(origin + '/api/host', {
+      method: 'POST', headers: { cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'publish', view: { scene } })
+    });
+    assert.equal(response.status, 200);
+  };
+  assert.equal((await fetch(origin + src)).status, 404);
+  const preview = await fetch(origin + src, { headers: { cookie } });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get('content-type'), 'image/webp');
+  await publish({ question: 'Q', answer: 'A', answerImage: { src } });
+  assert.equal((await fetch(origin + src)).status, 404);
+  await publish({ question: 'Q', answer: 'A', answerRevealed: true, answerImage: { src } });
   for (const asset of [
     '/core/assets/backgrounds/winter.webp',
     '/games/polnoch/media/topics/world.webp',
-    '/games/polnoch/media/answers/clock.webp'
+    src
   ]) {
     const response = await fetch(origin + asset);
     assert.equal(response.status, 200, asset);
@@ -98,6 +116,8 @@ test('local server serves real media with the correct type', { timeout: 5000 }, 
     const bytes = Buffer.from(await response.arrayBuffer());
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
   }
+  await publish(null);
+  assert.equal((await fetch(origin + src)).status, 404);
   for (const asset of [
     '/core/assets/music/funky-intro.mp3',
     '/core/assets/music/quiz-master.mp3',

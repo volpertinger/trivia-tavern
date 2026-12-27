@@ -2782,3 +2782,22 @@ test('launcher rejects unknown tracks, cue IDs and duplicate selections', { time
     await assert.rejects(launch(t,'polnoch',undefined,root,{setId:'kimr-santa',musicTracks}),/Server exited before startup/);
   }
 });
+
+test('manual timers allow immediate skip, late nomination and host judgement without a nomination', async t => {
+  const { post, snapshot, host, tokens, teams } = await startTeamRoom(t, { manualTimers: true });
+  const eligible = [0, 1];
+  await host('question', { id: 'skip', eligible });
+  await host('skip', { id: 'skip' });
+  const id = 'manual';
+  await host('question', { id, eligible });
+  const token = tokens[teams[0].captainId];
+  await post('buzz', { id, token });
+  const view = await snapshot();
+  assert.ok(view.question.answerDeadline <= view.now);
+  assert.equal(view.question.responderId, null);
+  await post('team-responder', { id, token, playerId: teams[0].captainId, round: 1 });
+  await host('judge', { id, player: 0, correct: false });
+  await post('buzz', { id, token: tokens[teams[1].captainId] });
+  await host('judge', { id, player: 1, correct: true });
+  assert.equal((await snapshot()).question.closed, true);
+});

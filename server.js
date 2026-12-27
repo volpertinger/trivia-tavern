@@ -25,6 +25,10 @@ function validateRuntimeSettings(configured) {
   if (!configured || typeof configured !== 'object' || Array.isArray(configured)) throw new Error('Settings must be a JSON object');
   const result = { ...defaultSettings };
   for (const [key, value] of Object.entries(configured)) {
+    if (key === 'manualTimers' && typeof value === 'boolean') {
+      result.manualTimers = value;
+      continue;
+    }
     if (!Object.hasOwn(defaultSettings, key)) throw new Error('Unknown setting: ' + key);
     const [min, max] = key.endsWith('Players') ? [2, 32] : [1, 600];
     if (!Number.isInteger(value) || value < min || value > max) throw new Error('Invalid value for ' + key);
@@ -87,6 +91,7 @@ const teamOf = player => teams.find(team => team.members.includes(player.id));
 // score arrays use dense competitor positions, frozen when the game starts.
 const competitorIndex = player => player ? (teamMode ? teamOf(player)?.id : players.indexOf(player)) : undefined;
 function replaceTeams(next) { teams = next; assignmentVersion++; }
+const phaseDeadline = seconds => deadlineAt(Date.now(), settings.manualTimers ? 0 : seconds);
 const answerDuration = () => settings.answerSeconds + (teamMode ? 5 : 0);
 const streams = new Set();
 const packId = process.env.TRIVIA_PACK ?? 'polnoch';
@@ -144,6 +149,29 @@ async function pinDirectory(route) {
     if (entry.isDirectory()) await pinDirectory(file + '/');
     else if (entry.isFile() && isPublicImage(file)) pinnedContent.set(file, await fs.readFile(diskPath(file)));
   }
+}
+
+// Some answer illustrations share the questions directory with ordinary clues.
+const answerMedia = new Set();
+function indexAnswerMedia() {
+  const window = {};
+  for (const name of ['questions.js', 'question-sets.js']) {
+    const bytes = pinnedContent.get(pack + name);
+    if (bytes) compileFunction(bytes.toString('utf8'), ['window'])(window);
+  }
+  const cards = (window.gameQuestionBank?.topics ?? []).flatMap(topic => topic.questions ?? []);
+  for (const set of window.gameQuestionSets?.sets ?? []) cards.push(set.final);
+  for (const card of cards) {
+    const src = card?.answerImage?.src;
+    if (src && src !== card.image?.src) answerMedia.add(new URL(src, 'http://localhost/question-bank/').pathname);
+  }
+}
+
+function mayReadImage(file, req) {
+  if (!isPublicImage(file)) return false;
+  if (!file.includes('/media/answers/') && !answerMedia.has(file)) return true;
+  const scene = display?.scene;
+  return authorized(req) || (scene?.answerRevealed === true && scene.answerImage?.src === file);
 }
 
 async function pinPack() {
@@ -323,19 +351,23 @@ function assignOnTimeout(attempt, deadline) {
     setTimeout(() => assignOnTimeout(attempt, deadline), remaining).unref();
     return;
   }
+  selectFallback(attempt);
+  eventVersion++;
+  broadcast();
+}
+
+function selectFallback(attempt) {
   const members = availableMembers(attempt.active);
   const captain = teams[attempt.active].captainId;
   attempt.responderId = members.includes(captain) ? captain : members[randomInt(members.length)];
-  eventVersion++;
-  broadcast();
 }
 
 function beginAttempt(id, now = Date.now(), responderId = null) {
   question.active = id;
   question.responderId = responderId;
-  question.answerDeadline = deadlineAt(now, answerDuration());
+  question.answerDeadline = deadlineAt(now, settings.manualTimers ? 0 : answerDuration());
   question.deadline = null;
-  if (teamMode && responderId === null) assignOnTimeout(question, question.answerDeadline);
+  if (teamMode && !settings.manualTimers && responderId === null) assignOnTimeout(question, question.answerDeadline);
 }
 
 function endAttempt(correct) {
@@ -514,7 +546,7 @@ function command(action, payload) {
       id: payload.id, eligible: [...payload.eligible], tried: [], active: null, closed: false,
       round: 1, usedResponders: [], nextTeams: [],
       allowRounds: teamMode && !auction && payload.eligible.length > 1,
-      remaining: 0, deadline: auction ? null : deadlineAt(Date.now(), payload.context?.kind === 'preview-final' ? settings.finalSeconds : settings.questionSeconds),
+      remaining: 0, deadline: auction ? null : phaseDeadline(payload.context?.kind === 'preview-final' ? settings.finalSeconds : settings.questionSeconds),
       answerDeadline: null, responderId: null, auction, bidding: auction, bids: {}, maxStakes: auction ? [...maxStakes] : null,
       final: isFinal ? { answers: new Map(), judgments: new Map() } : null,
       ...(managed ? { context: { kind: payload.context.kind, cardId: payload.context.cardId, cardKey: payload.context.cardKey,
@@ -527,7 +559,7 @@ function command(action, payload) {
     if (question.final) {
       if (!question.eligible.every(id => Object.hasOwn(question.bids, id))) return false;
       question.bidding = false;
-      question.deadline = deadlineAt(Date.now(), settings.finalSeconds);
+      question.deadline = phaseDeadline(settings.finalSeconds);
       return true;
     }
     question.eligible = auctionOrder(question.eligible, question.bids);
@@ -560,7 +592,7 @@ function command(action, payload) {
     question.tried = [];
     question.round++;
     question.remaining = 0;
-    question.deadline = deadlineAt(Date.now(), settings.questionSeconds);
+    question.deadline = phaseDeadline(settings.questionSeconds);
     lastMiss = null;
     return true;
   }
@@ -581,8 +613,9 @@ function command(action, payload) {
     return true;
   }
   if (action === 'judge' && question?.id === payload.id && question.active !== null &&
-    sameRound(payload) && (!teamMode || question.responderId !== null) &&
+    sameRound(payload) && (!teamMode || settings.manualTimers || question.responderId !== null) &&
     question.active === payload.player && typeof payload.correct === 'boolean') {
+    if (teamMode && question.responderId === null) selectFallback(question);
     endAttempt(payload.correct);
     return true;
   }
@@ -653,7 +686,7 @@ function playerAction(action, data) {
   if (action === 'team-responder') {
     if (!team || !captain || !question || question.closed || question.id !== data.id ||
         question.active !== team.id || question.responderId !== null || !sameRound(data) ||
-        Date.now() >= question.answerDeadline || !availableMembers(team.id).includes(data.playerId)) return null;
+        (!settings.manualTimers && Date.now() >= question.answerDeadline) || !availableMembers(team.id).includes(data.playerId)) return null;
     question.responderId = data.playerId;
     return {};
   }
@@ -789,7 +822,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const file = Object.hasOwn(aliases, route) ? aliases[route] : route;
-    const asset = isPublicImage(file);
+    const asset = mayReadImage(file, req);
     if (req.method !== 'GET' || !(asset || publicFiles.has(file) || (hostFiles.has(file) && authorized(req)))) {
       return json(res, 404, {});
     }
@@ -833,6 +866,9 @@ async function start() {
   }
   try {
     settings = await loadSettings();
+    if (process.env.TRIVIA_TIMERS) {
+      settings = validateRuntimeSettings({ ...settings, ...JSON.parse(process.env.TRIVIA_TIMERS) });
+    }
   } catch (error) {
     throw new Error('settings.json — ' + error.message);
   }
@@ -845,6 +881,7 @@ async function start() {
     if (!entry?.isFile()) throw new Error('Набор «' + packId + '»: отсутствует файл ' + name);
   }
   await pinPack();
+  indexAnswerMedia();
   if (process.env.TRIVIA_LAUNCHER === '1' && process.env.TRIVIA_SETUP) {
     const choice = JSON.parse(process.env.TRIVIA_SETUP);
     const setsWindow = {};

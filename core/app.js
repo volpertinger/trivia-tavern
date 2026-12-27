@@ -120,7 +120,7 @@
   const minPlayers = 2;
   const maxPlayers = 12;
   let settings = { questionSeconds: 20, answerSeconds: 10, finalSeconds: 30 };
-  const clockText = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  const clockText = seconds => settings.manualTimers ? "∞" : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const defaultName = index => 'Игрок ' + (index + 1);
   const fresh = count => ({ scores: Array(count).fill(0), played: [], final: false, history: [], roundIndex: 0 });
   let state = { names: [defaultName(0), defaultName(1)], games: { quiz: fresh(minPlayers) } };
@@ -353,8 +353,10 @@
       ['questionSeconds', 'Таймер вопроса, секунд', 1, 600], ['answerSeconds', 'Таймер ответа, секунд', 1, 600],
       ['finalSeconds', 'Таймер финала, секунд', 1, 600]
     ];
-    open(heading('Настройки игры') + '<p>Значения действуют для этой игры. При следующем запуске загрузятся настройки из settings.json.</p>' +
-      '<form id="game-settings" class="stake">' + fields.map(([key, label, min, max]) =>
+    open(heading('Настройки игры') + '<p>Значения действуют для этой игры. В команде на ответ даётся ещё 5 секунд.</p>' +
+      '<form id="game-settings" class="stake">' +
+      '<label><input type="checkbox" name="manualTimers" ' + (settings.manualTimers ? 'checked' : '') + '> Без таймеров</label>' +
+      '<p>Без таймеров ведущий может сразу завершить вопрос. В финале все отвечают или пасуют.</p>' + fields.map(([key, label, min, max]) =>
         '<label>' + label + '<input name="' + key + '" type="number" required min="' + min + '" max="' + max + '" value="' + Number(settings[key]) + '"></label>'
       ).join('') + (stage?.openMusicSettings ? '<button type="button" id="configure-music" aria-haspopup="dialog">Выбор музыки и звуков</button>' : '') + '<div class="row"><button type="button" id="cancel-settings">Отмена</button><button class="primary" id="save-settings">Сохранить настройки</button></div><p id="settings-error" role="alert"></p></form>');
     if (el('configure-music')) el('configure-music').onclick = () => stage.openMusicSettings();
@@ -363,6 +365,7 @@
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const next = Object.fromEntries(fields.map(([key]) => [key, Number(form.get(key))]));
+      next.manualTimers = form.has('manualTimers');
       if (next.minPlayers > next.maxPlayers) {
         el('settings-error').textContent = 'Минимум игроков не может быть больше максимума.';
         return;
@@ -668,17 +671,17 @@
       if (value === previous) return;
       previous = value;
       clock.textContent = clockText(value);
-      clock.classList.toggle('expired', value === 0);
-      clock.style.setProperty('--time-left', value / seconds);
+      clock.classList.toggle('expired', seconds > 0 && value === 0);
+      clock.style.setProperty('--time-left', seconds ? value / seconds : 0);
       if (!value && !expired) {
         expired = true;
         clearInterval(timerId);
-        if (allowCue) stage?.cue?.(cue, eventId);
+        if (allowCue && seconds > 0) stage?.cue?.(cue, eventId);
         onExpire();
       }
       if (scene) {
         scene.clock = clock.textContent;
-        scene.ratio = value / seconds;
+        scene.ratio = seconds ? value / seconds : 0;
         publish();
       }
     }
@@ -698,7 +701,7 @@
       }
     };
     countdown = controller;
-    timerId = setInterval(tick, 100);
+    if (seconds) timerId = setInterval(tick, 100);
     tick();
   }
 
@@ -868,7 +871,7 @@
     openQuestionDialog(heading(escapeText(label)) + questionMarkup(question, image, true, presentation) + '<section id="test-answer" hidden></section>',
       '<div class="row"><button id="reveal" class="primary">Показать ответ</button><button id="commit">Завершить</button><button id="close" data-abandon-question>Назад</button></div>' + timerMarkup(), final ? 'final' : 'question');
     present(label, question, image, 'Тестовый просмотр без игроков', answer, undefined, presentation);
-    startTimer(final ? settings.finalSeconds : settings.questionSeconds);
+    startTimer(settings.manualTimers ? 0 : final ? settings.finalSeconds : settings.questionSeconds);
     el('reveal').onclick = () => {
       stopTimer();
       el('test-answer').hidden = false;
@@ -906,7 +909,7 @@
     };
     el('commit').onclick = () => commitRoom(final);
     let deadline, offset = 0;
-    const timeouts = window.TriviaMusicEvents?.watcher((kind, key) => stage?.cue?.(kind, key));
+    const timeouts = settings.manualTimers ? null : window.TriviaMusicEvents?.watcher((kind, key) => stage?.cue?.(kind, key));
     const paint = () => {
       if (deadline == null) return;
       const left = Math.max(0, Math.ceil((deadline - Date.now() - offset) / 1000));
@@ -1035,7 +1038,7 @@
       nextRound.hidden = !shared?.nextTeams?.length;
       nextRound.disabled = blocked;
       if (room || teamGame) el('correct').disabled = el('incorrect').disabled = blocked || el('judgment').hidden ||
-        (teamGame && shared?.responderId == null);
+        (teamGame && !settings.manualTimers && shared?.responderId == null);
       if (room) {
         noAnswer.disabled = finishAfterMiss.disabled = el('leave-question').disabled = blocked;
         el('commit').disabled = blocked;
@@ -1151,7 +1154,7 @@
       else el('commit').disabled = room.isMutating();
     }
     async function judge(correct) {
-      if (selected === null || done || questionPending || (teamGame && shared?.responderId == null)) return;
+      if (selected === null || done || questionPending || (teamGame && !settings.manualTimers && shared?.responderId == null)) return;
       if (room) {
         await questionAction('judge', { player: selected, correct });
         return;
@@ -1195,12 +1198,12 @@
     }
 
     el('responders').hidden = true;
-    const timeouts = window.TriviaMusicEvents?.watcher((kind,key) => stage?.cue?.(kind,key));
+    const timeouts = settings.manualTimers ? null : window.TriviaMusicEvents?.watcher((kind,key) => stage?.cue?.(kind,key));
     let offset = 0;
     const clock = el('clock');
     function paint(seconds, limit) {
       clock.textContent = clockText(seconds);
-      clock.classList.toggle('expired', seconds === 0);
+      clock.classList.toggle('expired', !settings.manualTimers && seconds === 0);
       clock.style.setProperty('--time-left', seconds / limit);
     }
     function paintClocks() {
@@ -1218,7 +1221,7 @@
       if (!takingTurn) paint(left, settings.questionSeconds);
       mainExpired = !shared.closed && !left;
       noAnswer.hidden = !mainExpired || takingTurn || attempted.size > 0;
-      const expiredNotice = 'Время вышло. Ещё можно ответить.';
+      const expiredNotice = settings.manualTimers ? 'Можно ответить или завершить вопрос.' : 'Время вышло. Ещё можно ответить.';
       if (!takingTurn && mainExpired && el('who-answers').textContent !== expiredNotice) status(expiredNotice);
       if (takingTurn) {
         clock.hidden = false;
@@ -1228,7 +1231,7 @@
         const message = teamGame && shared.responderId != null
           ? 'Время вышло · ' + name(shared.active) + ' · ' + roomMembers.find(member => member.id === shared.responderId)?.name
           : 'Время ответа вышло. Оцените ответ ' + (teamGame ? 'команды ' : 'игрока ') + name(shared.active);
-        if (!answerLeft && el('who-answers').textContent !== message) status(message);
+        if (!settings.manualTimers && !answerLeft && el('who-answers').textContent !== message) status(message);
       }
       if (!takingTurn) clock.hidden = false;
     }
@@ -1269,7 +1272,7 @@
       if (teamGame && shared.active !== null) {
         const message = shared.responderId == null ? name(shared.active) + ' — капитан выбирает отвечающего'
           : name(shared.active) + ' — отвечает ' + roomMembers.find(member => member.id === shared.responderId)?.name;
-        if (shared.answerDeadline > Date.now() + offset && el('who-answers').textContent !== message) status(message);
+        if ((settings.manualTimers || shared.answerDeadline > Date.now() + offset) && el('who-answers').textContent !== message) status(message);
       }
       refresh();
       paintClocks();
@@ -1496,7 +1499,7 @@
     function refreshReveal() {
       if (scene === finalScene && !reviewed) reveal.disabled = pending || !allSubmitted || room.isMutating();
     }
-    const timeouts = window.TriviaMusicEvents?.watcher((kind,key) => stage?.cue?.(kind,key));
+    const timeouts = settings.manualTimers ? null : window.TriviaMusicEvents?.watcher((kind,key) => stage?.cue?.(kind,key));
     let offset = 0;
     let clockReady = false;
     const paintTimer = () => {
@@ -1563,7 +1566,7 @@
       questionMarkup(question, finalImage) +
       '<p>Запишите ответы. Ведущий откроет правильный ответ перед оценкой.</p>', finalActions(), 'final');
     present(label, question, finalImage, 'Запишите ответы', answer);
-    startTimer(settings.finalSeconds);
+    startTimer(settings.manualTimers ? 0 : settings.finalSeconds);
     el('reveal').onclick = () => {
       stopTimer();
       el('clock').hidden = true;
