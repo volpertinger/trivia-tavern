@@ -49,11 +49,11 @@
             "answer": "Гарри Поттер и философский камень (Harry Potter and the Philosopher’s Stone). Зачесть «Гарри Поттер».",
             "presentation": "image",
             "image": {
-              "src": "media/questions/kimr-film-01.svg",
+              "src": "media/questions/kimr-film-01.jpg",
               "alt": "Оригинальная иллюстрация детали сцены"
             },
             "answerImage": {
-              "src": "media/questions/kimr-film-01-a.svg",
+              "src": "media/questions/kimr-film-01-a.jpg",
               "alt": "Оригинальная иллюстрация сцены"
             }
           }
@@ -71,7 +71,7 @@
               "alt": "Прибор, провода, корона и телефон"
             },
             "answerImage": {
-              "src": "media/questions/kimr-film-02-a.svg",
+              "src": "media/questions/kimr-film-02-a.jpg",
               "alt": "Оригинальная иллюстрация сцены"
             }
           }
@@ -92,7 +92,7 @@
               "alt": "Пилотская форма и банковские чеки"
             },
             "answerImage": {
-              "src": "media/questions/kimr-film-03-a.svg",
+              "src": "media/questions/kimr-film-03-a.jpg",
               "alt": "Оригинальная иллюстрация сцены"
             }
           }
@@ -110,7 +110,7 @@
               "alt": "Спичка, колокольчик и металл на песке"
             },
             "answerImage": {
-              "src": "media/questions/kimr-film-04-a.svg",
+              "src": "media/questions/kimr-film-04-a.jpg",
               "alt": "Оригинальная иллюстрация сцены"
             }
           }
@@ -128,7 +128,7 @@
               "alt": "Одинаковые цилиндры и электрическая установка в лесу"
             },
             "answerImage": {
-              "src": "media/questions/kimr-film-05-a.svg",
+              "src": "media/questions/kimr-film-05-a.jpg",
               "alt": "Оригинальная иллюстрация сцены"
             }
           }

@@ -44,7 +44,7 @@ test('baseline is valid and indexed without counting playable copies twice', () 
   const link = result.indexes.playableLinks.get('kimr-salary');
   assert.equal(link.drafts.length, 1);
   assert.equal(result.indexes.topicUses.get('kimr-salary').length, 2);
-  const refs = result.indexes.media.get('question-bank/media/questions/kimr-film-01.svg');
+  const refs = result.indexes.media.get('question-bank/media/questions/kimr-film-01.jpg');
   assert.ok(refs.some(ref => ref.location === 'bank'));
   assert.ok(refs.some(ref => ref.location === 'draft'));
   assert.equal(result.indexes.questions.get('kimr-cropped-cinema-100').length, 1);
