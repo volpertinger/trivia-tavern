@@ -325,7 +325,8 @@
       button.disabled = !bankMode || !rounds[roundIndex + direction] || Boolean(current.final);
       button.onclick = () => changeRound(direction);
     }
-    el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText(activeRound?.title || 'Раунд') + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
+    const setName = bankMode ? activeTitle() : '';
+    el('game').innerHTML = (bankMode ? '<h2 class="round-title">' + escapeText([setName, activeRound?.title || 'Раунд'].filter(Boolean).join(' · ')) + '</h2>' : '') + '<div class="board">' + board.map(({ title, cover, cards: columnCards }) =>
       '<div class="column"><div class="category">' +
       (cover ? '<img class="topic-cover" src="' + escapeText(cover.src) + '" alt="' + escapeText(cover.alt || '') + '">' : '') +
       '<span class="category-name" title="' + escapeText(title) + '">' + escapeText(title) + '</span></div>' + columnCards.map(({ id, price }) => {

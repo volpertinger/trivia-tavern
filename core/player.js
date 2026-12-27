@@ -192,9 +192,9 @@
 
   function render() {
     if (!view) return;
-    const heading = el('set-title');
-    if (heading && view.setName && heading.textContent !== view.setName) {
-      heading.textContent = view.setName;
+    const setHeading = el('set-title');
+    if (setHeading && view.setName && setHeading.textContent !== view.setName) {
+      setHeading.textContent = view.setName;
       document.title = view.setName + ' · пульт игрока';
     }
     const player = ownPlayer();
