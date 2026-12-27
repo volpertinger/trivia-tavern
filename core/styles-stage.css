@@ -365,10 +365,9 @@ body:not(.room-game) .question-actions:has(.question-navigation) {
     animation: tavern-stamp .38s ease-out;
   }
   @keyframes tavern-crash {
-    from { transform: scale(1.6) rotate(-9deg); }
-    45% { transform: scale(1.04) rotate(1deg); }
-    65% { transform: scale(1.14) rotate(-2deg); }
-    to { transform: none; }
+    from { filter: hue-rotate(-65deg) saturate(2); }
+    50% { filter: hue-rotate(15deg) saturate(1.4); }
+    to { filter: none; }
   }
   @keyframes tavern-fly {
     from { transform: translate(-160%, 80%) rotate(-145deg); }
