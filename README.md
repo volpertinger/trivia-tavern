@@ -30,7 +30,7 @@ Question Studio: применение сохранённой ревизии к �
 
 ### Запуск из исходников
 
-Склонируйте репозиторий или распакуйте ZIP из меню **Code**. С установленным [Node.js](https://nodejs.org/en/download) 22 или новее выполните `node server.js` из папки репозитория и откройте ссылку **Ведущий** из терминала. Для самостоятельной сборки Windows-архива выполните `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\build.ps1` из корня репозитория. Архив появится в папке `dist`.
+Склонируйте репозиторий или распакуйте ZIP из меню **Code**. С установленным [Node.js](https://nodejs.org/en/download) 22 или новее выполните `node server.js` из папки репозитория и откройте ссылку **Ведущий** из терминала. Чтобы получить переносимый ZIP или установщик Windows, следуйте [инструкции по локальной сборке](#local-release).
 
 Для выбора другого набора до запуска задайте `TRIVIA_PACK` равным имени папки внутри `games/`. По умолчанию открывается «До полуночи». Для короткой «Разминки» используйте `demo`.
 
@@ -95,6 +95,64 @@ Question Studio: применение сохранённой ревизии к �
 После успешного push в `main` все сборки и контрольные суммы SHA-256 публикуются одним релизом с тегом `v0.1.N`, где `N` — номер запуска GitHub Actions. Пропуски могут появляться после pull request, ручных запусков или неуспешных проверок. Результат ручного запуска и pull request можно скачать в разделе **Artifacts** соответствующего запуска. Релиз содержит только Windows x64/arm64: установщики и переносимые ZIP. Установщики публикуются без цифровой подписи. Linux используется в CI для тестов и публикации; сборки Linux/macOS не выпускаются.
 
 Плашка CI/CD показывает состояние последнего push в `main`. Число пройденных тестов, покрытие и версия берутся из последнего опубликованного релиза. Плашка показывает Node-покрытие серверных и общих модулей, включая `.cjs` Studio. Отдельный отчёт Chromium CDP измеряет выполнение браузерного кода (`browser` в JSON). Производные файлы вопросов, медиа и заимствованная библиотека QRCode.js не считаются покрытием кода. Методика и границы метрик описаны в [карте тестов](docs/testing.md). Отчёт по каждому файлу доступен в [coverage-summary.json](https://github.com/volpertinger/trivia-tavern/releases/latest/download/coverage-summary.json). Метрики каждого успешного прогона доступны в артефакте **CI-metrics**.
+
+<a id="local-release"></a>
+
+### Если GitHub Actions недоступен или долго стоит в очереди
+
+Можно проверить исходники и собрать игру на Windows без ожидания CI. Для игры достаточно переносимого ZIP. Сборка скачивает Node.js с `nodejs.org` и сверяет SHA-256, поэтому нужен интернет. Публикация на GitHub и токен для локальной сборки не требуются.
+
+**Готовый запрос агенту**
+
+> Собери локальную версию Trivia Tavern из актуального main по разделу README «Если GitHub Actions недоступен». Сохрани мои незакоммиченные изменения, при необходимости используй отдельную чистую рабочую копию. Запусти тесты с браузером, собери Windows x64 ZIP и проверь распакованный архив через smoke.cjs. Верни ссылку на ZIP, SHA-256, коммит, версию, результаты тестов и список пропущенных проверок. При ошибке покажи причину и не выдавай сборку за проверенную. Ничего не публикуй.
+
+Для Windows на ARM замените `x64` на `arm64`. Для установщика допишите «Собери также Setup.exe». Если нужны только тесты, попросите «Проверь текущую рабочую копию по README без сборки и публикации».
+
+**1. Подготовьте исходники.** Откройте PowerShell в корне проекта. Для актуального `main` в чистом клоне выполните `git switch main`, затем `git pull --ff-only origin main` и `git rev-parse HEAD`. Если есть свои правки, проверьте `git status --short` и используйте отдельный клон для чистой сборки. Если GitHub тоже недоступен, можно собрать уже скачанные исходники. Укажите, какой снимок использовали.
+
+**2. Запустите тесты.** Нужны Node.js 22 или новее (рекомендуем версию из [`.node-version`](.node-version)) и Chrome, Chromium или Edge. Проверьте `node --version` перед запуском. Если PowerShell находит старую версию, выполните `Get-Command node -All` и поставьте папку нужного `node.exe` первой в `PATH` текущего окна. Сборщик скачивает Node.js отдельно для игры, поэтому версия в терминале от этого не меняется. Для одних тестов достаточно следующего блока.
+
+```powershell
+# При необходимости укажите папку установленного Node.js 22+ и путь к браузеру
+# $env:PATH = "C:\Program Files\nodejs;$env:PATH"
+node --version
+# Пример для Edge, если нужно указать путь вручную
+# $env:TRIVIA_BROWSER = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+node --test --test-concurrency=1
+if ($LASTEXITCODE -ne 0) { throw 'Тесты не прошли. Проверьте вывод выше.' }
+```
+
+Проверьте итоговые счётчики `fail` и `skipped`. Пропущенные проверки укажите отдельно. При ошибке остановитесь до сборки. Для диагностики повторите упавший файл отдельно, например `node --test tests/studio-sets.test.cjs`. Перед выпуском повторите полный прогон и сообщите о нестабильных тестах.
+
+**3. Соберите пакет.** Нужен 64-разрядный компилятор .NET Framework (`Framework64\v4.0.30319\csc.exe`). В той же сессии PowerShell выберите архитектуру и при необходимости включите установщик. Для него [скрипт сборки](windows/build.ps1) ожидает Inno Setup 6 в `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$arch = 'x64'  # либо 'arm64'
+$version = '0.0.0'  # локальная версия, формат X.Y.Z
+$out = Join-Path $HOME ("TriviaTavern-builds\$arch-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$options = @('-Architecture', $arch, '-Version', $version, '-OutputDirectory', $out)
+# Для ZIP и установщика раскомментируйте следующую строку
+# $options += '-Installer'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\build.ps1 @options
+if ($LASTEXITCODE -ne 0) { throw 'Сборка завершилась с ошибкой.' }
+Get-ChildItem -LiteralPath $out -File | Get-FileHash -Algorithm SHA256 | Format-List Path, Hash
+```
+
+**4. Проверьте ZIP.** На Windows соответствующей архитектуры выполните блок ниже в той же сессии. Для проверки на другой машине скопируйте ZIP, откройте PowerShell в корне тех же исходников и задайте `$out` (папка с ZIP), `$arch` и `$version` вручную. Проверка сравнивает `APP_VERSION` с файлом `VERSION` внутри архива и запускает сервер и Studio через встроенный Node.js.
+
+```powershell
+$env:APP_VERSION = $version
+$zip = Join-Path $out "TriviaTavern-Windows-$arch.zip"
+$check = Join-Path $out ("check-" + [guid]::NewGuid())
+Expand-Archive -LiteralPath $zip -DestinationPath $check -ErrorAction Stop
+$package = Join-Path $check 'TriviaTavern'
+& (Join-Path $package 'runtime\node.exe') .github/scripts/smoke.cjs $package $arch
+if ($LASTEXITCODE -ne 0) { throw 'Проверка архива не прошла.' }
+Write-Output "Проверен архив $zip"
+```
+
+Для игры распакуйте ZIP целиком и запустите `TriviaTavern.exe`. Успешная проверка ZIP относится только к проверенной архитектуре. Для официального выпуска остаются обязательными [проверки CI](.github/workflows/windows.yml), включая Windows x64 и ARM64, установку и обновление, мобильные браузеры, Android и запуск из исходников на Linux и macOS. Локальная сборка не создаёт тег и не обновляет GitHub Releases.
 
 ## Перед началом «Своей игры»
 
