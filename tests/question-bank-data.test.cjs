@@ -94,13 +94,17 @@ test('Kimr Santa contains all 75 playable cards and a published three-round set'
  assert.ok(published);
  assert.equal(published.name,draft.name);
  assert.deepEqual(published.rounds,draft.rounds);
- assert.deepEqual(published.final,{category:draft.final.category,question:draft.final.question,answer:draft.final.answer,image:draft.final.image});
- assert.ok(draft.final.image?.src && draft.final.image.alt);
- assert.ok(fs.statSync(path.join(shared,draft.final.image.src)).size>100);
- const salary=draft.themes.find(topic=>topic.id==='kimr-salary');
- for(const {card} of salary.questions){
-  assert.equal(card.image.src,card.answerImage.src,card.id);
-  assert.ok(card.image.alt);
+ assert.deepEqual(published.final,{category:draft.final.category,question:draft.final.question,answer:draft.final.answer,image:draft.final.image,answerImage:draft.final.answerImage});
+ const cards=draft.themes.flatMap(topic=>topic.questions.map(q=>q.card));
+ for(const card of [...cards,published.final]){
+  const id=card.id || 'kimr-santa final';
+  assert.ok(card.image?.src && card.image.alt,id);
+  assert.ok(card.answerImage?.src && card.answerImage.alt,id);
+  assert.notEqual(card.image.src,card.answerImage.src,id);
+  const clue=fs.readFileSync(path.join(shared,card.image.src));
+  const answer=fs.readFileSync(path.join(shared,card.answerImage.src));
+  assert.ok(clue.length>100 && answer.length>100,id);
+  assert.ok(!clue.equals(answer),id);
  }
  const trace=draft.credits.find(credit=>credit.file==='media/questions/kimr-trace-04.jpg');
  assert.equal(trace.author,'Rosser1954');
