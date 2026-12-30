@@ -71,7 +71,7 @@ const media = {
 
 const gameContent = {
   id: 'polnoch',
-  revision: 4,
+  revision: 5,
   title: 'Trivia Tavern',
   quiz,
   finalClue,

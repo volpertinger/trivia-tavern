@@ -19,7 +19,7 @@
         "kimr-salary",
         "kimr-ai-patents",
         "kimr-animal-traces",
-        "kimr-closest"
+        "kimr-banknotes"
       ]
     },
     {
@@ -46,7 +46,7 @@
             "difficulty": "easy",
             "value": 100,
             "question": "Назовите фильм.",
-            "answer": "Гарри Поттер и философский камень (Harry Potter and the Philosopher’s Stone).",
+            "answer": "Гарри Поттер и философский камень (засчитывается «Гарри Поттер»).",
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-film-01.jpg",
@@ -106,8 +106,8 @@
             "answer": "Кин-дза-дза!",
             "presentation": "image",
             "image": {
-              "src": "media/questions/kimr-cropped-cinema-400-audit-clue.jpg",
-              "alt": "Спичка, колокольчик и металл на песке"
+              "src": "media/questions/kimr-review-13.jpg",
+              "alt": "Металлический аппарат в песках, спичка и колокольчик"
             },
             "answerImage": {
               "src": "media/questions/kimr-film-04-a.jpg",
@@ -204,15 +204,15 @@
             "id": "kimr-new-year-400",
             "difficulty": "medium",
             "value": 400,
-            "question": "Что происходит с регулярными рейсами аэропорта Бали в праздник Ньепи примерно на сутки?",
-            "answer": "Останавливаются.",
+            "question": "На Бали Новый год принято встречать в полной тишине. Жители остаются дома, улицы пустеют, а на целые сутки прекращает работу даже этот объект, обычно связывающий остров с десятками стран мира. Что это за объект?",
+            "answer": "Международный аэропорт.",
             "image": {
-              "src": "media/questions/kimr-new-year-400-audit-clue.jpg",
-              "alt": "Аэропорт на фоне тропических гор"
+              "src": "media/questions/kimr-review-0.jpg",
+              "alt": "Опустевшая улица Бали"
             },
             "answerImage": {
-              "src": "media/questions/kimr-ny4.jpg",
-              "alt": "Пустой аэропорт на Бали, рейсы приостановлены"
+              "src": "media/questions/kimr-review-1.jpg",
+              "alt": "Самолёты у пустой взлётной полосы"
             }
           },
           "source": "https://en.antaranews.com/news/217777/bali-airports-operations-temporarily-suspended-during-nyepi-day"
@@ -222,15 +222,15 @@
             "id": "kimr-new-year-500",
             "difficulty": "hard",
             "value": 500,
-            "question": "В английском Аллендейле на Новый год жители несут по улицам горящие бочки на голове. Зачем их несут к центру деревни?",
-            "answer": "Чтобы зажечь общий праздничный костёр.",
+            "question": "В английском Аллендейле в новогоднюю ночь мужчины в праздничных костюмах проходят по улицам, балансируя на голове предметами, наполненными горящей смолой. Обычно эти предметы используют для хранения и перевозки жидкостей. Что они несут?",
+            "answer": "Горящие деревянные бочки.",
             "image": {
-              "src": "media/questions/kimr-new-year-500-audit-clue.jpg",
-              "alt": "Ночная процессия с горящими бочками"
+              "src": "media/questions/kimr-review-2.jpg",
+              "alt": "Зрители в свете огня"
             },
             "answerImage": {
-              "src": "media/questions/kimr-ny5.jpg",
-              "alt": "Горящими бочками разжигают общий костёр"
+              "src": "media/questions/kimr-new-year-500-audit-clue.jpg",
+              "alt": "Ночная процессия с горящими бочками"
             }
           },
           "source": "https://www.visitnorthumberland.com/explore/seasons/winter/tar-barl"
@@ -300,11 +300,11 @@
             "id": "kimr-menu-400",
             "difficulty": "medium",
             "value": 400,
-            "question": "Обжаренные полоски теста перемешивают с мёдом и выкладывают горкой. Как называется это татарское лакомство?",
+            "question": "Небольшие кусочки пресного теста обжаривают в кипящем масле, соединяют горячим сладким сиропом и мокрыми руками формируют горку. После остывания её можно разрезать ножом. Что получилось?",
             "answer": "Чак-чак.",
             "image": {
-              "src": "media/questions/kimr-menu-400-audit-clue.jpg",
-              "alt": "Базар с мёдом и пряностями"
+              "src": "media/questions/kimr-review-15.jpg",
+              "alt": "Повар обжаривает кусочки теста в казане"
             },
             "answerImage": {
               "src": "media/questions/kimr-menu-400-answer.png",
@@ -317,15 +317,15 @@
             "id": "kimr-menu-500",
             "difficulty": "hard",
             "value": 500,
-            "question": "Пирожки из теста с начинкой из рубленого мяса и лука прилепляют к горячей внутренней стенке тандыра. Что готовят?",
-            "answer": "Тандырную самсу.",
+            "question": "Основатель этой американской ресторанной сети начинал с того, что кормил путешественников на собственной автозаправке. Традиционный способ приготовления своего фирменного блюда он считал слишком медленным, а обычный фритюр — губительным для сочности мяса. Решение он нашёл, приспособив кухонный прибор, обычно используемый для ускорения варки. Назовите ресторанную сеть.",
+            "answer": "KFC (Kentucky Fried Chicken). Полковник Сандерс начинал с приготовления еды для автомобилистов в штате Кентукки. Позднее он приспособил скороварку для обжаривания курицы под давлением.",
             "image": {
-              "src": "media/questions/kimr-menu-500-audit-clue.jpg",
-              "alt": "Пекарь раскатывает тесто рядом с печью"
+              "src": "media/questions/kimr-review-3.jpg",
+              "alt": "Повар со скороваркой и секундомером"
             },
             "answerImage": {
-              "src": "media/questions/kimr-menu-500-answer.png",
-              "alt": "Изображение ответа"
+              "src": "media/questions/kimr-review-4.jpg",
+              "alt": "Курочка KFC на серебряном подносе"
             }
           }
         }
@@ -459,11 +459,11 @@
             "id": "kimr-one-star-200",
             "difficulty": "easy",
             "value": 200,
-            "question": "Если сначала надо поработать деревянной ложкой, зачем вообще нужен таймер? Что купил автор отзыва?",
+            "question": "Хотел просыпаться под запах свежей выпечки. Проснулся под грохот, а вместо завтрака получил кирпич с металлической лопаткой внутри. Одна звезда.",
             "answer": "Хлебопечка.",
             "image": {
-              "src": "media/questions/kimr-one-star-200-audit-clue.jpg",
-              "alt": "Мужчина перемешивает тесто вручную"
+              "src": "media/questions/kimr-review-5.jpg",
+              "alt": "Мужчина пытается разрезать кирпич за завтраком"
             },
             "answerImage": {
               "src": "media/questions/kimr-one-star-200-answer.png",
@@ -493,7 +493,7 @@
             "id": "kimr-one-star-400",
             "difficulty": "medium",
             "value": 400,
-            "question": "Хотела красивый завтрак, получила угольные квадратики. Рисунок, кстати, отпечатывается замечательно. Что купили?",
+            "question": "Первую партию пришлось выбросить, вторую — отскребать, третью — разделять между верхней и нижней половинами прибора. Зато рисунок в клеточку получается идеально. Одна звезда.",
             "answer": "Вафельница.",
             "image": {
               "src": "media/questions/kimr-one-star-400-audit-clue.jpg",
@@ -510,14 +510,14 @@
             "id": "kimr-one-star-500",
             "difficulty": "hard",
             "value": 500,
-            "question": "Думал, что будет выдавать порциями. Пришлось складывать в морозилку в пакет — всё смерзлось, пакет лопнул. Что купили?",
+            "question": "Обещали 12 килограммов в сутки. Не уточнили, что придётся каждые полчаса спасать результат, иначе он снова превращается в исходное сырьё. Одна звезда.",
             "answer": "Льдогенератор.",
             "special": {
               "type": "auction"
             },
             "image": {
-              "src": "media/questions/kimr-one-star-500-audit-clue.jpg",
-              "alt": "Заснеженная кухня с открытым холодильником"
+              "src": "media/questions/kimr-review-6.jpg",
+              "alt": "Мужчина с миской воды на вечеринке"
             },
             "answerImage": {
               "src": "media/questions/kimr-one-star-500-answer.png",
@@ -575,16 +575,16 @@
             "id": "kimr-photo-places-300",
             "difficulty": "medium",
             "value": 300,
-            "question": "Здесь мельницы веками помогали держать землю сухой. Часть этой страны лежит ниже уровня моря. Назовите страну.",
-            "answer": "Нидерланды (Киндердейк).",
+            "question": "Назовите страну.",
+            "answer": "Нидерланды.",
             "presentation": "image",
             "image": {
-              "src": "media/questions/kimr-geo-clue.jpg",
-              "alt": "Фотография места"
+              "src": "media/questions/kimr-review-7.jpg",
+              "alt": "Вид на цветущие поля из иллюминатора"
             },
             "answerImage": {
-              "src": "media/questions/kimr-geo3.jpg",
-              "alt": "Киндердейк, Нидерланды"
+              "src": "media/questions/kimr-review-8.jpg",
+              "alt": "Мельницы и тюльпаны в Нидерландах"
             }
           }
         },
@@ -593,7 +593,7 @@
             "id": "kimr-photo-places-400",
             "difficulty": "medium",
             "value": 400,
-            "question": "У слияния двух рек стоит крепость, которую местные называют Кромом. Назовите российский город.",
+            "question": "Назовите российский город.",
             "answer": "Псков, Россия.",
             "special": {
               "type": "cat",
@@ -615,7 +615,7 @@
             "id": "kimr-photo-places-500",
             "difficulty": "hard",
             "value": 500,
-            "question": "За узким ущельем открывается Сокровищница древнего города набатеев. В какой современной стране она находится?",
+            "question": "Назовите страну.",
             "answer": "Иордания (Петра, Эль-Хазне).",
             "presentation": "image",
             "image": {
@@ -734,7 +734,7 @@
     },
     {
       "id": "kimr-ai-patents",
-      "name": "ИИ защитил патент",
+      "name": "Патентное бюро абсурда",
       "description": "Угадайте изобретение по шуточному описанию.",
       "illustration": "media/topics/kimr-ai-patents.jpg",
       "status": "playable",
@@ -783,7 +783,7 @@
             "difficulty": "medium",
             "value": 300,
             "question": "Вокзал для воробьёв с турникетом для нежелательных посетителей. Что изобрели?",
-            "answer": "Кормушка для птиц с защитой от белок. Под весом белки опора поворачивается, и зверёк теряет равновесие. Сама кормушка остаётся неподвижной.",
+            "answer": "Кормушка с защитой от белок. Под их весом опора переворачивается.",
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-ai-patents-300-indirect.jpg",
@@ -791,7 +791,7 @@
             },
             "answerImage": {
               "src": "media/questions/kimr-ai-patents-300-audit-clue.jpg",
-              "alt": "Кормушка с поворотной опорой для защиты от белок"
+              "alt": "Белка падает с перекладины кормушки"
             }
           },
           "source": "https://patents.google.com/patent/US4323035A/en"
@@ -821,7 +821,7 @@
             "difficulty": "hard",
             "value": 500,
             "question": "Промышленный стандарт для яиц: исправляем за курами недостатки геометрии. Теперь не укатятся со стола, да и штабелировать удобнее. Что изобрели?",
-            "answer": "Кубическая яичная закуска из соединённых слоёв варёных белка и желтка.",
+            "answer": "Кубические яйца! Запатентованный способ изготовления закуски из слоёв варёного белка и желтка.",
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-ai-patents-500-indirect.jpg",
@@ -866,16 +866,16 @@
             "id": "kimr-animal-traces-200",
             "difficulty": "easy",
             "value": 200,
-            "question": "Кто оставил этот след?",
-            "answer": "Кошка.",
+            "question": "Кто оставил эти следы?",
+            "answer": "Заяц.",
             "answerImage": {
-              "src": "media/questions/kimr-animal-traces-200-answer.png",
-              "alt": "Иллюстрация ответа"
+              "src": "media/questions/kimr-review-10.jpg",
+              "alt": "Прыгающий заяц-беляк"
             },
             "presentation": "image",
             "image": {
-              "src": "media/questions/kimr-trace-02-v2.jpg",
-              "alt": "Следы на снегу рядом с кленовым листом"
+              "src": "media/questions/kimr-review-14.jpg",
+              "alt": "Цепочка следов на снегу"
             }
           }
         },
@@ -884,7 +884,7 @@
             "id": "kimr-animal-traces-300",
             "difficulty": "medium",
             "value": 300,
-            "question": "Кто перекопал землю?",
+            "question": "Этот обитатель леса в поисках пищи способен за ночь перепахать значительный участок земли. Кто здесь побывал?",
             "answer": "Кабан.",
             "answerImage": {
               "src": "media/questions/kimr-animal-traces-300-answer.png",
@@ -922,7 +922,7 @@
             "difficulty": "hard",
             "value": 500,
             "question": "Кто оставил эти шарики из песка?",
-            "answer": "Краб.",
+            "answer": "Краб. Просеивая песок в поисках пищи, он оставляет вокруг своей норы маленькие песчаные шарики.",
             "special": {
               "type": "auction"
             },
@@ -940,96 +940,101 @@
       ]
     },
     {
-      "id": "kimr-closest",
-      "name": "На сколько хватит?",
-      "description": "Решите задачу и назовите точный ответ.",
-      "illustration": "media/topics/kimr-closest.jpg",
+      "id": "kimr-banknotes",
+      "name": "Деньги на карте",
+      "description": "Угадайте город по российской банкноте.",
+      "illustration": "media/topics/kimr-banknotes.jpg",
       "status": "playable",
       "questions": [
         {
           "card": {
-            "id": "kimr-closest-100",
+            "id": "kimr-banknotes-100",
             "difficulty": "easy",
             "value": 100,
-            "question": "На один подарок нужно 40 см ленты. Сколько полных подарков можно обвязать пятиметровой лентой?",
-            "answer": "12 подарков.",
+            "question": "Какой город изображён на банкноте?",
+            "answer": "Москва. Большой театр.",
             "image": {
-              "src": "media/questions/kimr-closest-100-audit-clue.jpg",
-              "alt": "Кот запутался в праздничной ленте"
+              "src": "media/questions/kimr-note-1.jpg",
+              "alt": "Банкнота 100 рублей"
             },
             "answerImage": {
-              "src": "media/questions/kimr-math1.jpg",
-              "alt": "12 подарков."
+              "src": "media/questions/kimr-note-1-full.jpg",
+              "alt": "Москва. Большой театр."
             }
-          }
+          },
+          "source": "https://www.cbr.ru/StaticHtml/File/96684/100r_04_rv.jpg"
         },
         {
           "card": {
-            "id": "kimr-closest-200",
+            "id": "kimr-banknotes-200",
             "difficulty": "easy",
             "value": 200,
-            "question": "Есть 1800 ₽, доставка стоит 360 ₽, одна порция — 180 ₽. Сколько полных порций можно купить?",
-            "answer": "8 порций.",
+            "question": "Какой город изображён на банкноте?",
+            "answer": "Санкт-Петербург. Ростральная колонна и здание Биржи.",
             "image": {
-              "src": "media/questions/kimr-closest-200-audit-clue.jpg",
-              "alt": "Курьер торжественно несёт пакет"
+              "src": "media/questions/kimr-note-2.jpg",
+              "alt": "Банкнота 50 рублей"
             },
             "answerImage": {
-              "src": "media/questions/kimr-math2.jpg",
-              "alt": "8 порций."
+              "src": "media/questions/kimr-note-2-full.jpg",
+              "alt": "Санкт-Петербург. Ростральная колонна и здание Биржи."
             }
-          }
+          },
+          "source": "https://www.cbr.ru/StaticHtml/File/96682/50r_04_rv.jpg"
         },
         {
           "card": {
-            "id": "kimr-closest-300",
+            "id": "kimr-banknotes-300",
             "difficulty": "medium",
             "value": 300,
-            "question": "Гирлянда горит 20 секунд каждой минуты, а следующие 40 секунд выключена и не расходует заряд. Батарейки рассчитаны на три часа непрерывного свечения. Сколько часов она проработает? Округлите до целого часа.",
-            "answer": "9 часов (точно 8 ч 59 мин 20 с до окончательного гашения).",
+            "question": "Какой город изображён на банкноте?",
+            "answer": "Владивосток. Русский мост.",
             "image": {
-              "src": "media/questions/kimr-closest-300-audit-clue.jpg",
-              "alt": "Батарейка питает гирлянду"
+              "src": "media/questions/kimr-note-3.jpg",
+              "alt": "Банкнота 2000 рублей"
             },
             "answerImage": {
-              "src": "media/questions/kimr-math3.jpg",
-              "alt": "9 часов (точно 8 ч 59 мин 20 с до окончательного гашения)."
+              "src": "media/questions/kimr-note-3-full.jpg",
+              "alt": "Владивосток. Русский мост."
             }
-          }
+          },
+          "source": "https://www.cbr.ru/StaticHtml/File/96673/2000r_17_av.jpg"
         },
         {
           "card": {
-            "id": "kimr-closest-400",
+            "id": "kimr-banknotes-400",
             "difficulty": "medium",
             "value": 400,
-            "question": "Есть три бутылки по 1,25 л напитка. 600 мл отлили, порция — 180 мл. На сколько полных порций хватит остатка?",
-            "answer": "17 порций.",
+            "question": "Какой город изображён на банкноте?",
+            "answer": "Ярославль. Памятник Ярославу Мудрому и часовня Казанской Богоматери.",
             "image": {
-              "src": "media/questions/kimr-closest-400-audit-clue.jpg",
-              "alt": "Учёный экспериментирует с напитками"
+              "src": "media/questions/kimr-note-4.jpg",
+              "alt": "Банкнота 1000 рублей"
             },
             "answerImage": {
-              "src": "media/questions/kimr-math4.jpg",
-              "alt": "17 порций."
+              "src": "media/questions/kimr-note-4-full.jpg",
+              "alt": "Ярославль. Памятник Ярославу Мудрому и часовня Казанской Богоматери."
             }
-          }
+          },
+          "source": "https://www.cbr.ru/StaticHtml/File/96691/1000r_10_av.jpg"
         },
         {
           "card": {
-            "id": "kimr-closest-500",
+            "id": "kimr-banknotes-500",
             "difficulty": "hard",
             "value": 500,
-            "question": "В начале имеется 6 кг льда. За каждый час тает ровно четверть оставшейся массы. Сколько полных порций по 150 г получится спустя три часа?",
-            "answer": "16 полных порций. 6000 × 0,75³ = 2531,25 г льда. 2531,25 ÷ 150 = 16,875. После распределения останется 131,25 г льда.",
+            "question": "Какой город изображён на банкноте?",
+            "answer": "Архангельск. Памятник Петру I, парусник и морской вокзал.",
             "image": {
-              "src": "media/questions/kimr-closest-500-audit-clue.jpg",
-              "alt": "Учёные пытаются спасти тающую глыбу"
+              "src": "media/questions/kimr-note-5.jpg",
+              "alt": "Банкнота 500 рублей"
             },
             "answerImage": {
-              "src": "media/questions/kimr-math5.jpg",
-              "alt": "16 полных порций. 6000 × 0,75³ = 2531,25 г льда. 2531,25 ÷ 150 = 16,875. После распределения останется 131,25 г льда."
+              "src": "media/questions/kimr-note-5-full.jpg",
+              "alt": "Архангельск. Памятник Петру I, парусник и морской вокзал."
             }
-          }
+          },
+          "source": "https://www.cbr.ru/StaticHtml/File/96687/500r_10_av.jpg"
         }
       ]
     },
@@ -1189,7 +1194,7 @@
             "id": "kimr-ai-movies-300",
             "difficulty": "medium",
             "value": 300,
-            "question": "Добрый вечер. При проверке обнаружилось, что ключ исправен, мебель привычная и адрес правильный. Выявлены лишь два незначительных расхождения — собственница квартиры и город.",
+            "question": "После коллективного нарушения техники безопасности в банном комплексе мужчина обнаружил критическую уязвимость советской градостроительной системы.",
             "answer": "Ирония судьбы, или С лёгким паром!",
             "image": {
               "src": "media/questions/kimr-ai-movies-300-audit-clue.jpg",
@@ -1223,7 +1228,7 @@
             "id": "kimr-ai-movies-500",
             "difficulty": "hard",
             "value": 500,
-            "question": "Офисный сотрудник меняет работу на техническую поддержку реальности. Новый коллектив питается кашей, регулярно нарушает физические законы и конфликтует с представителями системной администрации.",
+            "question": "Офисный сотрудник после знакомства с группой хакеров выясняет, что всю жизнь работал батарейкой. На новом месте работы ему предоставляют бесплатное питание, обучение кунг-фу за несколько секунд и регулярные перестрелки с сотрудниками в одинаковых костюмах.",
             "answer": "Матрица (The Matrix).",
             "image": {
               "src": "media/questions/kimr-ai-movies-500-audit-clue.jpg",
@@ -1419,7 +1424,26 @@
             "id": "kimr-bestiary-400",
             "difficulty": "medium",
             "value": 400,
-            "question": "Женщина в белом, встречающаяся среди полей в самый разгар дневной жары. Наказывает тех, кто продолжает работать в полдень.",
+            "question": "В одной известной русской повести это приземистое существо с железным лицом и телом, покрытым землёй. Самостоятельно передвигается с трудом, однако способно обнаружить человека, скрытого от остальной нечистой силы.",
+            "answer": "Вий.",
+            "presentation": "image",
+            "image": {
+              "src": "media/questions/kimr-b5.jpg",
+              "alt": "Книга и меловой круг в церкви"
+            },
+            "answerImage": {
+              "src": "media/questions/kimr-bestiary-500.png",
+              "alt": "Вий."
+            }
+          },
+          "source": "https://ru.wikisource.org/wiki/Вий_(Гоголь)/Версия_2"
+        },
+        {
+          "card": {
+            "id": "kimr-bestiary-500",
+            "difficulty": "hard",
+            "value": 500,
+            "question": "Женщина в белом появляется среди полей, когда солнце стоит особенно высоко. Наказывает тех, кто продолжает работать в самый разгар дневной жары.",
             "answer": "Полудница.",
             "presentation": "image",
             "image": {
@@ -1435,25 +1459,6 @@
           "additionalSources": [
             "https://artmifbook.ru/poludnitsa"
           ]
-        },
-        {
-          "card": {
-            "id": "kimr-bestiary-500",
-            "difficulty": "hard",
-            "value": 500,
-            "question": "В одной известной русской повести это приземистое существо с железным лицом и телом, покрытым землёй. Самостоятельно передвигается с трудом, однако способно обнаружить человека, скрытого от остальной нечистой силы.",
-            "answer": "Вий.",
-            "presentation": "image",
-            "image": {
-              "src": "media/questions/kimr-b5.jpg",
-              "alt": "Книга и меловой круг в церкви"
-            },
-            "answerImage": {
-              "src": "media/questions/kimr-bestiary-500.png",
-              "alt": "Вий."
-            }
-          },
-          "source": "https://ru.wikisource.org/wiki/Вий_(Гоголь)/Версия_2"
         }
       ]
     },
@@ -1470,7 +1475,7 @@
             "difficulty": "easy",
             "value": 100,
             "question": "Английский: «Когда свиньи полетят». Что означает это выражение?",
-            "answer": "Никогда.",
+            "answer": "Никогда. Оригинал: When pigs fly.",
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-idioms-100.png",
@@ -1489,7 +1494,7 @@
             "difficulty": "easy",
             "value": 200,
             "question": "Немецкий: «Иметь помидоры на глазах». Что означает это выражение?",
-            "answer": "Не замечать очевидного.",
+            "answer": "Не замечать очевидного. Оригинал: Tomaten auf den Augen haben.",
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-idioms-200.png",
@@ -1508,15 +1513,15 @@
             "difficulty": "medium",
             "value": 300,
             "question": "Английский: «Лаять не на то дерево». Что означает это выражение?",
-            "answer": "Идти по ложному следу.",
+            "answer": "Идти по ложному следу. Оригинал: Barking up the wrong tree.",
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-idioms-300-v2.jpg",
               "alt": "Собака лает на дерево"
             },
             "answerImage": {
-              "src": "media/questions/kimr-idioms-300-audit-clue.jpg",
-              "alt": "Собака и два соседних дерева"
+              "src": "media/questions/kimr-review-11.jpg",
+              "alt": "Собака лает на пустое дерево, кот сидит на соседнем"
             }
           },
           "source": "https://dictionary.cambridge.org/us/dictionary/english/barking-up-the-wrong-tree"
@@ -1527,7 +1532,7 @@
             "difficulty": "medium",
             "value": 400,
             "question": "Английский: «Взять дождевой талон». Что означает это выражение?",
-            "answer": "Вежливо отказаться от предложения сейчас, оставив возможность принять его позднее.",
+            "answer": "Вежливо отказаться от предложения сейчас, оставив возможность принять его позднее. Оригинал: Take a rain check.",
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-idioms-400.png",
@@ -1546,7 +1551,7 @@
             "difficulty": "hard",
             "value": 500,
             "question": "Шведский: «Въехать на бутерброде с креветками». Что означает это выражение?",
-            "answer": "Добиться успеха без особых усилий, благодаря удаче или привилегиям.",
+            "answer": "Добиться успеха без особых усилий, благодаря удаче или привилегиям. Оригинал: Glida in på en räkmacka.",
             "presentation": "image",
             "image": {
               "src": "media/questions/kimr-idioms-500-v2.jpg",
@@ -1714,6 +1719,14 @@
       "license": "CC BY-SA 3.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
       "changes": "Изменён размер для показа в игре."
+    },
+    {
+      "file": "media/questions/kimr-review-14.jpg",
+      "source": "https://commons.wikimedia.org/wiki/File:Lepus_timidus_tracks.jpg",
+      "author": "MurielBendel",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "changes": "Уменьшенная копия фотографии."
     }
   ]
 }
