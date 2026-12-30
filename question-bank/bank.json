@@ -1079,15 +1079,15 @@
     {
       "id": "kimr-cropped-cinema",
       "name": "Кино по иллюстрации сцены",
-      "description": "Угадайте фильм по оригинальной иллюстрации детали сцены. Это не кадр из фильма.",
+      "description": "Угадайте фильм по сцене.",
       "illustration": "media/topics/kimr-cropped-cinema.jpg",
       "questions": [
         {
           "id": "kimr-cropped-cinema-100",
           "difficulty": "easy",
           "value": 100,
-          "question": "Назовите фильм по иллюстрации детали сцены.",
-          "answer": "Гарри Поттер и философский камень (Harry Potter and the Philosopher’s Stone). Зачесть «Гарри Поттер».",
+          "question": "Назовите фильм.",
+          "answer": "Гарри Поттер и философский камень (Harry Potter and the Philosopher’s Stone).",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-film-01.jpg",
@@ -1102,12 +1102,12 @@
           "id": "kimr-cropped-cinema-200",
           "difficulty": "easy",
           "value": 200,
-          "question": "Назовите фильм по иллюстрации детали сцены.",
+          "question": "Назовите фильм.",
           "answer": "Иван Васильевич меняет профессию.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-cropped-cinema-200-audit-clue.jpg",
-            "alt": "Прибор, провода, корона и телефон"
+            "alt": "Царь с телефонной трубкой в советской квартире"
           },
           "answerImage": {
             "src": "media/questions/kimr-film-02-a.jpg",
@@ -1118,7 +1118,7 @@
           "id": "kimr-cropped-cinema-300",
           "difficulty": "medium",
           "value": 300,
-          "question": "Назовите фильм по иллюстрации детали сцены.",
+          "question": "Назовите фильм.",
           "answer": "Поймай меня, если сможешь (Catch Me If You Can).",
           "special": {
             "type": "auction"
@@ -1126,7 +1126,7 @@
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-cropped-cinema-300-audit-clue.jpg",
-            "alt": "Пилотская форма и банковские чеки"
+            "alt": "Молодой пилот с чеком в окружении стюардесс и преследователь"
           },
           "answerImage": {
             "src": "media/questions/kimr-film-03-a.jpg",
@@ -1137,7 +1137,7 @@
           "id": "kimr-cropped-cinema-400",
           "difficulty": "medium",
           "value": 400,
-          "question": "Назовите фильм по иллюстрации детали сцены.",
+          "question": "Назовите фильм.",
           "answer": "Кин-дза-дза!",
           "presentation": "image",
           "image": {
@@ -1153,7 +1153,7 @@
           "id": "kimr-cropped-cinema-500",
           "difficulty": "hard",
           "value": 500,
-          "question": "Назовите фильм по иллюстрации детали сцены.",
+          "question": "Назовите фильм.",
           "answer": "Престиж (The Prestige).",
           "presentation": "image",
           "image": {
@@ -1227,7 +1227,7 @@
           "difficulty": "medium",
           "value": 400,
           "question": "Что происходит с регулярными рейсами аэропорта Бали в праздник Ньепи примерно на сутки?",
-          "answer": "Останавливаются; аэропорт закрыт для регулярных рейсов (кроме экстренных исключений).",
+          "answer": "Останавливаются.",
           "image": {
             "src": "media/questions/kimr-new-year-400-audit-clue.jpg",
             "alt": "Аэропорт на фоне тропических гор"
@@ -1257,7 +1257,7 @@
     {
       "id": "kimr-photo-places",
       "name": "Где это снято?",
-      "description": "Угадайте страну или город по настоящей фотографии.",
+      "description": "Назовите город или страну по изображению.",
       "illustration": "media/topics/kimr-photo-places.jpg",
       "questions": [
         {
@@ -1296,7 +1296,7 @@
           "id": "kimr-photo-places-300",
           "difficulty": "medium",
           "value": 300,
-          "question": "Назовите страну.",
+          "question": "Здесь мельницы веками помогали держать землю сухой. Часть этой страны лежит ниже уровня моря. Назовите страну.",
           "answer": "Нидерланды (Киндердейк).",
           "presentation": "image",
           "image": {
@@ -1312,36 +1312,36 @@
           "id": "kimr-photo-places-400",
           "difficulty": "medium",
           "value": 400,
-          "question": "Назовите город.",
-          "answer": "Казань, Россия.",
+          "question": "У слияния двух рек стоит крепость, которую местные называют Кромом. Назовите российский город.",
+          "answer": "Псков, Россия.",
           "special": {
             "type": "cat",
-            "topic": "Город по фотографии"
+            "topic": "Город по изображению"
           },
           "presentation": "image",
           "image": {
-            "src": "media/questions/kimr-place-04.jpg",
-            "alt": "Фотография места"
+            "src": "media/questions/kimr-pskov.jpg",
+            "alt": "Крепостная башня и белый собор на берегу реки"
           },
           "answerImage": {
-            "src": "media/questions/kimr-geo4.jpg",
-            "alt": "Панорама Казанского кремля"
+            "src": "media/questions/kimr-pskov-reveal.jpg",
+            "alt": "Псковский Кром у слияния Псковы и Великой"
           }
         },
         {
           "id": "kimr-photo-places-500",
           "difficulty": "hard",
           "value": 500,
-          "question": "Назовите страну.",
-          "answer": "Эфиопия (Лалибэла, церковь Святого Георгия).",
+          "question": "За узким ущельем открывается Сокровищница древнего города набатеев. В какой современной стране она находится?",
+          "answer": "Иордания (Петра, Эль-Хазне).",
           "presentation": "image",
           "image": {
-            "src": "media/questions/kimr-place-05.jpg",
-            "alt": "Фотография места"
+            "src": "media/questions/kimr-petra.jpg",
+            "alt": "Сквозь ущелье видны высеченные в скале колонны"
           },
           "answerImage": {
-            "src": "media/questions/kimr-geo5.jpg",
-            "alt": "Церковь Святого Георгия в Лалибэле сверху"
+            "src": "media/questions/kimr-petra-reveal.jpg",
+            "alt": "Фасад Сокровищницы в Петре"
           }
         }
       ]
@@ -1349,7 +1349,7 @@
     {
       "id": "kimr-closest",
       "name": "На сколько хватит?",
-      "description": "Решите задачу и назовите точный ответ. Обычная механика с кнопкой: первый допущенный правильный ответ засчитывается.",
+      "description": "Решите задачу и назовите точный ответ.",
       "illustration": "media/topics/kimr-closest.jpg",
       "questions": [
         {
@@ -1515,7 +1515,7 @@
     {
       "id": "kimr-ai-insides",
       "name": "ИИ изобразил бытовую вещь",
-      "description": "Угадайте бытовой прибор по абсурдной визуальной ассоциации, созданной ИИ.",
+      "description": "Угадайте бытовой прибор по визуальной ассоциации.",
       "illustration": "media/topics/kimr-ai-insides.jpg",
       "questions": [
         {
@@ -1527,7 +1527,7 @@
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-ai-insides-100.png",
-            "alt": "Абсурдная визуальная ассоциация, созданная ИИ"
+            "alt": "Абсурдная визуальная ассоциация"
           },
           "answerImage": {
             "src": "media/questions/kimr-toast.jpg",
@@ -1539,7 +1539,7 @@
           "difficulty": "easy",
           "value": 200,
           "question": "",
-          "answer": "Электрический чайник. Зачесть «чайник».",
+          "answer": "Электрический чайник.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-ai-insides-200-v2.jpg",
@@ -1559,7 +1559,7 @@
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-ai-insides-300.png",
-            "alt": "Абсурдная визуальная ассоциация, созданная ИИ"
+            "alt": "Абсурдная визуальная ассоциация"
           },
           "answerImage": {
             "src": "media/questions/kimr-printer.jpg",
@@ -1571,7 +1571,7 @@
           "difficulty": "medium",
           "value": 400,
           "question": "",
-          "answer": "Индукционная варочная панель; индукционная плита.",
+          "answer": "Индукционная варочная панель.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-ai-insides-400-audit-clue.jpg",
@@ -1587,15 +1587,15 @@
           "difficulty": "hard",
           "value": 500,
           "question": "",
-          "answer": "Кварцевые часы; часы.",
+          "answer": "Кварцевые часы.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-ai-insides-500.png",
-            "alt": "Абсурдная визуальная ассоциация, созданная ИИ"
+            "alt": "Абсурдная визуальная ассоциация"
           },
           "answerImage": {
-            "src": "media/questions/kimr-ai-insides-500-answer.png",
-            "alt": "Предмет после раскрытия ответа, изображённый ИИ"
+            "src": "media/questions/kimr-quartz-reveal.jpg",
+            "alt": "Кварцевые часы, батарейка и кристаллы кварца"
           }
         }
       ]
@@ -1703,7 +1703,7 @@
           "difficulty": "easy",
           "value": 100,
           "question": "Английский: «Когда свиньи полетят». Что означает это выражение?",
-          "answer": "Никогда; когда рак на горе свистнет.",
+          "answer": "Никогда.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-idioms-100.png",
@@ -1735,7 +1735,7 @@
           "difficulty": "medium",
           "value": 300,
           "question": "Английский: «Лаять не на то дерево». Что означает это выражение?",
-          "answer": "Идти по ложному следу; действовать в неверном направлении.",
+          "answer": "Идти по ложному следу.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-idioms-300-v2.jpg",
@@ -1751,7 +1751,7 @@
           "difficulty": "medium",
           "value": 400,
           "question": "Английский: «Взять дождевой талон». Что означает это выражение?",
-          "answer": "Вежливо отказаться от предложения сейчас, оставив возможность принять его позднее. Зачесть «перенести на другой раз», «отложить до следующего раза», «воспользоваться предложением позднее». Просто «отказаться» не засчитывать",
+          "answer": "Вежливо отказаться от предложения сейчас, оставив возможность принять его позднее.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-idioms-400.png",
@@ -1798,22 +1798,22 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-menu-100-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
           "id": "kimr-menu-200",
           "difficulty": "easy",
           "value": 200,
-          "question": "Сырой картофель натирают и обжаривают небольшими лепёшками. Как называют это блюдо в белорусской кухне?",
-          "answer": "Драники; деруны, картофельные оладьи.",
+          "question": "Тёртую массу отжимают через марлю. Жидкость сливают, а белый осадок со дна возвращают в миску. Что затем жарят ложка за ложкой до румяной корочки и подают со сметаной?",
+          "answer": "Драники.",
           "image": {
             "src": "media/questions/kimr-menu-200-audit-clue.jpg",
-            "alt": "Картофель и чугунная сковорода у печи"
+            "alt": "Свёрток марли над миской с белым осадком"
           },
           "answerImage": {
             "src": "media/questions/kimr-menu-200-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -1828,7 +1828,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-menu-300-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -1843,7 +1843,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-menu-400-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -1851,14 +1851,14 @@
           "difficulty": "hard",
           "value": 500,
           "question": "Пирожки из теста с начинкой из рубленого мяса и лука прилепляют к горячей внутренней стенке тандыра. Что готовят?",
-          "answer": "Тандырную самсу; самса.",
+          "answer": "Тандырную самсу.",
           "image": {
             "src": "media/questions/kimr-menu-500-audit-clue.jpg",
             "alt": "Пекарь раскатывает тесто рядом с печью"
           },
           "answerImage": {
             "src": "media/questions/kimr-menu-500-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         }
       ]
@@ -1881,7 +1881,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-one-star-100-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -1896,7 +1896,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-one-star-200-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -1904,14 +1904,14 @@
           "difficulty": "medium",
           "value": 300,
           "question": "Пока я отдыхал, эта штука тоже, видимо, отдыхала. Половина участка обработана, вторая живёт своей жизнью. Что купили?",
-          "answer": "Робот-газонокосилка. Зачесть «автоматическая газонокосилка», «робот-косилка». Просто «газонокосилка» не засчитывать.",
+          "answer": "Робот-газонокосилка.",
           "image": {
             "src": "media/questions/kimr-one-star-300-audit-clue.jpg",
             "alt": "Кот среди высокой травы"
           },
           "answerImage": {
             "src": "media/questions/kimr-one-star-300-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -1926,7 +1926,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-one-star-400-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -1944,7 +1944,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-one-star-500-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         }
       ]
@@ -1960,14 +1960,14 @@
           "difficulty": "easy",
           "value": 100,
           "question": "После распаковки изделие может иметь неправильную форму. Для полного восстановления потребуется до 72 часов. Пользоваться изделием можно уже в первую ночь.",
-          "answer": "Матрас IKEA; матрас.",
+          "answer": "Матрас IKEA.",
           "image": {
             "src": "media/questions/kimr-instructions-100-audit-clue.jpg",
             "alt": "Учёные наблюдают за экспериментом"
           },
           "answerImage": {
             "src": "media/questions/kimr-instructions-100-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -1982,7 +1982,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-instructions-200-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -1990,14 +1990,14 @@
           "difficulty": "medium",
           "value": 300,
           "question": "Сразу после получения поместите этот плоский предмет во внутренний карман куртки или другое защищённое от света место. Не трясите и не сдавливайте его.",
-          "answer": "Моментальная фотография Polaroid. Зачесть «моментальная фотография», «снимок моментальной печати», «полароид».",
+          "answer": "Моментальная фотография Polaroid.",
           "image": {
             "src": "media/questions/kimr-instructions-300-audit-clue.jpg",
             "alt": "Агент держит неизвестный предмет"
           },
           "answerImage": {
             "src": "media/questions/kimr-instructions-300-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -2015,7 +2015,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-instructions-400-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         },
         {
@@ -2030,7 +2030,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-instructions-500-answer.png",
-            "alt": "Изображение ответа, созданное ИИ"
+            "alt": "Изображение ответа"
           }
         }
       ]
@@ -2038,82 +2038,82 @@
     {
       "id": "kimr-salary",
       "name": "Сколько за это платят?",
-      "description": "Угадайте сумму из реальной вакансии. Допуск ±20% включительно. Некоторые объявления архивные. Первый правильный ответ; по одному ответу от отвечающей команды.",
+      "description": "Угадайте сумму из объявления о работе.",
       "illustration": "media/topics/kimr-salary.jpg",
       "questions": [
         {
           "id": "kimr-salary-100",
           "difficulty": "easy",
           "value": 100,
-          "question": "Смотритель и экскурсовод в московском антикафе с морскими свинками: уход, экскурсии, общение с гостями, чистка клеток. Какова нижняя граница месячной оплаты? Ответ в рублях за месяц. Допуск ±20%.",
-          "answer": "60 000 ₽; зачёт 48 000–72 000 ₽.",
+          "question": "Смотритель и экскурсовод в московском антикафе с морскими свинками: уход, экскурсии, общение с гостями, чистка клеток. Какова нижняя граница месячной оплаты? Ответ в рублях за месяц.",
+          "answer": "60 000 ₽.",
           "image": {
             "src": "media/questions/kimr-salary-100-answer.png",
             "alt": "Смотритель морских свинок"
           },
           "answerImage": {
             "src": "media/questions/kimr-pay1.jpg",
-            "alt": "60 000 ₽; зачёт 48 000–72 000 ₽."
+            "alt": "60 000 ₽."
           }
         },
         {
           "id": "kimr-salary-200",
           "difficulty": "easy",
           "value": 200,
-          "question": "Дегустатор шаурмы: пробовать 2–3 вида шаурмы и напитки, давать обратную связь, заполнять отчёты, контролировать качество на двух точках. Какова нижняя граница месячной оплаты на руки? Ответ в рублях за месяц. Допуск ±20%.",
-          "answer": "150 000 ₽; зачёт 120 000–180 000 ₽.",
+          "question": "Дегустатор шаурмы: пробовать 2–3 вида шаурмы и напитки, давать обратную связь, заполнять отчёты, контролировать качество на двух точках. Какова нижняя граница месячной оплаты на руки? Ответ в рублях за месяц.",
+          "answer": "150 000 ₽.",
           "image": {
             "src": "media/questions/kimr-salary-200-answer.png",
             "alt": "Дегустатор шаурмы"
           },
           "answerImage": {
             "src": "media/questions/kimr-pay2.jpg",
-            "alt": "150 000 ₽; зачёт 120 000–180 000 ₽."
+            "alt": "150 000 ₽."
           }
         },
         {
           "id": "kimr-salary-300",
           "difficulty": "medium",
           "value": 300,
-          "question": "Мастер обработки копыт коров, обучающийся с нуля. В объявлении обещают за 1,5 года вырасти до специалиста. Какая верхняя граница потенциального дохода в месяц указана? Ответ в рублях за месяц. Допуск ±20%.",
-          "answer": "400 000 ₽; зачёт 320 000–480 000 ₽. Это потенциальный доход опытного специалиста, не начальный оклад.",
+          "question": "Мастер обработки копыт коров, обучающийся с нуля. В объявлении обещают за 1,5 года вырасти до специалиста. Какая верхняя граница потенциального дохода в месяц указана? Ответ в рублях за месяц.",
+          "answer": "400 000 ₽.",
           "image": {
             "src": "media/questions/kimr-salary-300-answer.png",
             "alt": "Мастер обработки копыт"
           },
           "answerImage": {
             "src": "media/questions/kimr-pay3.jpg",
-            "alt": "400 000 ₽; зачёт 320 000–480 000 ₽. Это потенциальный доход опытного специалиста, не начальный оклад."
+            "alt": "400 000 ₽."
           }
         },
         {
           "id": "kimr-salary-400",
           "difficulty": "medium",
           "value": 400,
-          "question": "Удалённый разметчик данных для нейросетей Team Force: классификация данных, оценка ответов, свободный график и сдельная работа. Какова верхняя граница месячной оплаты? Ответ в рублях за месяц. Допуск ±20%.",
-          "answer": "30 000 ₽; зачёт 24 000–36 000 ₽.",
+          "question": "Удалённый разметчик данных для нейросетей Team Force: классификация данных, оценка ответов, свободный график и сдельная работа. Какова верхняя граница месячной оплаты? Ответ в рублях за месяц.",
+          "answer": "30 000 ₽.",
           "image": {
             "src": "media/questions/kimr-salary-400-answer.png",
             "alt": "Разметчик данных"
           },
           "answerImage": {
             "src": "media/questions/kimr-pay4.jpg",
-            "alt": "30 000 ₽; зачёт 24 000–36 000 ₽."
+            "alt": "30 000 ₽."
           }
         },
         {
           "id": "kimr-salary-500",
           "difficulty": "hard",
           "value": 500,
-          "question": "Senior ML Engineer в команде синтеза речи Сбера: генеративные модели TTS, LLM, клонирование голоса, RL. Какова верхняя граница месячной зарплаты на руки? Ответ в рублях за месяц. Допуск ±20%.",
-          "answer": "900 000 ₽; зачёт 720 000–1 080 000 ₽.",
+          "question": "Senior ML Engineer в команде синтеза речи Сбера: генеративные модели TTS, LLM, клонирование голоса, RL. Какова верхняя граница месячной зарплаты на руки? Ответ в рублях за месяц.",
+          "answer": "900 000 ₽.",
           "image": {
             "src": "media/questions/kimr-salary-500-answer.png",
             "alt": "Инженер синтеза речи"
           },
           "answerImage": {
             "src": "media/questions/kimr-pay5.jpg",
-            "alt": "900 000 ₽; зачёт 720 000–1 080 000 ₽."
+            "alt": "900 000 ₽."
           }
         }
       ]
@@ -2121,15 +2121,15 @@
     {
       "id": "kimr-ai-patents",
       "name": "ИИ защитил патент",
-      "description": "Реальные патенты и заявки, абсурдные ИИ-описания и оригинальные иллюстрации изобретений.",
+      "description": "Угадайте изобретение по шуточному описанию.",
       "illustration": "media/topics/kimr-ai-patents.jpg",
       "questions": [
         {
           "id": "kimr-ai-patents-100",
           "difficulty": "easy",
           "value": 100,
-          "question": "Переносная крыша для собеседования с таксой. Что изобрели? (Иллюстрация ИИ.)",
-          "answer": "Поводок с зонтом для собаки. Зачесть «зонт для собаки», «собачий зонтик», «поводок с зонтом».",
+          "question": "Переносная крыша для собеседования с таксой. Что изобрели?",
+          "answer": "Поводок с зонтом для собаки.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-ai-patents-100-indirect.jpg",
@@ -2144,8 +2144,8 @@
           "id": "kimr-ai-patents-200",
           "difficulty": "easy",
           "value": 200,
-          "question": "Пешеходный дальний свет: препятствия должны уступать дорогу ещё до встречи с мизинцем. Что изобрели? (Иллюстрация ИИ.)",
-          "answer": "Тапочки с фарами. Зачесть «домашние тапочки с подсветкой». Опубликованная патентная заявка.",
+          "question": "Пешеходный дальний свет: препятствия должны уступать дорогу ещё до встречи с мизинцем. Что изобрели?",
+          "answer": "Тапочки с фарами.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-ai-patents-200-indirect.jpg",
@@ -2160,7 +2160,7 @@
           "id": "kimr-ai-patents-300",
           "difficulty": "medium",
           "value": 300,
-          "question": "Вокзал для воробьёв с турникетом для нежелательных посетителей. Что изобрели? (Иллюстрация ИИ.)",
+          "question": "Вокзал для воробьёв с турникетом для нежелательных посетителей. Что изобрели?",
           "answer": "Кормушка для птиц с защитой от белок. Под весом белки опора поворачивается, и зверёк теряет равновесие. Сама кормушка остаётся неподвижной.",
           "presentation": "image",
           "image": {
@@ -2176,8 +2176,8 @@
           "id": "kimr-ai-patents-400",
           "difficulty": "medium",
           "value": 400,
-          "question": "Устройство для тех, кто категорически отказывается начинать рабочий день, пока не почувствует запах кофе. Сам кофе в комплект не входит. Что изобрели? (Иллюстрация ИИ.)",
-          "answer": "Будильник, пробуждающий запахом. Зачесть «ароматический будильник», «будильник с запахами».",
+          "question": "Устройство для тех, кто категорически отказывается начинать рабочий день, пока не почувствует запах кофе. Сам кофе в комплект не входит. Что изобрели?",
+          "answer": "Будильник, пробуждающий запахом.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-ai-patents-400-audit-clue.jpg",
@@ -2192,8 +2192,8 @@
           "id": "kimr-ai-patents-500",
           "difficulty": "hard",
           "value": 500,
-          "question": "Промышленный стандарт для яиц: исправляем за курами недостатки геометрии. Теперь не укатятся со стола, да и штабелировать удобнее. Что изобрели? (Иллюстрация ИИ.)",
-          "answer": "Кубическая яичная закуска из соединённых слоёв варёных белка и желтка. Зачесть «кубическое яйцо».",
+          "question": "Промышленный стандарт для яиц: исправляем за курами недостатки геометрии. Теперь не укатятся со стола, да и штабелировать удобнее. Что изобрели?",
+          "answer": "Кубическая яичная закуска из соединённых слоёв варёных белка и желтка.",
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-ai-patents-500-indirect.jpg",
@@ -2209,34 +2209,34 @@
     {
       "id": "kimr-animal-traces",
       "name": "Зверь был здесь",
-      "description": "Определите животное по фотографии или реалистичной ИИ-реконструкции следа его деятельности.",
+      "description": "Какое животное оставило эти следы?",
       "illustration": "media/topics/kimr-animal-traces.jpg",
       "questions": [
         {
           "id": "kimr-animal-traces-100",
           "difficulty": "easy",
           "value": 100,
-          "question": "Кто оставил этот след? (Реконструкция ИИ.)",
+          "question": "Кто оставил этот след?",
           "answer": "Крот.",
           "answerImage": {
             "src": "media/questions/kimr-animal-traces-100-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           },
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-animal-traces-100.png",
-            "alt": "Оригинальная иллюстрация ИИ"
+            "alt": "Оригинальная иллюстрация"
           }
         },
         {
           "id": "kimr-animal-traces-200",
           "difficulty": "easy",
           "value": 200,
-          "question": "Кто оставил этот след? (Реконструкция ИИ.)",
-          "answer": "Кошка; кошачье.",
+          "question": "Кто оставил этот след?",
+          "answer": "Кошка.",
           "answerImage": {
             "src": "media/questions/kimr-animal-traces-200-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           },
           "presentation": "image",
           "image": {
@@ -2248,11 +2248,11 @@
           "id": "kimr-animal-traces-300",
           "difficulty": "medium",
           "value": 300,
-          "question": "Кто перекопал землю? (Реконструкция ИИ.)",
+          "question": "Кто перекопал землю?",
           "answer": "Кабан.",
           "answerImage": {
             "src": "media/questions/kimr-animal-traces-300-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           },
           "presentation": "image",
           "image": {
@@ -2273,7 +2273,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-animal-traces-400-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           }
         },
         {
@@ -2281,7 +2281,7 @@
           "difficulty": "hard",
           "value": 500,
           "question": "Кто оставил эти шарики из песка?",
-          "answer": "Краб; краб-песочник.",
+          "answer": "Краб.",
           "special": {
             "type": "auction"
           },
@@ -2292,7 +2292,7 @@
           },
           "answerImage": {
             "src": "media/questions/kimr-animal-traces-500-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           }
         }
       ]
@@ -2300,18 +2300,18 @@
     {
       "id": "kimr-vintage-ads",
       "name": "Как это вообще продавали?",
-      "description": "Угадайте товар по оригинальной ИИ-иллюстрации в стиле исторической рекламы с закрытым названием.",
+      "description": "Угадайте товар по старой рекламе.",
       "illustration": "media/topics/kimr-vintage-ads.jpg",
       "questions": [
         {
           "id": "kimr-vintage-ads-100",
           "difficulty": "easy",
           "value": 100,
-          "question": "Что рекламируется? (Иллюстрация ИИ.)",
-          "answer": "Автомобильные шины Michelin. Зачесть «шины», «покрышки», «резина». Марка необязательна.",
+          "question": "Что рекламируется?",
+          "answer": "Автомобильные шины Michelin.",
           "answerImage": {
             "src": "media/questions/kimr-vintage-ads-100-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           },
           "presentation": "image",
           "image": {
@@ -2323,11 +2323,11 @@
           "id": "kimr-vintage-ads-200",
           "difficulty": "easy",
           "value": 200,
-          "question": "Вы нажимаете кнопку, остальное делаем мы. Какой товар рекламируется? (Иллюстрация ИИ.)",
-          "answer": "Фотоаппарат (Kodak). Зачесть «фотоаппарат».",
+          "question": "Вы нажимаете кнопку, остальное делаем мы. Какой товар рекламируется?",
+          "answer": "Фотоаппарат (Kodak).",
           "answerImage": {
             "src": "media/questions/kimr-vintage-ads-200-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           },
           "presentation": "image",
           "image": {
@@ -2339,11 +2339,11 @@
           "id": "kimr-vintage-ads-300",
           "difficulty": "medium",
           "value": 300,
-          "question": "Что рекламируется? (Иллюстрация ИИ.)",
-          "answer": "Кофе (товарищество «Эйнем»). Зачесть «кофе».",
+          "question": "Что рекламируется?",
+          "answer": "Кофе (товарищество «Эйнем»).",
           "answerImage": {
             "src": "media/questions/kimr-vintage-ads-300-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           },
           "presentation": "image",
           "image": {
@@ -2355,30 +2355,30 @@
           "id": "kimr-vintage-ads-400",
           "difficulty": "medium",
           "value": 400,
-          "question": "«Вечно подружка невесты, никогда не невеста». Реклама винила в этом неприятный запах изо рта. Забавно, что изначально рекламируемое средство создавалось для хирургов. Что продавали? (Иллюстрация ИИ.)",
-          "answer": "Ополаскиватель для полости рта (Listerine). Марка необязательна.",
+          "question": "«Вечно подружка невесты, никогда не невеста». Реклама винила в этом неприятный запах изо рта. Забавно, что изначально рекламируемое средство создавалось для хирургов. Что продавали?",
+          "answer": "Ополаскиватель для полости рта (Listerine).",
           "answerImage": {
             "src": "media/questions/kimr-vintage-ads-400-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           },
           "presentation": "image",
           "image": {
             "src": "media/questions/kimr-vintage-ads-400.png",
-            "alt": "Оригинальная иллюстрация ИИ"
+            "alt": "Оригинальная иллюстрация"
           }
         },
         {
           "id": "kimr-vintage-ads-500",
           "difficulty": "hard",
           "value": 500,
-          "question": "Тысяча листов для тех, кто считает, что газеты предназначены исключительно для чтения. Что рекламируется? (Иллюстрация ИИ.)",
+          "question": "Тысяча листов для тех, кто считает, что газеты предназначены исключительно для чтения. Что рекламируется?",
           "answer": "Туалетная бумага.",
           "special": {
             "type": "auction"
           },
           "answerImage": {
             "src": "media/questions/kimr-vintage-ads-500-answer.png",
-            "alt": "Иллюстрация ответа, созданная ИИ"
+            "alt": "Иллюстрация ответа"
           },
           "presentation": "image",
           "image": {
