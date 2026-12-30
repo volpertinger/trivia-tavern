@@ -41,6 +41,10 @@
         "image": {
           "src": "media/questions/kimr-final-audit-clue.jpg",
           "alt": "Операторский зал с радаром и телефоном"
+        },
+        "answerImage": {
+          "src": "media/questions/kimr-final.jpg",
+          "alt": "Санта на санях в сопровождении двух истребителей"
         }
       }
     },
